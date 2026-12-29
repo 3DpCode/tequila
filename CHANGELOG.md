@@ -4,6 +4,7 @@
 
 ### Fixes
 - **DualSense over Bluetooth (classic and native):** the haptics thread sleeps for more of the time between two reports, and all of it while feedback is off. It kept about 7% of one processor core busy with waiting, now about 1%. `LARP_DS_BT_WAIT_OPT=0` brings the old wait back.
+- **Ray Reconstruction (classic and native):** it gathers its picture over at least 32 jitter positions, also at Quality, Ultra Quality and Native / DLAA (8 to 18 before), and is no longer made with auto exposure. DLSS Super Resolution is as before. (From Darner #1229.)
 - **Trees in the native version:** `tree_quality` and `imposter_quality` above the engine's own level take effect. The change that keeps such trees from vanishing was in, but the settings were never told of it.
 
 ### Diagnostics
