@@ -1999,7 +1999,7 @@ mod tests {
         // (What `ps5_pro_values_for` makes of it for other cards, and `console_values` for the consoles.)
         let off = [("ray_reconstruction", "off"), ("beer_rr", "off")];
         let of_card = |brand| with(&[off[0], off[1], ("upscaler", brand), ("frame_generator", brand), ("reflex", "off"), ("texture_streaming_quality", "medium")]);
-        let mut presets = vec![("PS5 Pro", pro.clone()), ("PS5 Pro, 8 GB", with(&[off[0], off[1], ("texture_streaming_quality", "medium")])), ("PS5 Pro, AMD", of_card("fsr")), ("PS5 Pro, Intel", of_card("xess"))];
+        let mut presets = vec![("PS5 Pro", pro.clone()), ("PS5 Pro, 8 GB", with(&[off[0], off[1], ("texture_streaming_quality", "medium")])), ("PS5 Pro, AMD", of_card("fsr")), ("PS5 Pro, Intel", of_card("xess")), ("Series X+", with(&list("SERIES_X_PLUS")))];
         for (name, mut own) in [("Series X", list("SERIES_X_TEXTURES")), ("Series S", vec![("ray_reconstruction", "off")])] {
             own.push(("upscaler_mode", if name == "Series X" { "quality" } else { "balanced" }));
             let rest: Vec<_> = pro.iter().filter(|(k, _)| *k != "upscaler" && !own.iter().any(|(o, _)| o == k)).map(|&(k, _)| (k, "default")).collect();

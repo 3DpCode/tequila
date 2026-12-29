@@ -37,6 +37,7 @@ You do **not** need to set these manually — Tequila enables them automatically
 
 - **Console Profile:** **Series X** (or **Series S** on 6–8 GB VRAM GPUs)
 - **PS5 Pro Preset:** safe on all tiers — ray traces the shadows of the sun and of lamps, uses **medium** texture streaming as the console does, and keeps broken `[untested]` shadow/VRS/foliage options off
+- **Series X+ Preset:** the PS5 Pro preset as it was up to v0.8.3-rc2, with shadow maps in the place of the ray-traced shadows: for more FPS
 - **VRAM Mip Cache:** **`Auto`** on 8–12 GB GPUs, up to **`2048` MB** on 16 GB+ GPUs
 - **Subrender Workers:** **`Auto`**
 - **Ray Tracing:** **`Hardware`**

@@ -12,6 +12,7 @@
 - **No 16×16 steps along the sun's shadow maps on NVIDIA cards:** the last four of the tiled sun shadow writers decide for a whole tile, as on the console, and not for each half. `LARP_PAIRED_SHADOWS=0` is the way back, for all six. (From larp-more-better by r3d.)
 - **Steady Indirect Light, far ceilings (native version):** no more dots of light on balconies and ceilings beside small lamps, and a patch that a lamp lights by chance no longer jumps. A lamp that really goes on is followed as before. It stays off by default; the switch is in the launcher under Settings → Graphics, and now in F10 → Ray Tracing too (from the next start). (From Darner #1273 by nandakoin.)
 - **PS5 Pro preset, as on the console:** the shadows of the sun and of lamps are ray traced (`rt_directional_shadows` and `rt_local_shadows = high`) and the shadow maps beside them small (`directional_shadow_quality` and `local_shadow_quality = low`); grass shadows, texture streaming and weapon textures are at Medium. **If you use the preset, press it again once.**
+- **Series X+ preset:** the PS5 Pro preset of before, under a new name beside it. Pick it if the ray-traced shadows of the new PS5 Pro preset cost you too many FPS; what each one does is in its tooltip.
 
 ### Fixes
 - **Trees in the native version:** `tree_quality` and `imposter_quality` above the engine's own level take effect. The change that keeps such trees from vanishing was in, but the settings were never told of it.
