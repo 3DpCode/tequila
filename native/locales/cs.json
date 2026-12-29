@@ -1944,8 +1944,6 @@
         "setting.neural_rendering.label": "Neural Rendering (DLSS 5)",
         "setting.neural_rendering_scale.about": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
         "setting.neural_rendering_scale.label": "Neural Rendering resolution",
-        "setting.night_lights.about": "V noci svítí jen některé pokoje městských budov, zblízka i zdálky tytéž a každou noc jiné, a kulové pouliční lampy osvětlují ulici i z velké dálky. Vypnuto: jako ve hře, kde svítí téměř každé okno.",
-        "setting.night_lights.label": "Okna a pouliční lampy v noci",
         "setting.nr_color_tone.about": "Přimíchá barvy DLSS 5. Při 0 % se mění jen světlo a detaily. Pod 100 % se přidává barevný průchod a model se může znovu načíst.",
         "setting.nr_color_tone.label": "Barevný tón NR",
         "setting.nr_intensity.about": "How strongly DLSS 5 changes the picture. 100% is its full effect, 0% leaves the picture as it was.",

@@ -1948,8 +1948,6 @@
         "setting.neural_rendering.label": "Neural Rendering (DLSS 5)",
         "setting.neural_rendering_scale.about": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
         "setting.neural_rendering_scale.label": "Neural Rendering resolution",
-        "setting.night_lights.about": "Nachts sind nur manche Zimmer der Stadt beleuchtet, von nah und fern dieselben und jede Nacht andere, und Kugellaternen beleuchten die Straße auch aus großer Entfernung. Aus: wie im Spiel, mit Licht in fast jedem Fenster.",
-        "setting.night_lights.label": "Fenster und Straßenlaternen bei Nacht",
         "setting.nr_color_tone.about": "Mischt DLSS-5-Farben ein. Bei 0 % ändern sich nur Licht und Details. Unter 100 % kommt ein Farbdurchgang hinzu und das Modell wird möglicherweise neu geladen.",
         "setting.nr_color_tone.label": "NR-Farbton",
         "setting.nr_intensity.about": "How strongly DLSS 5 changes the picture. 100% is its full effect, 0% leaves the picture as it was.",

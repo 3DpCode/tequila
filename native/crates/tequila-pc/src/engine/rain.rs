@@ -950,22 +950,12 @@ unsafe fn tick_at(site: &Site, state: &mut State, enabled: bool) {
 }
 
 extern "system" fn hook_update_dynamic() {
-    // SAFETY: the title thread, right before its own update.
-    unsafe { super::night_lights::before() };
     // SAFETY: detour publishes the trampoline before any title thread runs.
     let orig: extern "system" fn() =
         unsafe { std::mem::transmute(ORIG_UPDATE_DYNAMIC.load(Ordering::Acquire)) };
     orig();
     // SAFETY: this is the title thread immediately after the original update.
-    unsafe {
-        tick();
-        super::night_lights::after();
-    }
-}
-
-/// Whether the title's update of the weather comes by here or by the weather's hook.
-pub(super) fn watches() -> bool {
-    SITE.get().is_some()
+    unsafe { tick() };
 }
 
 fn rain_fix_default(value: Option<&str>) -> bool {

@@ -45,8 +45,6 @@ mod perm;
 /// larp-more-better v0.8.1 (GPL-3.0-or-later), a child module likewise.
 #[path = "lower/rr_raw.rs"]
 mod rr_raw;
-#[path = "window_rooms.rs"] //~night
-pub mod window_rooms; //~night
 use super::meshexact::MeshExact;
 
 type Why = &'static str;
@@ -1734,7 +1732,6 @@ struct Lower<'a> {
     promoted_table_uavs: BTreeMap<(u8, u32), (u8, u8, u32)>,
     raw_uav_shift_base: u8,
     packed_shifts: bool,
-    window_gains: Option<(usize, [V; 3])>, //~night
     samplers: Vec<[u32; 4]>,
     descriptors: HashMap<(Site, bool), &'a Source>,
     scalar: HashMap<Site, Address>,
@@ -5866,7 +5863,6 @@ impl<'a> Lower<'a> {
             promoted_table_uavs: BTreeMap::new(),
             raw_uav_shift_base: 0,
             packed_shifts: false,
-            window_gains: None, //~night
             samplers: Vec::new(),
             descriptors: x
                 .res
@@ -10020,9 +10016,6 @@ impl<'a> Lower<'a> {
         if v.clamp {
             f = self.unary(7, f);
         }
-        if window_rooms::may_light(inst.machine.offset) { //~night
-            f = self.window_emission(f, inst.machine.offset)?; //~night
-        } //~night
         let Some(Operand::Vector { reg, .. }) = v.dst else {
             return Err("a float result outside a VGPR");
         };

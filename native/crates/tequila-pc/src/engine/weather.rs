@@ -319,15 +319,15 @@ fn watchdog() -> &'static Mutex<WatchdogState> {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub(super) struct DateTime {
-    pub(super) weekday: i32,
-    pub(super) day: i32,    // 1..=31
-    pub(super) month: i32,  // 0..=11
-    pub(super) year: i32,   // >= 1970
-    pub(super) hour: i32,   // 0..=23
-    pub(super) minute: i32, // 0..=59
-    pub(super) second: i32, // 0..=59
-    pub(super) ms: i32,     // 0..=999
+struct DateTime {
+    weekday: i32,
+    day: i32,    // 1..=31
+    month: i32,  // 0..=11
+    year: i32,   // >= 1970
+    hour: i32,   // 0..=23
+    minute: i32, // 0..=59
+    second: i32, // 0..=59
+    ms: i32,     // 0..=999
 }
 
 #[repr(C)]
@@ -527,7 +527,7 @@ impl At {
     }
 }
 
-pub(super) fn time_of_day_fraction(dt: &DateTime) -> f32 {
+fn time_of_day_fraction(dt: &DateTime) -> f32 {
     let h = dt.hour as f32
         + (dt.minute as f32) / 60.0
         + (dt.second as f32) / 3600.0
@@ -542,17 +542,6 @@ fn clock_is_valid(c: &DateTime) -> bool {
         && (0..24).contains(&c.hour)
         && (0..60).contains(&c.minute)
         && (0..60).contains(&c.second)
-}
-
-/// The title's date and time, once it has a world with weather. (For [`super::night_lights`].)
-///
-/// # Safety
-/// `w` is this build's, mapped at `base`, and this is the title's thread that updates the weather.
-pub(super) unsafe fn clock_of(w: &Weather, base: usize) -> Option<DateTime> {
-    let t = At { w: *w, base };
-    // SAFETY: by contract; globals of the title's.
-    let clock = unsafe { weather_tables_ready(&t).then(|| get::<DateTime>(t.g(w.globals.clock))) };
-    clock.filter(clock_is_valid)
 }
 
 unsafe fn weather_tables_ready(t: &At) -> bool {
@@ -1822,11 +1811,7 @@ unsafe fn sync_season_on_game_thread(t: &At, target_rank: i32) {
 /// Fix 3b (stale hold timer), Fix 6 (monotonic season sync), and Fix 7
 /// (free-roam orphaned-lock watchdog).
 extern "system" fn hook_update_dynamic() {
-    // SAFETY: the title's thread for its weather, around its own update of it.
-    unsafe { super::night_lights::before() };
     update_dynamic(at(), Instant::now());
-    // SAFETY: as before.
-    unsafe { super::night_lights::after() };
 }
 
 fn update_dynamic(t: &At, now: Instant) {

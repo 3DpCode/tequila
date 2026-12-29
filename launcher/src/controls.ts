@@ -131,7 +131,6 @@ export const nativeOnlyFields: string[] = [
   'screen_overlay',
   'lens_flare',
   'weather',
-  'night_lights',
   // Display, Camera, Overlay & System (Native)
   'aspect_ratio',
   'supersampling',
@@ -855,7 +854,6 @@ export const postfxFields: string[] = [
   'fogFilter',
   'rain_fix',
   'weather',
-  'night_lights',
   'sharpShadows',
 ]
 

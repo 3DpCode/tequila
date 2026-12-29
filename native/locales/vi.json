@@ -1944,8 +1944,6 @@
         "setting.neural_rendering.label": "Neural Rendering (DLSS 5)",
         "setting.neural_rendering_scale.about": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
         "setting.neural_rendering_scale.label": "Neural Rendering resolution",
-        "setting.night_lights.about": "Ban đêm chỉ một số phòng trong thành phố sáng đèn, nhìn gần hay xa đều là những phòng đó và mỗi đêm một khác, còn đèn đường hình cầu chiếu sáng mặt đường cả khi ở rất xa. Tắt: như trong game, gần như cửa sổ nào cũng sáng.",
-        "setting.night_lights.label": "Cửa sổ và đèn đường ban đêm",
         "setting.nr_color_tone.about": "Hòa trộn màu của DLSS 5. Ở 0% chỉ ánh sáng và chi tiết thay đổi. Dưới 100% sẽ thêm một lượt xử lý màu và có thể nạp lại model.",
         "setting.nr_color_tone.label": "Tông màu NR",
         "setting.nr_intensity.about": "How strongly DLSS 5 changes the picture. 100% is its full effect, 0% leaves the picture as it was.",

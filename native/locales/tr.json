@@ -1945,8 +1945,6 @@
         "setting.neural_rendering.label": "Neural Rendering (DLSS 5)",
         "setting.neural_rendering_scale.about": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
         "setting.neural_rendering_scale.label": "Neural Rendering resolution",
-        "setting.night_lights.about": "Geceleri şehirdeki odaların yalnızca bir kısmı ışıklıdır; yakından ve uzaktan aynı odalar, her gece başkaları. Küre sokak lambaları da sokağı çok uzaktan bile aydınlatır. Kapalı: oyundaki gibi, neredeyse her pencere ışıklı.",
-        "setting.night_lights.label": "Gece pencereleri ve sokak lambaları",
         "setting.nr_color_tone.about": "DLSS 5 renklerini karıştırır. %0 değerinde yalnızca ışık ve ayrıntılar değişir. %100 altında ek bir renk geçişi ekler ve modeli yeniden yükleyebilir.",
         "setting.nr_color_tone.label": "NR Renk Tonu",
         "setting.nr_intensity.about": "How strongly DLSS 5 changes the picture. 100% is its full effect, 0% leaves the picture as it was.",

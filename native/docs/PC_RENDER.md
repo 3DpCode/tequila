@@ -960,12 +960,6 @@ SDR buffers. A new ten-bit chain can retry. The saved request and the Windows sw
 `LARP_HDR_PAPER_WHITE` (80 to 500 nits, 150 by itself) is how bright the interface's white is, `LARP_HDR_MAX_NITS` stands for the screen's brightest.
 `LARP_HDR_PEAK_NITS`, `LARP_HDR_BRIGHTNESS` and `LARP_HDR_UI_LIGHT` are Tequila's.
 
-`night_lights` (`LARP_NIGHT_LIGHTS`: `off`, `on`; on by default, at once) is crsN's Nightlight Fix. Five programs of the city's windows read a word
-(`render/night.rs`): the night's number, the share of rooms that are lit, and how far it has fallen; a share of 127 leaves them as the title has them.
-`engine/night_lights.rs` fills it from the title's clock and draws the light of globe street lamps up to 850 m away. A pack made before has no such word and
-stays as it was until it is made again (`larp-pack` names these five in its recipe). The hand-written form of `7bdefdfde461f6e3` (`shaders/native`) binds no such
-word, so the translated one runs in its place.
-
 `dolby_vision` (`LARP_DOLBY_VISION`: `off`, `auto`, `on`; off by default, read at the start) is Windows Dolby Vision compatibility
 (`render/hdr/dolby.rs`). The game puts out PQ over BT.2020 as before, and Windows does the Dolby processing. Engaged, the swap chain is told
 `DXGI_HDR_METADATA_TYPE_NONE` instead of the HDR10 static metadata. `auto` engages when the wire format of the window's screen is Dolby Vision; it is

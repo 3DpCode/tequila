@@ -109,7 +109,6 @@ mod buffer_tests;
 pub(crate) mod by_hash;
 pub use by_hash::{classifier_uint, code_key, rules_for};
 pub use by_hash::{RR_RAW, RrRaw, rr_raw};
-pub use lower::window_rooms; //~night
 pub use by_hash::{
     RT_OPAQUE_SPATIAL_FILTER, RT_OPAQUE_SPATIAL_FILTER_STD, RT_OPAQUE_TEMPORAL_RESOLVE, latch_rr_shader_gate,
     parse_rr_rt_blend, rr_rt_blend_excluded_hashes, rr_rt_blend_excluded_hashes_for, rr_rt_blend_for,

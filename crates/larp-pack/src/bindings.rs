@@ -2,7 +2,6 @@
 //!
 //! It is the entry of the classic version's shader cache (`larp-gpu`, `shader_cache.rs`, `encode`) without the code: the same lists in the
 //! same order with the same numbers. What differs is what the two renderers serve, and stands at each list below.
-use larp_shader::emit::window_rooms::USER_WINDOW_NIGHT;
 use larp_shader::emit::sites::{RTAS_VIEWS, SLOT_POOL, SLOT_RTAS, SLOT_RT_COUNTS, USER_RTAS};
 use larp_shader::emit::{
     EVERY_ENTRY, HostShader, PROMOTED_CBV_BASE, PROMOTED_SRV_BASE, PROMOTED_TABLE_SRV_SPACE, ROOT_CBV_SPACE, SAMPLER_SPACE, SLOT_FAULTS, SLOT_MEMORY,
@@ -93,7 +92,7 @@ pub fn written(s: &HostShader, native: &NativeProgram) -> Result<Vec<u8>, String
             RootType::Other(USER_VIEW_BIAS) => (FROM_US + USER_ZERO, 0),
             // Where the game's memory begins, left from a translation ours stands in for: without `t254` (above) nothing is read with it.
             RootType::Other(USER_MEMORY_BASE) => (FROM_US + USER_ZERO, 0),
-            RootType::Other(n @ (USER_GROUP_BASE | USER_QUAD_MASK | USER_ZERO | USER_PROMOTED_SRV_SHIFTS | USER_WINDOW_NIGHT)) => (FROM_US + n, 0),
+            RootType::Other(n @ (USER_GROUP_BASE | USER_QUAD_MASK | USER_ZERO | USER_PROMOTED_SRV_SHIFTS)) => (FROM_US + n, 0),
             RootType::Other(n) if n == USER_VIEW_ADDRESS || n == USER_VIEW_ADDRESS + 1 => (FROM_US + n, u.dword),
             other => return Err(format!("a word from {other:?}")),
         };

@@ -662,7 +662,6 @@
 {"name": "LARP_NODE_LOCK_PAIR", "in": "native+classic", "about": "Linked stages from the disk are the bytes the translator gives."},
 {"name": "LARP_NODE_WAIT_S", "in": "native+classic", "about": "A sleep of NAMED looks is named in the log. If for LARP_NODE_WAIT_S looks (15)"},
 {"name": "LARP_NOTE_BUFFERS", "in": "classic"},
-{"name": "LARP_NIGHT_LIGHTS", "in": "native", "about": "The city's windows and street lamps at night after crsN's Nightlight Fix (night_lights in settings.ini, on by default; 0: as the game has them).", "value": "0"},
 {"name": "LARP_NO_ADVISOR", "in": "native"},
 {"name": "LARP_NO_AIM_VIGNETTE", "in": "native", "about": "(The first is what this renderer does by itself.)"},
 {"name": "LARP_NO_DOF", "in": "native", "about": "The row token a launcher's value for the row's variable means."},

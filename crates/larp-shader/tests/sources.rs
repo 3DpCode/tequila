@@ -86,11 +86,7 @@ fn sources_holds_every_source_but_the_data_entries_once() {
             .unwrap()
             .to_string_lossy()
             .replace('\\', "/");
-        // The windows' rule and the lines that lead to it are in the key of its programs alone.
-        if name == "emit/window_rooms.rs" {
-            continue;
-        }
-        let text = larp_shader::emit::window_rooms::as_before(&std::fs::read_to_string(&path).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
         let in_sources = listed.contains(text.as_str());
         if is_data_entries(&text) {
             assert!(

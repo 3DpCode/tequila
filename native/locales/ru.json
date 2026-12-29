@@ -1947,8 +1947,6 @@
         "setting.neural_rendering.label": "Neural Rendering (DLSS 5)",
         "setting.neural_rendering_scale.about": "Sets the model resolution. Lower settings reduce GPU work and fine detail. The display resolution stays the same.",
         "setting.neural_rendering_scale.label": "Neural Rendering resolution",
-        "setting.night_lights.about": "Ночью в домах города горят лишь некоторые комнаты: вблизи и издалека одни и те же, каждую ночь другие, а шаровые фонари освещают улицу и с большого расстояния. Выкл.: как в игре, где светится почти каждое окно.",
-        "setting.night_lights.label": "Окна и фонари ночью",
         "setting.nr_color_tone.about": "Подмешивает цвета DLSS 5. При 0% меняются только освещение и детали. Ниже 100% добавляется цветовой проход и модель может перезагрузиться.",
         "setting.nr_color_tone.label": "Цветовой тон NR",
         "setting.nr_intensity.about": "How strongly DLSS 5 changes the picture. 100% is its full effect, 0% leaves the picture as it was.",

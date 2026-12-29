@@ -48,7 +48,6 @@ pub(crate) mod neural;
 mod neural_direct;
 mod dlssg;
 mod guard;
-pub(crate) mod night;
 mod nvidia_files;
 mod device;
 pub mod formats;
