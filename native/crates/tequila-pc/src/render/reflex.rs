@@ -15,7 +15,8 @@
 //!
 //! Where NVIDIA's Streamline is set up ([`super::streamline`]) the mode, the sleeps and the markers go through it, which passes them on to the driver: its
 //! frame generation goes by them. At native DLSS 2x the hold can feed the card earlier, as in Classic. When the flip clock regularly holds frames
-//! the driver paces the ticks instead (`LARP_PC_REFLEX_FG_CAP=0` restores the old hold). `LARP_PC_REFLEX_FG_FIX=0` leaves all 2x ticks to the
+//! the driver paces the ticks instead (`LARP_PC_REFLEX_FG_CAP=0` restores the old hold), and for the rest of the session once held ticks have left the
+//! title at half its own 30 frames a second ([`halved`]). `LARP_PC_REFLEX_FG_FIX=0` leaves all 2x ticks to the
 //! driver in auto mode. Where MFG Unlocker makes the pictures with Intel's XeSS the ticks stay ours whatever their number and however the presents
 //! stand ([`xemfg`]). The driver itself is asked for nothing but what Streamline has no word for
 //! (the card's clocks without the mode; the mode left off behind Streamline while we hold the ticks of a game with generated pictures), and need not be
@@ -148,6 +149,16 @@ fn held_by(value: &str) -> Holder {
 
 /// Streamline must keep Reflex on for DLSS-G. If the driver won't separately turn its own hold off, leave the ticks to it for this session.
 static FG_REFUSED: AtomicBool = AtomicBool::new(false);
+
+/// Held ticks left DLSS 2x at half the title's frame rate ([`super::tickhold`]): the driver paces it for the rest of the session.
+static HALVED: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn halved() {
+    let dlss = super::generate::asked().1 == super::generate::Generator::Dlss && super::streamline::active();
+    if dlss && holder() == Holder::Auto && !xemfg() && !HALVED.swap(true, Relaxed) {
+        tracing::warn!("Reflex: held ticks left DLSS 2x at half the title's frame rate, leaving 2x pacing to the driver");
+    }
+}
 
 fn fg_fix() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
@@ -306,7 +317,8 @@ fn meant() -> (u8, u32) {
     let policy = holder();
     let xemfg = dlss && xemfg();
     let (counted, useful, given_up) = kept(xemfg, each, super::tickhold::useful(), super::tickhold::given_up(), super::tickhold::blind());
-    let paced = streamline && dlss && driver_paces(counted, fg_fix(), FG_REFUSED.load(Relaxed), cap_holds(), || !xemfg && super::generate::unlocked());
+    let left = FG_REFUSED.load(Relaxed) || HALVED.load(Relaxed);
+    let paced = streamline && dlss && driver_paces(counted, fg_fix(), left, cap_holds(), || !xemfg && super::generate::unlocked());
     // Streamline does not report refresh headroom for generated pictures. Don't infer it from the last ordinary frame.
     let refresh = if each == 0 {
         super::refresh::holds()
