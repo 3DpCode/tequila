@@ -1,5 +1,10 @@
 # Changelog — Tequila
 
+## Unreleased
+
+### Ray Tracing
+- **Steady Indirect Light, far ceilings (native version):** no more dots of light on balconies and ceilings beside small lamps, and a patch that a lamp lights by chance no longer jumps. A lamp that really goes on is followed as before. It stays off by default; the switch is in the launcher under Settings → Graphics, and now in F10 → Ray Tracing too (from the next start). (From Darner #1273 by nandakoin.)
+
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 
 - **Unified release:** all safe and stabilized experimental changes now ship in a single build (no separate `.exp` variant).

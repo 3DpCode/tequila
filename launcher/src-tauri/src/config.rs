@@ -606,6 +606,7 @@ impl Config {
             backup_unreadable(&path, &original)?;
         }
         self.keep_pad_menu(&path)?;
+        self.keep_steady_light(&path)?;
         settings::atomic_write(&path, &bytes)
     }
 
@@ -632,6 +633,30 @@ impl Config {
         let changed = self.pad_menu_choice() != (on, chord.clone());
         (self.launch.pad_menu, self.launch.pad_menu_chord) = (on, chord);
         Ok(changed)
+    }
+
+    /// Steady Indirect Light likewise: a change made here goes into settings.ini, where the game's menu has it.
+    fn keep_steady_light(&self, saved: &Path) -> Result<()> {
+        let before = fs::read(saved).ok().and_then(|bytes| Self::parse_saved(&bytes).ok());
+        let on = self.launch.steady_light;
+        if before.is_some_and(|before| before.launch.steady_light != on) && !self.paths.data_dir.as_os_str().is_empty() {
+            settings::keep_steady_light(&self.paths.data_dir, on)?;
+        }
+        Ok(())
+    }
+
+    /// Takes over what settings.ini says of it. One that was on before the game's menu had it is written there. Whether anything changed here.
+    pub fn follow_steady_light(&mut self) -> Result<bool> {
+        if self.paths.data_dir.as_os_str().is_empty() {
+            return Ok(false);
+        }
+        let Some(on) = settings::steady_light(&self.paths.data_dir)? else {
+            if self.launch.steady_light {
+                settings::keep_steady_light(&self.paths.data_dir, true)?;
+            }
+            return Ok(false);
+        };
+        Ok(std::mem::replace(&mut self.launch.steady_light, on) != on)
     }
 
     pub(crate) fn parse_saved(bytes: &[u8]) -> Result<Self> {
@@ -1841,6 +1866,40 @@ mod tests {
 #[cfg(test)]
 mod pad_menu_tests {
     use super::*;
+
+    #[test]
+    fn steady_light_is_one_choice_in_the_launcher_and_in_the_game() {
+        let dir = tempfile::tempdir().unwrap();
+        let said = || settings::steady_light(dir.path()).unwrap();
+        let file = settings::path(dir.path());
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "[picture]\nhdr = on # keep\n").unwrap();
+        let mut config = Config::default();
+        config.paths.data_dir = dir.path().to_owned();
+        config.save(dir.path()).unwrap();
+        assert!(!config.follow_steady_light().unwrap());
+        assert_eq!(said(), None);
+
+        // On since before the file had it: it is written there once.
+        config.launch.steady_light = true;
+        assert!(!config.follow_steady_light().unwrap());
+        assert_eq!(said(), Some(true));
+        config.save(dir.path()).unwrap();
+
+        // Off in the game: an unrelated save of the launcher's older values leaves it, and the launcher follows.
+        settings::keep_steady_light(dir.path(), false).unwrap();
+        config.launch.skip_intro = !config.launch.skip_intro;
+        config.save(dir.path()).unwrap();
+        assert_eq!(said(), Some(false));
+        assert!(config.follow_steady_light().unwrap() && !config.launch.steady_light);
+        config.save(dir.path()).unwrap();
+
+        config.launch.steady_light = true;
+        config.save(dir.path()).unwrap();
+        assert_eq!(said(), Some(true));
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(text.contains("hdr = on # keep") && text.matches("steady_indirect_light").count() == 1);
+    }
 
     #[test]
     fn a_change_in_the_launcher_or_in_the_game_is_not_undone_by_the_other() {

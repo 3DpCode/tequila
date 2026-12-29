@@ -208,7 +208,7 @@ fn native_upscaling() -> [FileSetting; 4] {
 }
 
 /// Ray tracing & fallback lighting rows that only the native version keeps.
-fn native_ray_tracing() -> [FileSetting; 11] {
+fn native_ray_tracing() -> [FileSetting; 12] {
     use title::Choice;
     const fn c(text: &'static str, value: f64) -> Choice {
         Choice { text, value }
@@ -303,6 +303,8 @@ fn native_ray_tracing() -> [FileSetting; 11] {
             MIRROR_LIGHT,
             "1",
         ),
+        // (Not shown: the launcher's own switch stands for it, `Config::follow_steady_light`.)
+        native("steady_indirect_light", "", "", SWITCH, "off"),
     ]
 }
 
@@ -893,31 +895,53 @@ pub fn load(data_dir: &Path) -> Result<Values> {
     Ok(parse(&read_optional(&path(data_dir))?))
 }
 
+fn last_value(text: &str, name: &str) -> Option<String> {
+    let lines = text.trim_start_matches('\u{feff}').lines().filter_map(entry);
+    lines.filter(|(key, _)| *key == name).last().map(|(_, value)| value.to_owned())
+}
+
+/// Steady Indirect Light as settings.ini has it, where the game's menu keeps it; none without a line that says so.
+pub fn steady_light(data_dir: &Path) -> Result<Option<bool>> {
+    let said = last_value(&read_optional(&path(data_dir))?, "steady_indirect_light");
+    Ok(said.and_then(|said| match said.to_ascii_lowercase().as_str() {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => None,
+    }))
+}
+
+/// Writes that line; every other line stays.
+pub fn keep_steady_light(data_dir: &Path, on: bool) -> Result<()> {
+    keep_lines(data_dir, "[picture]", &[("steady_indirect_light", if on { "on" } else { "off" })])
+}
+
 /// The controller combination for the game's menu as settings.ini has it (`pad_menu`, `pad_menu_chord`); none without a `pad_menu` line.
 pub fn pad_menu(data_dir: &Path) -> Result<Option<(bool, String)>> {
     let text = read_optional(&path(data_dir))?;
-    let last = |name: &str| {
-        let lines = text.trim_start_matches('\u{feff}').lines().filter_map(entry);
-        lines.filter(|(key, _)| *key == name).last().map(|(_, value)| value.to_owned())
-    };
+    let last = |name: &str| last_value(&text, name);
     Ok(last("pad_menu").map(|on| (on.eq_ignore_ascii_case("on"), last("pad_menu_chord").unwrap_or_default())))
 }
 
 /// Writes those two lines; every other line stays.
 pub fn keep_pad_menu(data_dir: &Path, on: bool, chord: &str) -> Result<()> {
+    keep_lines(data_dir, "[controls]", &[("pad_menu", if on { "on" } else { "off" }), ("pad_menu_chord", chord)])
+}
+
+/// Writes these lines, new ones at the head of `section`.
+fn keep_lines(data_dir: &Path, section: &str, new: &[(&str, &str)]) -> Result<()> {
     let file = path(data_dir);
     let before = read_optional(&file)?;
     let newline = if before.contains("\r\n") || before.is_empty() { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = before.lines().map(str::to_owned).collect();
-    for (name, value) in [("pad_menu", if on { "on" } else { "off" }), ("pad_menu_chord", chord)] {
+    for &(name, value) in new {
         let line = format!("{name} = {value}");
         let is = |line: &str| entry(line.trim_start_matches('\u{feff}')).is_some_and(|(key, _)| key == name);
         if let Some(at) = lines.iter().rposition(|line| is(line)) {
             lines[at] = line;
-        } else if let Some(at) = lines.iter().position(|line| line.trim_start_matches('\u{feff}').trim() == "[controls]") {
+        } else if let Some(at) = lines.iter().position(|line| line.trim_start_matches('\u{feff}').trim() == section) {
             lines.insert(at + 1, line);
         } else {
-            lines.extend(["[controls]".to_owned(), line]);
+            lines.extend([section.to_owned(), line]);
         }
     }
     atomic_write(&file, (lines.join(newline) + newline).as_bytes())

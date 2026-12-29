@@ -11,7 +11,7 @@
 //! * what the frames before leave of the light from other surfaces: on shelves, caps and all else that is small, and wherever the view moves, it was
 //!   forgotten after a frame or two, and soft spots of shadow or light came and went there, most of all with DLSS and Ray Reconstruction. From Beer 0.15.6
 //!   (Beer-XOF, GPL-3.0-or-later), with rules against light that stays behind vehicles from Fidelity (808squigg, GPL-3.0-or-later) and of our own;
-//!   the source says what was changed. `LARP_STEADY_INDIRECT_LIGHT=1`, a switch in the launcher (off by default), enables it instead of the pack's own.
+//!   the source says what was changed. `steady_indirect_light` in F10 and the launcher, or `LARP_STEADY_INDIRECT_LIGHT=1` (off by default), enables it instead of the pack's own.
 //!
 //! Darner has seven more here: the five shadows of local lights (VODKA #2460) and their two filters (VODKA #4057). Tequila's packs have those
 //! already, in versions of its own that are faster, so they stay out.
@@ -42,22 +42,31 @@ static RENEWED: [(u64, &[&[u8]]); 2] = [
     (LIGHT, &[include_bytes!("../../shaders/programs/34fb51b8a0312e82.dxil")]),
 ];
 
+const STEADY: &str = "LARP_STEADY_INDIRECT_LIGHT";
+
 fn on(said: &str) -> bool {
     matches!(said.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes")
 }
 
-/// Whether the pack's own [`LIGHT`] runs (default: off unless `LARP_STEADY_INDIRECT_LIGHT=1`).
+/// Whether the pack's own [`LIGHT`] runs: unless `steady_indirect_light` is on in settings.ini, or, where that says nothing,
+/// `LARP_STEADY_INDIRECT_LIGHT`.
 fn light_stays() -> bool {
     static STAYS: OnceLock<bool> = OnceLock::new();
     *STAYS.get_or_init(|| {
-        let enabled = std::env::var("LARP_STEADY_INDIRECT_LIGHT").is_ok_and(|v| on(&v));
+        let chosen = crate::settings::wanted(larp_game::settings::Target::Ours(larp_game::settings::Ours::SteadyLight));
+        let enabled = chosen.map_or_else(|| std::env::var(STEADY).is_ok_and(|v| on(&v)), |v| v != 0.0);
         if enabled {
-            tracing::info!("PC renderer: LARP_STEADY_INDIRECT_LIGHT is on: using steady indirect light program");
+            tracing::info!("PC renderer: steady indirect light is on");
         } else {
-            tracing::info!("PC renderer: LARP_STEADY_INDIRECT_LIGHT is off: light from other surfaces keeps as few frames as the title does");
+            tracing::info!("PC renderer: steady indirect light is off: light from other surfaces keeps as few frames as the title does");
         }
         !enabled
     })
+}
+
+/// The choice for a process that reads no settings.ini.
+pub(super) fn told() -> (&'static str, &'static str) {
+    (STEADY, if light_stays() { "0" } else { "1" })
 }
 
 /// Another name when others of these run, as [`super::pack::ours`]: after an update, or after the player's switch, the programs are compiled before
