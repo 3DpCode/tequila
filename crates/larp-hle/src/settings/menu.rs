@@ -287,7 +287,7 @@ impl Default for Menu {
 fn category_of_key(key: &str) -> Option<usize> {
     Some(match key {
         // Display
-        "resolution" | "display_mode" | "frame_rate" | "sync_interval" | "scaling_mode" => DISPLAY_PAGE,
+        "resolution" | "display_mode" | "frame_rate" | "sync_interval" | "scaling_mode" | "hud_placement" => DISPLAY_PAGE,
         // Upscaling
         "upscaler" | "upscaler_mode" | "upscaler_sharpener" | "upscaler_sharpening"
         | "frame_generation" | "frame_generator" | "reflex" | "frame_warp" | "frame_warp_reach"

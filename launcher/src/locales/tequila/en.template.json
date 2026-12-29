@@ -901,6 +901,7 @@
   "Older versions": "",
   "On (the Native version needs it).": "",
   "On a picture wider than 16:9: black beside the pause menu and the map, in place of the world.": "",
+  "On a picture wider than 16:9: the HUD and the menus in its 16:9 middle or at the screen's edges.": "",
   "On by default in Windows 11 (needed for DLSS Frame Generation).": "",
   "On by default on AMD. Reduces trails and shadow flicker under cars with FSR 3.1 frame generation. May soften nearby road detail. Tested on RX6000 series.": "",
   "On by default. Also offers pre-release and release-candidate test builds from Ememas07/tequila, which can be less stable. Official releases from recompdev/tequila always come first.": "",
