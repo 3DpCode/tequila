@@ -27,6 +27,8 @@
 // The group is the title's, 8x4: the native version dispatches it as the title does.
 //
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.dxil
+// Steadier leaves (LARP_STEADY_LEAVES=1; see STEADY_LEAVES below):
+// Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D STEADY_LEAVES=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82_leaves.dxil
 // Short-history variant used with Max Ray Tracing when Steady Indirect Light is off (probe_weights without the long GI hold):
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D SHORT_HISTORY=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82_short.dxil
 
@@ -38,6 +40,12 @@
 // what is held of one lies on another a frame later, and whole patches of a tree came and went. LEAVES_HELD=1: as before.
 #ifndef LEAVES_HELD
 #define LEAVES_HELD 0
+#endif
+
+// STEADY_LEAVES=1 (`LARP_STEADY_LEAVES=1`, off by default): what sways keeps at least the floor's frames, is looked for around and is averaged with its
+// neighbours like all else, but is still not held. The floor's history is still held against this frame's light around the pixel.
+#ifndef STEADY_LEAVES
+#define STEADY_LEAVES 0
 #endif
 
 cbuffer UserData : register(b0, space0)
@@ -1122,7 +1130,8 @@ void main(uint3 dtid : SV_DispatchThreadID)
         select(isMat2, 2u,
         select((matId3 == 3u) | ((matFlags & 64u) != 0u), 3u, 0u)));
     const bool foliage = surfaceClass == FOLIAGE_CLASS;
-    const bool asTitle = (foliage | ((matFlags & 8u) != 0u)) & !LEAVES_HELD;
+    const bool sways = foliage | ((matFlags & 8u) != 0u);
+    const bool asTitle = sways & !LEAVES_HELD & !STEADY_LEAVES;
 
     // Reconstruct linear depth and view/world-relative position.
     float2 ndc = float2(mad(uv.x, 2.0f, -1.0f), mad(uv.y, -2.0f, 1.0f));
@@ -1201,7 +1210,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
         float2 ownStep = float2(du, dv) * screenParams.xy;
         holdRests = dot(viewStep, viewStep) < HOLD_VIEW * HOLD_VIEW;
         bool receiver = dot(ownStep, ownStep) < HOLD_OWN * HOLD_OWN;
-        held = !SHORT_HISTORY & receiver & !asTitle;
+        held = !SHORT_HISTORY & receiver & !asTitle & !(STEADY_LEAVES & sways);
         holdShift = select(holdRests, int2(0, 0), int2(round(prevPixF - pixF)));
         float covers = 2.0f * screenParams.w * length(float3(cam8.w, cam24.z, cam40.y)) * linearZ;
         float metre = 1.0f / max(covers, 1.0e-5f);

@@ -380,6 +380,36 @@ fn packed_light() -> Vec<u8> {
     old.to_vec()
 }
 
+/// The material's words, the same for every pixel: the sway's bit, the class of leaves, both, or neither.
+const SWAYS: u32 = 8;
+const LEAF: u32 = 3;
+
+/// The matte light of thin cover of that material that the view rests on, as foliage is: every square of 2 x 2 pixels at another depth than those two
+/// pixels off. Its change from frame to frame as a share of it, its level, and all of it.
+fn of_cover(gpu: &Gpu, code: &[u8], material: u32) -> (f32, f32, Vec<Vec<f32>>) {
+    let mut wall = Wall::new(gpu, code, 4, 0.0);
+    fill(gpu, SIZE, &wall.read[5], true, &vec![[0, material, 0, 0]; (SIZE[0] * SIZE[1]) as usize]);
+    fill(gpu, SIZE, &wall.read[0], false, &lit(SIZE, |x, y| [0.5, 0.6, 0.7, 0.8][(x / 2 % 2 + 2 * (y / 2 % 2)) as usize]));
+    let all: Vec<Vec<f32>> = (0..60).map(|n| wall.draw(&grain(SIZE, n, 1.0))[0].clone()).collect();
+    let steps: Vec<f32> = all[20..].windows(2).map(|w| inner(&w[0]).zip(inner(&w[1])).map(|(a, b)| (a - b).abs()).sum::<f32>() / inner(&w[0]).count() as f32).collect();
+    let level = all[20..].iter().map(|now| mean(now)).sum::<f32>() / (all.len() - 20) as f32;
+    (steps.iter().sum::<f32>() / steps.len() as f32 / level, level, all)
+}
+
+/// (A solid surface whose like pixels share their grain gains next to nothing: there the floor's own guard takes it for a change of light.)
+#[test]
+fn steadier_leaves_calm_what_sways_without_holding_it_and_nothing_else() {
+    let Some(gpu) = card() else { return };
+    let (held, ..) = of_cover(&gpu, ours(), 0);
+    for material in [SWAYS, LEAF, LEAF | SWAYS] {
+        let (title, ..) = of_cover(&gpu, ours(), material);
+        let (steadier, level, _) = of_cover(&gpu, super::LIGHT_LEAVES, material);
+        println!("material {material}: as the title has it {title:.4}, steadier {steadier:.4}, held {held:.4}");
+        assert!(steadier < title * 0.4 && steadier > held * 2.0 && (0.9..1.1).contains(&level), "material {material}: {title} {steadier} {held} {level}");
+    }
+    assert!(of_cover(&gpu, super::LIGHT_LEAVES, 0).2 == of_cover(&gpu, ours(), 0).2, "what does not sway is as before");
+}
+
 /// The same with the program the pack has.
 #[test]
 #[ignore = "needs the pack of the game's programs"]
@@ -662,7 +692,7 @@ fn left_behind(gpu: &Gpu, code: &[u8], group: u32, speed: f32, step: f32, times:
 #[test]
 fn probe_specular_history_ignores_previous_ray_pixels() {
     let Some(gpu) = card() else { return };
-    for (name, code) in [("steady", ours()), ("short", super::LIGHT_SHORT)] {
+    for (name, code) in [("steady", ours()), ("short", super::LIGHT_SHORT), ("leaves", super::LIGHT_LEAVES)] {
         let mut wall = Wall::new(&gpu, code, 4, 0.0);
         let pixels = (SIZE[0] * SIZE[1]) as usize;
         // Frame 0: establish valid normal/meta/history state at level 1.0.
