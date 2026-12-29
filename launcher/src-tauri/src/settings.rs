@@ -727,19 +727,15 @@ const PS5_PRO_PRESET: &[(&str, &str)] = &[
     // lights, long shadows below); the guarded options stay off (screen-space sun
     // shadows 0, VRS, tree tessellation, unclamped volumetrics: larp-hle clamps them).
     ("bvh_quality", "ultra"),
-    // Rays cast the shadows of the sun and of the local lights, so the shadow maps are only for
-    // what the rays leave out, and small ones do (`directional_shadow_quality` and
-    // `local_shadow_quality` below). As on the console, and as Fidelity has it.
-    ("rt_directional_shadows", "high"),
-    ("rt_local_shadows", "high"),
+    ("rt_directional_shadows", "low"),
     ("rt_lod_light_shadows", "on"),
     ("rt_dynamic_shadows", "on"),
     // Ultra GI produces white outdoor fog (see larp-hle's clamp_gi_ultra).
     ("global_illumination_quality", "high"),
     ("reflection_quality", "high"),
     ("mirror_quality", "high"),
-    ("directional_shadow_quality", "low"),
-    ("local_shadow_quality", "low"),
+    ("directional_shadow_quality", "high"),
+    ("local_shadow_quality", "high"),
     ("shadow_soft_shadows", "high"),
     ("directional_screen_space_shadow_quality", "0"),
     ("desired_fps", "60"),
@@ -785,12 +781,14 @@ const PS5_PRO_PRESET: &[(&str, &str)] = &[
     ("timecycle_quality", "medium"),
 ];
 
-/// Series X+: what the PS5 Pro preset was before its shadows were ray traced, for those who would
-/// rather have the frames. These values in the place of PS5 Pro's, and no `rt_local_shadows`.
-const SERIES_X_PLUS: &[(&str, &str)] = &[
-    ("rt_directional_shadows", "low"),
-    ("directional_shadow_quality", "high"),
-    ("local_shadow_quality", "high"),
+/// PS5 Pro RT: these in the place of the PS5 Pro preset's. Rays cast the shadows of the sun and
+/// of the local lights, so the shadow maps are only for what the rays leave out, and small ones do.
+/// As on the console, and as Fidelity has it.
+const PS5_PRO_RT: &[(&str, &str)] = &[
+    ("rt_directional_shadows", "high"),
+    ("rt_local_shadows", "high"),
+    ("directional_shadow_quality", "low"),
+    ("local_shadow_quality", "low"),
 ];
 
 #[derive(Serialize)]
@@ -1124,10 +1122,9 @@ fn ps5_pro_values_for(gpu: Option<GpuPresetProfile>) -> Values {
     values
 }
 
-fn series_x_plus_values_for(gpu: Option<GpuPresetProfile>) -> Values {
+fn ps5_pro_rt_values_for(gpu: Option<GpuPresetProfile>) -> Values {
     let mut values = ps5_pro_values_for(gpu);
-    values.remove("rt_local_shadows");
-    values.extend(SERIES_X_PLUS.iter().map(|&(key, value)| (key.into(), value.into())));
+    values.extend(PS5_PRO_RT.iter().map(|&(key, value)| (key.into(), value.into())));
     values
 }
 
@@ -1307,9 +1304,9 @@ pub fn ps5_pro_preset_values() -> Result<Values> {
     as_read_back(ps5_pro_values_for(detect_gpu()))
 }
 
-/// The same of Series X+.
-pub fn series_x_plus_preset_values() -> Result<Values> {
-    as_read_back(series_x_plus_values_for(detect_gpu()))
+/// The same of PS5 Pro RT.
+pub fn ps5_pro_rt_preset_values() -> Result<Values> {
+    as_read_back(ps5_pro_rt_values_for(detect_gpu()))
 }
 
 fn as_read_back(mut values: Values) -> Result<Values> {
@@ -1321,8 +1318,8 @@ pub fn apply_ps5_pro_preset(data_dir: &Path) -> Result<Values> {
     apply_ps5_pro_preset_for(data_dir, detect_gpu())
 }
 
-pub fn apply_series_x_plus_preset(data_dir: &Path) -> Result<Values> {
-    apply_tuned_preset(data_dir, series_x_plus_values_for(detect_gpu()))
+pub fn apply_ps5_pro_rt_preset(data_dir: &Path) -> Result<Values> {
+    apply_tuned_preset(data_dir, ps5_pro_rt_values_for(detect_gpu()))
 }
 
 pub fn restore_settings_backup(data_dir: &Path) -> Result<Values> {
@@ -1612,13 +1609,8 @@ mod tests {
         assert!(!changes.contains_key("graphics_quality_preset"));
         assert_eq!(changes["draw_scale"], "100%");
         assert_eq!(changes["directional_screen_space_shadow_quality"], "0");
-        assert_eq!(changes["rt_local_shadows"], "high");
-        assert_eq!(changes["local_shadow_quality"], "low");
-        assert_eq!(changes["rt_directional_shadows"], "high");
-        assert_eq!(changes["directional_shadow_quality"], "low");
-        assert_eq!(changes["shadow_grass_shadows"], "high");
-        assert_eq!(changes["texture_streaming_quality"], "high");
-        assert_eq!(changes["weapon_max_texture_quality"], "high");
+        assert_eq!(changes["local_shadow_quality"], "high");
+        assert_eq!(changes["directional_shadow_quality"], "high");
         assert_eq!(changes["shadow_soft_shadows"], "high");
         assert_eq!(changes["async_compute_enabled"], "off");
         assert_eq!(changes["vrs_enabled"], "off");
@@ -1635,30 +1627,28 @@ mod tests {
     }
 
     #[test]
-    fn series_x_plus_is_ps5_pro_without_its_ray_traced_shadows() {
+    fn ps5_pro_rt_is_ps5_pro_with_ray_traced_shadows() {
         let temp = tempfile::tempdir().unwrap();
-        for (vram_bytes, streaming) in [(12 << 30, "medium"), ((14 << 30) - 1, "medium"), (14 << 30, "high")] {
+        for vram_bytes in [12 << 30, 16 << 30] {
             let gpu = Some(GpuPresetProfile { vendor_id: VENDOR_NVIDIA, vram_bytes });
-            let (plus, pro) = (series_x_plus_values_for(gpu), ps5_pro_values_for(gpu));
-            assert!(plus.iter().all(|(key, value)| valid_choice(key, value)), "{plus:?}");
-            assert_eq!(plus["texture_streaming_quality"], streaming);
-            for &(key, value) in SERIES_X_PLUS {
-                assert_eq!(plus[key], value);
-                assert_ne!(pro[key], value, "{key}");
+            let (rt, pro) = (ps5_pro_rt_values_for(gpu), ps5_pro_values_for(gpu));
+            assert!(rt.iter().all(|(key, value)| valid_choice(key, value)), "{rt:?}");
+            for &(key, value) in PS5_PRO_RT {
+                assert_eq!(rt[key], value);
+                assert_ne!(pro.get(key).map(String::as_str), Some(value), "{key}");
             }
             for (key, value) in &pro {
-                let own = key == "rt_local_shadows" || SERIES_X_PLUS.iter().any(|(own, _)| own == key);
-                assert!(own || plus[key] == *value, "{key}");
+                assert!(PS5_PRO_RT.iter().any(|(own, _)| own == key) || rt[key] == *value, "{key}");
             }
-            // One after the other: nothing of PS5 Pro stays, and both keep the player's own lines.
+            // One after the other: nothing of the first stays, and both keep the player's own lines.
             atomic_write(&path(temp.path()), b"[picture]\nhdr = on\n").unwrap();
-            assert_eq!(apply_ps5_pro_preset_for(temp.path(), gpu).unwrap()["rt_local_shadows"], "high");
-            let mut applied = apply_tuned_preset(temp.path(), plus.clone()).unwrap();
+            let applied = apply_tuned_preset(temp.path(), rt).unwrap();
+            assert_eq!((applied["rt_local_shadows"].as_str(), applied["hdr"].as_str()), ("high", "on"));
+            let mut applied = apply_ps5_pro_preset_for(temp.path(), gpu).unwrap();
             assert_eq!(applied.remove("hdr").as_deref(), Some("on"));
-            assert_eq!(applied, plus);
+            assert_eq!(applied, pro);
         }
-        assert_eq!(series_x_plus_values_for(None)["texture_streaming_quality"], "medium");
-        assert_ne!(series_x_plus_preset_values().unwrap(), ps5_pro_preset_values().unwrap());
+        assert_ne!(ps5_pro_rt_preset_values().unwrap(), ps5_pro_preset_values().unwrap());
     }
 
     #[test]

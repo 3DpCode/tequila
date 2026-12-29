@@ -219,8 +219,8 @@ fn ps5_pro_preset_values() -> Reply<Values> {
 }
 
 #[tauri::command(async)]
-fn series_x_plus_preset_values() -> Reply<Values> {
-    reply(settings::series_x_plus_preset_values())
+fn ps5_pro_rt_preset_values() -> Reply<Values> {
+    reply(settings::ps5_pro_rt_preset_values())
 }
 
 #[tauri::command(async)]
@@ -265,9 +265,9 @@ fn apply_ps5_pro_preset(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<
 }
 
 #[tauri::command(async)]
-fn apply_series_x_plus_preset(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Values> {
+fn apply_ps5_pro_rt_preset(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Values> {
     let _lock = state.settings_io.lock().unwrap();
-    reply(config::data_dir(&data_dir).and_then(|dir| settings::apply_series_x_plus_preset(&dir)))
+    reply(config::data_dir(&data_dir).and_then(|dir| settings::apply_ps5_pro_rt_preset(&dir)))
 }
 
 #[tauri::command(async)]
@@ -1113,11 +1113,11 @@ fn main() {
             save_settings,
             export_settings,
             ps5_pro_preset_values,
-            series_x_plus_preset_values,
+            ps5_pro_rt_preset_values,
             import_settings,
             has_settings_backup,
             apply_ps5_pro_preset,
-            apply_series_x_plus_preset,
+            apply_ps5_pro_rt_preset,
             apply_console_preset,
             reset_settings,
             restore_settings_backup,
