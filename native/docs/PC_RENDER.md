@@ -387,6 +387,21 @@ At most 16,384 events are recorded; a truncated snapshot reports how many were s
 with `complete=true` and no gaps covers the card's entire lifetime. Normal process exit need not drop the streaming worker's card, so a missing end
 marker is expected; ignore unmarked trailing events when using a snapshot.
 
+**How fast textures go to the card** can be set for one's own PC. Unset, nothing changes. Both take whole MiB from 4 to 256 (a number outside
+counts as the nearer end, anything else as unset) and are read when the files' card is created, so set them before starting the Native Renderer.
+
+| | unset | what |
+|---|---|---|
+| `LARP_PC_FILE_FINER_MIB` | 48 | bytes of rows in one frame for textures that are shown already and become finer |
+| `LARP_PC_FILE_AT_ONCE_MIB` | 64 | bytes of rows in one copy list |
+
+A larger value counts only while neither video memory nor slow frames press (`pressure.rs`); under pressure the budgets are what they would be
+unset. A lower one always holds. Textures somebody waits for go regardless, and a level larger than the frame's budget still goes first. More can
+bring detail sooner at the price of longer or uneven frames: compare the same drive before keeping a value.
+
+The log's line "PC renderer: file streaming:" says what counts of these two, of `LARP_PC_STUTTER_GUARD` and of `LARP_PC_FILE_NEW_MS` (the
+milliseconds a frame has in the world to make new textures; 0: no limit).
+
 **Nobody hands a slot what it is to show.** A slot hears "look again" and looks itself, under its own lock (`Shows::arrived`, `awaited`: they get a
 function to ask, not an answer). Two threads that each carry an answer of their own time to a slot may arrive in the wrong order: the older one stood
 there for good, and draws waited 50 ms for something that had come.

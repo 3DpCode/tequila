@@ -815,6 +815,8 @@
 {"name": "LARP_PC_FILES_OPT", "in": "native", "about": "Rollback for read coverage, mip scheduling and title-owned texture work."},
 {"name": "LARP_PC_FILES_OPT2", "in": "native", "about": "(With fewer than three, one is too many to go without.) LARP_PC_FILES_OPT2=0: all of them.", "value": "0"},
 {"name": "LARP_PC_FILES_SUM_AES", "in": "native"},
+{"name": "LARP_PC_FILE_AT_ONCE_MIB", "in": "native", "about": "LARP_PC_FILE_AT_ONCE_MIB=96: up to so many MiB of rows in one copy list instead of 64, while nothing presses.", "value": "96"},
+{"name": "LARP_PC_FILE_FINER_MIB", "in": "native", "about": "LARP_PC_FILE_FINER_MIB=96: up to so many MiB of finer levels in one frame instead of 48, while nothing presses.", "value": "96"},
 {"name": "LARP_PC_FILE_NEW_MS", "in": "native", "about": "Set LARP_PC_FILE_NEW_MS=0 or off to restore unlimited behavior.", "value": "0"},
 {"name": "LARP_PC_FUTEX_OPT", "in": "native", "about": "LARP_PC_FUTEX_OPT (default on)"},
 {"name": "LARP_PC_GAME_GUARDS", "in": "native", "about": "Brought to this engine by Suspect on 2026-12-25, with a switch and with tests. LARP_PC_GAME_GUARDS=0 leaves the title's code as it is.", "value": "0"},

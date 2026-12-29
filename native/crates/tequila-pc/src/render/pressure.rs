@@ -245,9 +245,17 @@ pub(crate) fn finer_budget(bound: u64) -> u64 {
     if !enabled() {
         return bound;
     }
-    let t = TIER.load(Relaxed).min(4) as usize;
-    let tier_cap = [48, 36, 24, 16, 8][t] * MIB;
-    let by_pressure = match (LEVEL.load(Relaxed), late()) {
+    finer_under(bound, TIER.load(Relaxed), LEVEL.load(Relaxed), late())
+}
+
+/// A `bound` above the usual 48 MiB counts only while nothing presses; else it is scaled as 48 MiB are.
+fn finer_under(bound: u64, tier: u32, level: u32, late: bool) -> u64 {
+    if tier == 0 && level == 0 && !late {
+        return bound.max(4 * MIB);
+    }
+    let bound = bound.min(48 * MIB);
+    let tier_cap = [48, 36, 24, 16, 8][tier.min(4) as usize] * MIB;
+    let by_pressure = match (level, late) {
         (0, false) => bound,
         (0, true) | (1, false) => bound * 3 / 4,
         (1 | 2, _) => bound / 2,
@@ -261,8 +269,15 @@ pub(crate) fn list_budget(bound: u64) -> u64 {
     if !enabled() {
         return bound;
     }
-    let t = TIER.load(Relaxed).min(4) as usize;
-    bound.min([64, 56, 40, 24, 16][t] * MIB)
+    list_under(bound, TIER.load(Relaxed), LEVEL.load(Relaxed), late())
+}
+
+/// A `bound` above the usual 64 MiB counts only while nothing presses; else it is capped as 64 MiB are.
+fn list_under(bound: u64, tier: u32, level: u32, late: bool) -> u64 {
+    if tier == 0 && level == 0 && !late {
+        return bound;
+    }
+    bound.min([64, 56, 40, 24, 16][tier.min(4) as usize] * MIB)
 }
 
 /// Caps unused kept file textures under VRAM pressure or post-pressure cooldown.
@@ -442,5 +457,25 @@ mod tests {
         }
         assert_eq!(s, (4, 0));
         assert_eq!(step_tier(4, 0, 0), (3, 10));
+    }
+
+    #[test]
+    fn raised_streaming_budgets_count_only_while_nothing_presses() {
+        assert_eq!(finer_under(96 * MIB, 0, 0, false), 96 * MIB);
+        assert_eq!(list_under(128 * MIB, 0, 0, false), 128 * MIB);
+        for tier in 0..=5 {
+            for level in 0..=MOST_PRESSURE {
+                for late in [false, true] {
+                    if (tier, level, late) == (0, 0, false) {
+                        assert_eq!((finer_under(48 * MIB, 0, 0, false), list_under(64 * MIB, 0, 0, false)), (48 * MIB, 64 * MIB));
+                        continue;
+                    }
+                    let at = (tier, level, late);
+                    assert_eq!(finer_under(256 * MIB, tier, level, late), finer_under(48 * MIB, tier, level, late), "{at:?}");
+                    assert_eq!(list_under(256 * MIB, tier, level, late), list_under(64 * MIB, tier, level, late), "{at:?}");
+                    assert!(finer_under(16 * MIB, tier, level, late) <= 16 * MIB && list_under(16 * MIB, tier, level, late) <= 16 * MIB, "{at:?}");
+                }
+            }
+        }
     }
 }
