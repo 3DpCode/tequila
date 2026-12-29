@@ -771,6 +771,7 @@ export const graphicsTabFields: string[] = [
   'supersampling',
   'stretch',
   'ultrawide',
+  'hud_placement',
   'allowTearing',
   'vsync',
   'frame_rate',

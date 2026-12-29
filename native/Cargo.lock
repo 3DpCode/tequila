@@ -191,6 +191,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "larp-wide"
+version = "0.8.3-rc2"
+dependencies = [
+ "windows-sys",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -463,6 +470,7 @@ dependencies = [
  "larp-loader",
  "larp-modman",
  "larp-pe",
+ "larp-wide",
  "memchr",
  "serde_json",
  "tequila-input",
