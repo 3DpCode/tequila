@@ -50,6 +50,7 @@ import {
   rayTracingTabFields,
   worldFields,
   promptStyleOptions,
+  autoResolution,
   resolutionAspect,
   resolutionForAspect,
   runtimeHighlights,
@@ -1530,7 +1531,7 @@ function renderResolutionSelectHtml(id: string, disabled = false): string {
     <div class="resolution-control-stack">
       <div class="select-wrap">
         <select id="${id}" class="select-native" data-option="resolution"${disabled ? ' disabled' : ''}>
-          <option value="default"${current === 'default' && !customResOpen ? ' selected' : ''}>Auto (Desktop)</option>
+          <option value="default"${current === 'default' && !customResOpen ? ' selected' : ''}>${esc(autoResolutionLabel())}</option>
           ${resolutionOptionsHtml(resolutionChoices(), showCustom ? '' : current)}
           <option value="custom"${showCustom ? ' selected' : ''}${isCustomSaved ? ' data-no-i18n' : ''}>${esc(customLabel)}</option>
         </select>
@@ -1550,6 +1551,12 @@ function resolutionOptionsHtml(choices: readonly string[], current: string): str
     .filter(group => group.sizes.length)
     .map(group => `<optgroup label="${group.aspect}">${group.sizes.map(option).join('')}</optgroup>`)
     .join('')
+}
+
+/** Auto and the size it stands for on this screen. */
+function autoResolutionLabel(): string {
+  const size = autoResolution(config.launch, hardware)
+  return size ? `Auto (${formatChoiceLabel(size)})` : 'Auto (Desktop)'
 }
 
 function resolutionChoices(): readonly string[] {
