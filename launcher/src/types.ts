@@ -219,6 +219,7 @@ export interface Hardware {
   displayWidth: number | null
   displayHeight: number | null
   gpu: string | null
+  vendorId: number | null
   vramBytes: number | null
   vramBudgetBytes: number | null
   ramBytes: number | null

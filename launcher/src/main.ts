@@ -3426,10 +3426,28 @@ function drawSettingsTabContent(): void {
   if (settingsTab === 'debug') debugTab.drawn()
 }
 
+/** Water sparkles on AMD cannot be told from here, and the workaround costs frames: AMD cards are told of it, nobody is switched. */
+function renderWaterSparkleCallout(): string {
+  if (hardware?.vendorId !== 0x1002 || config.launch.waterSparkles || getFieldDimState('waterSparkles').disabled) return ''
+  return `
+    <div class="callout" role="note">
+      <div class="callout-body">
+        <span class="callout-icon">${icons.info}</span>
+        <p class="callout-text">
+          <strong>Sparkling or flashing water on your Radeon?</strong> <span>Turn on the Water sparkle workaround. It may reduce performance, and you can turn it off again in Settings &gt; Advanced.</span>
+        </p>
+      </div>
+      <div class="callout-actions">
+        <button type="button" class="btn sm primary" data-action="water-sparkles-on">Turn on workaround</button>
+      </div>
+    </div>`
+}
+
 /** The content of one settings tab; `filter` is what the Advanced tab's own field says. */
 function settingsTabHtml(id: SettingsTab, filter = ''): string {
   if (id === 'graphics') {
     return `
+      ${renderWaterSparkleCallout()}
       ${renderShareSettings()}
       <div class="adv-section">
         <h3 class="adv-section-title">Display &amp; Window</h3>
@@ -5783,6 +5801,7 @@ function renderSetup(): string {
           </button>
         </div>
       </section>
+      ${renderWaterSparkleCallout()}
       <section class="card" aria-label="PC checks">${list}</section>
       ${renderNative()}
       ${renderTequilaMigration()}
@@ -5943,6 +5962,10 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     }
     case 'apply-best-preset':
       applyBestPreset()
+      break
+    case 'water-sparkles-on':
+      setLaunchOptionValue('waterSparkles', true)
+      if (tab === 'Setup') renderPane()
       break
     case 'apply-ps5-pro-preset':
     case 'apply-ps5-pro-rt-preset':

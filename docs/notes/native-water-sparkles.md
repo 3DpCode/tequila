@@ -11,6 +11,8 @@ No other card has been tested.
 
 - Settings > Advanced > **Water sparkle workaround** (`water_sparkles`, `waterSparkles` in the launcher), from PR #32. Off by default since
   `5fba4003`. It starts Native and its shader preparation with `LARP_ASYNC_COMPUTE=0`. That can cost frames.
+- While it is off and the card is AMD's (vendor `0x1002`), the launcher says so in Settings > Graphics and in PC Setup, with a button that turns it
+  on. Nothing turns it on by itself: the sparkles cannot be told from the program.
 - `LARP_ASYNC_COMPUTE=0` changes two things at once:
   - the queues for the engine's compute work become graphics queues (`render/submit.rs`, `dispatch_type`);
   - the engine's own `async_compute_enabled` is held at 0 (`settings/held.rs`, `async_compute`).
