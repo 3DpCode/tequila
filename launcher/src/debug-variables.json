@@ -834,6 +834,7 @@
 {"name": "LARP_PC_JOB_LOOK", "in": "native", "about": "What follows is the engine's own again: it says that it sleeps, looks once more, and sleeps. LARP_PC_JOB_LOOK=<microseconds>[x<workers>] says for how long, and how many of them at the same time"},
 {"name": "LARP_PC_JOB_OPT", "in": "native", "about": "Explicit polling settings take precedence. LARP_PC_JOB_OPT=0 restores the original polls and wake scan.", "value": "0"},
 {"name": "LARP_PC_JOB_ORDER", "in": "native", "about": "# Safety See super::install."},
+{"name": "LARP_PC_KEEP_COMPUTE", "in": "native", "about": "LARP_PC_KEEP_COMPUTE=0: compute pipelines go like any other while memory is short, as before (Pipelines::compute_stays).", "value": "0"},
 {"name": "LARP_PC_LAYOUTS_CPU_OPT", "in": "native", "about": "LARP_PC_LAYOUTS_CPU_OPT=0: layouts are always kept on the heap, and Tracker::written always looks at every texture.", "value": "0"},
 {"name": "LARP_PC_LAYOUTS_OPT2", "in": "native", "about": "LARP_PC_LAYOUTS_OPT2=0: what changes a texture several times before a command is given to the card step by step (Tracker::settle).", "value": "0"},
 {"name": "LARP_PC_LAYOUT_ELIDE", "in": "native", "about": "Compute lists return UAVs to COMMON before bring_rows, even when the engine splits a list."},
