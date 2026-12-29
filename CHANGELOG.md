@@ -15,8 +15,7 @@
 - **No 16×16 steps along the sun's shadow maps on NVIDIA cards:** the last four of the tiled sun shadow writers decide for a whole tile, as on the console, and not for each half. `LARP_PAIRED_SHADOWS=0` is the way back, for all six. (From larp-more-better by r3d.)
 
 ### Launcher
-- **PS5 Pro preset, as on the console:** the shadows of the sun and of lamps are ray traced (`rt_directional_shadows` and `rt_local_shadows = high`) and the shadow maps beside them small (`directional_shadow_quality` and `local_shadow_quality = low`); grass shadows, texture streaming and weapon textures are at Medium. **If you use the preset, press it again once.**
-- **Series X+ preset:** the PS5 Pro preset of before, under a new name beside it. Pick it if the ray-traced shadows of the new PS5 Pro preset cost you too many FPS; what each one does is in its tooltip.
+- **PS5 Pro RT preset:** beside PS5 Pro, which stays as it was. The shadows of the sun and of lamps are ray traced (`rt_directional_shadows` and `rt_local_shadows = high`) and the shadow maps beside them small (`directional_shadow_quality` and `local_shadow_quality = low`), as on the console. It costs more FPS.
 
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 

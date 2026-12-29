@@ -232,7 +232,7 @@ let hasSettingsBackup = false
 let launchBeforeReset: LaunchOptions | null = null
 let presetBusy = false
 let ps5PresetValues: Values | null = null
-let seriesXPlusPresetValues: Values | null = null
+let ps5RtPresetValues: Values | null = null
 let configQueue: Promise<void> = Promise.resolve()
 let settingsQueue: Promise<boolean> = Promise.resolve(true)
 let pendingSettingWrites: Values = {}
@@ -1939,7 +1939,7 @@ function renderQuickGraphicsInner(): string {
         renderSegmentedHtml('option', 'console', config.launch.console, [
           { value: 'series-s', label: 'Series S' },
           { value: 'series-x', label: 'Series X' },
-        ]) + renderTunedPresetPills(),
+        ]) + renderPs5ProPills(),
       )}
       ${row('Resolution', 'Size of the game window.', renderResolutionSelectHtml('quick-resolution'))}
       ${row(
@@ -2367,7 +2367,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
       field.choices.map(([v, l]) => ({ value: v, label: l })),
       dim.disabled,
     )
-    if (field.key === 'console') controlHtml = `<div class="console-pair">${controlHtml}${renderTunedPresetPills()}</div>`
+    if (field.key === 'console') controlHtml = `<div class="console-pair">${controlHtml}${renderPs5ProPills()}</div>`
   } else if (field.control === 'select' && field.choices) {
     cellClass += ' wide'
     controlHtml = `
@@ -2488,7 +2488,7 @@ function presetActive(presetValues: Values | null): boolean {
     (['beer_rr', 'path_tracing', 'standalone_rtao', 'sharper_textures'].includes(key) && value === 'off' && (values[key] ?? 'default') === 'default'))
 }
 
-function renderTunedPresetPills(): string {
+function renderPs5ProPills(): string {
   const disabled = presetDisabled() ? ' disabled' : ''
   const undo = hasSettingsBackup
     ? `<button type="button" class="ps5-undo" data-action="restore-settings-backup" title="Restore previous settings" aria-label="Restore previous settings"${disabled}>${icons.revert}</button>`
@@ -2496,9 +2496,9 @@ function renderTunedPresetPills(): string {
   const pill = (action: string, name: string, presetValues: Values | null, title: string) =>
     `<button type="button" class="ps5-pill" data-action="${action}" aria-pressed="${presetActive(presetValues)}" title="${title}"${disabled}><span class="ps5-pill-glyph">${icons.spark}</span><span class="ps5-pill-text">${name}</span></button>`
   return `<span class="ps5-sep" aria-hidden="true"></span>${
-    pill('apply-series-x-plus-preset', 'Series X+', seriesXPlusPresetValues, 'The earlier PS5 Pro preset under a new name, without the ray-traced sun and local shadows. Easier on the GPU. Your current settings are saved first.')
+    pill('apply-ps5-pro-preset', 'PS5 Pro', ps5PresetValues, 'Tuned RTX graphics for 60 FPS with DLSS Quality and Ray Reconstruction. Your current settings are saved first.')
   }${
-    pill('apply-ps5-pro-preset', 'PS5 Pro', ps5PresetValues, 'Ray-traced sun and local shadows, matching the picture of a real PS5 Pro. Costs more FPS than the earlier PS5 Pro preset, which is now Series X+. Your current settings are saved first.')
+    pill('apply-ps5-pro-rt-preset', 'PS5 Pro RT', ps5RtPresetValues, 'The PS5 Pro preset with ray-traced sun and local shadows, matching the picture of a real PS5 Pro. Costs more FPS. Your current settings are saved first.')
   }${undo}`
 }
 
@@ -4893,7 +4893,7 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
   setLaunchOptionValue(key, value)
 }
 
-async function replaceSettings(command: 'apply_ps5_pro_preset' | 'apply_series_x_plus_preset' | 'apply_console_preset' | 'reset_settings' | 'restore_settings_backup', target?: string): Promise<boolean> {
+async function replaceSettings(command: 'apply_ps5_pro_preset' | 'apply_ps5_pro_rt_preset' | 'apply_console_preset' | 'reset_settings' | 'restore_settings_backup', target?: string): Promise<boolean> {
   if (presetDisabled()) return false
   const dataDir = config.paths.dataDir
   const applying = command !== 'restore_settings_backup'
@@ -4913,8 +4913,8 @@ async function replaceSettings(command: 'apply_ps5_pro_preset' | 'apply_series_x
       ? (target === 'series-x'
         ? 'Series X Preset applied (previous settings backed up to settings-old.ini)'
         : 'Series S Preset applied (previous settings backed up to settings-old.ini)')
-      : command === 'apply_series_x_plus_preset'
-        ? 'Series X+ Preset applied (previous settings backed up to settings-old.ini)'
+      : command === 'apply_ps5_pro_rt_preset'
+        ? 'PS5 Pro RT Preset applied (previous settings backed up to settings-old.ini)'
       : applying
         ? 'PS5 Pro Preset applied (previous settings backed up to settings-old.ini)'
         : 'Previous settings.ini restored')
@@ -4973,13 +4973,13 @@ type ImportedSettings = { config: Config; values: Values; launchCount: number; s
 async function loadPs5PresetValues(): Promise<void> {
   if (ps5PresetValues) return
   try {
-    ;[ps5PresetValues, seriesXPlusPresetValues] = await Promise.all([
+    ;[ps5PresetValues, ps5RtPresetValues] = await Promise.all([
       invoke<Values>('ps5_pro_preset_values'),
-      invoke<Values>('series_x_plus_preset_values'),
+      invoke<Values>('ps5_pro_rt_preset_values'),
     ])
     updateQuickGraphics()
   } catch {
-    ps5PresetValues = seriesXPlusPresetValues = null
+    ps5PresetValues = ps5RtPresetValues = null
   }
 }
 
@@ -5944,9 +5944,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'apply-best-preset':
       applyBestPreset()
       break
-    case 'apply-series-x-plus-preset':
     case 'apply-ps5-pro-preset':
-      await replaceSettings(name === 'apply-ps5-pro-preset' ? 'apply_ps5_pro_preset' : 'apply_series_x_plus_preset')
+    case 'apply-ps5-pro-rt-preset':
+      await replaceSettings(name === 'apply-ps5-pro-preset' ? 'apply_ps5_pro_preset' : 'apply_ps5_pro_rt_preset')
       // Both run as Series X (its texture pool), as in VK and LMB.
       if (config.launch.console !== 'series-x') {
         config.launch.console = 'series-x'
