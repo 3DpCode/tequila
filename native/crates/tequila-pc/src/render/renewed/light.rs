@@ -241,8 +241,14 @@ impl<'a> Wall<'a> {
         for i in [4, 14, 16] {
             fill(self.gpu, self.size, &self.read[i], false, light);
         }
-        let turn = (self.frame % 2) as usize;
         self.frame += 1;
+        self.again(1);
+        LIGHTS.map(|i| self.seen(i))
+    }
+
+    /// The last frame `times` over, from the same history.
+    fn again(&self, times: u32) {
+        let turn = ((self.frame - 1) % 2) as usize;
         let user = [0u32; 8];
         // SAFETY: a list that runs to its end before what it uses goes.
         self.gpu.run(|l| unsafe {
@@ -256,9 +262,8 @@ impl<'a> Wall<'a> {
             }
             let table = self.heap.GetGPUDescriptorHandleForHeapStart().ptr + (turn * (READS + WRITES) * self.stride) as u64;
             l.SetComputeRootDescriptorTable(8, D3D12_GPU_DESCRIPTOR_HANDLE { ptr: table });
-            l.Dispatch(self.size[0] / 8, self.groups, 1);
+            (0..times).for_each(|_| l.Dispatch(self.size[0] / 8, self.groups, 1));
         });
-        LIGHTS.map(|i| self.seen(i))
     }
 
     /// The red of a picture's pixels.
@@ -331,13 +336,14 @@ fn grain_does_not_come_through_at_rest_or_while_the_view_moves() {
 #[test]
 fn light_that_goes_on_or_off_is_followed_within_a_few_frames() {
     let Some(gpu) = card() else { return };
-    let mut wall = Wall::new(&gpu, ours(), 4, 0.0);
+    // (Large enough to have like pixels further off, as a wall in a room has.)
+    let mut wall = Wall::seen_from(&gpu, ours(), 4, CEILING, REACH, [0.0; 2], 0.0);
     let mut n = 0;
     let mut run = |level: f32, frames: u32| {
         let mut last = [0.0; 3];
         for _ in 0..frames {
             n += 1;
-            last = wall.draw(&grain(SIZE, n, level)).map(|l| mean(&l));
+            last = wall.draw(&grain(CEILING, n, level)).map(|l| spotted(&l)[1]);
         }
         last
     };
@@ -482,6 +488,99 @@ fn a_shade_that_went_beside_somebody_who_hardly_moves_goes_within_a_few_frames()
         let left = without.iter().zip(with).map(|(a, b)| a - b).sum::<f32>() / with.len() as f32 / (1.0 - was);
         println!("a shade of {was}, {after} frames after: {left:.3}");
         assert!(left < most, "a shade of {was}, {after} frames after: {left}");
+    }
+}
+
+// ---- A far ceiling beside a small lamp ------------------------------------------------------------------------------------------------------------
+
+const CEILING: [u32; 2] = [256, 128];
+/// The jitter comes round after so many frames, and with it the same chance for the same pixel.
+const ROUND: u32 = 18;
+
+/// One pixel's light there: most find little of the lamp and a few much of it, each in its own frames of a round.
+fn dots(n: u32, x: u32, y: u32) -> f32 {
+    let mut h = x.wrapping_mul(0x9e37_79b1) ^ y.wrapping_mul(0x85eb_ca77) ^ (n % ROUND).wrapping_mul(0xc2b2_ae3d);
+    for _ in 0..3 {
+        h = (h ^ h >> 15).wrapping_mul(0x2c1b_3c6d);
+    }
+    if h >> 8 & 7 == 0 { 4.5 } else { 0.5 }
+}
+
+/// A rough ceiling, lit by `light`, in the frame after so many: its matte and its glossy light.
+fn ceiling(gpu: &Gpu, code: &[u8], step: f32, frames: u32, light: impl Fn(u32, u32, u32) -> f32) -> [Vec<f32>; 2] {
+    let mut wall = Wall::seen_from(gpu, code, 4, CEILING, REACH, [2.0 * step / CEILING[0] as f32, 0.0], step);
+    fill(gpu, CEILING, &wall.read[3], true, &vec![[0x0c; 4]; (CEILING[0] * CEILING[1]) as usize]);
+    let mut last = Default::default();
+    for n in 0..frames {
+        let [matte, glossy, _] = wall.draw(&lit(CEILING, |x, y| light(n, x, y)));
+        last = [matte, glossy];
+    }
+    last
+}
+
+/// How much its pixels differ, as a share of their mean, and that mean.
+fn spotted(all: &[f32]) -> [f32; 2] {
+    let some: Vec<f32> = (32..96).flat_map(|y| (32..128).map(move |x| all[y * CEILING[0] as usize + x])).collect();
+    let mean = some.iter().sum::<f32>() / some.len() as f32;
+    [(some.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / some.len() as f32).sqrt() / mean, mean]
+}
+
+#[test]
+fn a_far_ceiling_beside_a_lamp_is_not_full_of_dots() {
+    let Some(gpu) = card() else { return };
+    for step in [0.0, 1.0] {
+        let [matte, glossy] = ceiling(&gpu, ours(), step, 60, dots).map(|l| spotted(&l));
+        println!("{step} pixels a frame: matte {matte:.3?}, glossy {glossy:.3?}");
+        assert!(matte[0] < 0.12 && glossy[0] < 0.12, "{step} pixels a frame: {matte:?}, {glossy:?}");
+        // (The blend's space is not that of the light, so many bright pixels come out somewhat darker.)
+        assert!(matte[1] > 0.6 && glossy[1] > 0.5, "{step} pixels a frame: {matte:?}, {glossy:?}");
+    }
+}
+
+/// The probes of one patch find the lamp for some frames by chance: the ceiling stays as it was. All of it brighter is a lamp that went on.
+#[test]
+fn one_patch_that_is_brighter_is_chance_and_all_of_it_is_not() {
+    let Some(gpu) = card() else { return };
+    let middle = (64 * CEILING[0] + 64) as usize;
+    let patch = |x: u32, y: u32| x.abs_diff(64) <= 6 && y.abs_diff(64) <= 6;
+    let alone = ceiling(&gpu, ours(), 0.0, 68, |n, x, y| grain_at(n, x, y) * if n >= 60 && patch(x, y) { 5.0 } else { 1.0 }).map(|l| l[middle]);
+    let all = ceiling(&gpu, ours(), 0.0, 68, |n, x, y| grain_at(n, x, y) * if n >= 60 { 5.0 } else { 1.0 }).map(|l| l[middle]);
+    println!("one patch: {alone:.3?}, all: {all:.3?}");
+    assert!(alone.iter().all(|v| *v < 1.6), "{alone:?}");
+    assert!(all.iter().all(|v| *v > 3.5), "{all:?}");
+}
+
+/// How it does with a ceiling (with `TEQUILA_LIGHT_PROGRAMS`: a list of files too), and with `TEQUILA_LIGHT_COST` what it costs on this card.
+#[test]
+#[ignore = "a measurement"]
+fn what_the_ceiling_costs() {
+    let Some(gpu) = card() else { return };
+    let mut all = vec![("ours".to_owned(), ours().to_vec())];
+    for file in std::env::var("TEQUILA_LIGHT_PROGRAMS").unwrap_or_default().split(';').filter(|f| !f.is_empty()) {
+        all.push((file.to_owned(), std::fs::read(file).unwrap()));
+    }
+    for (name, code) in &all {
+        let said = [0.0, 1.0].map(|step| ceiling(&gpu, code, step, 60, dots).map(|l| spotted(&l)));
+        println!("{name}: {said:.3?}");
+    }
+    const SHOWN: [u32; 2] = [2560, 1440];
+    const TIMES: u32 = 100;
+    for turn in 0..if std::env::var_os("TEQUILA_LIGHT_COST").is_some() { 2 } else { 0 } {
+        for (name, code) in &all {
+            for (what, light) in [("dots", dots as fn(u32, u32, u32) -> f32), ("even", |_, _, _| 1.0)] {
+                let mut wall = Wall::seen_from(&gpu, code, 4, SHOWN, REACH, [0.0; 2], 0.0);
+                fill(&gpu, SHOWN, &wall.read[3], true, &vec![[0x0c; 4]; (SHOWN[0] * SHOWN[1]) as usize]);
+                (0..2).for_each(|n| drop(wall.draw(&lit(SHOWN, |x, y| light(n, x, y)))));
+                // (Whole histories everywhere, as in a view at rest.)
+                fill(&gpu, SHOWN, &wall.written[0][1], true, &vec![[7; 4]; (SHOWN[0] * SHOWN[1]) as usize]);
+                let took = [1, 1 + TIMES].map(|times| {
+                    let start = std::time::Instant::now();
+                    wall.again(times);
+                    start.elapsed().as_secs_f32() * 1000.0
+                });
+                println!("{turn}, {what}, {name}: {:.3} ms", (took[1] - took[0]) / TIMES as f32);
+            }
+        }
     }
 }
 
