@@ -115,7 +115,6 @@ holds them by the same rules (`settings/held.rs`, `RULES`), with the same switch
 
 | Setting | Held | Why | Released by |
 | --- | --- | --- | --- |
-| `rt_directional_shadows` | at Low | hair glows in the sun above it | `LARP_RT_SUN_ABOVE_LOW=1` |
 | `alpha_transmission` | not above the engine's own | coloured noise on faces | `LARP_THIN_LIGHT_ABOVE_RETAIL=1` |
 | `tree_quality`, `imposter_quality` | not above the engine's own, unless `tree_quality.rs` is in | trees vanish | `LARP_TREES_ABOVE_RETAIL=1` |
 | `global_illumination_quality` | Ultra by the rule in `clamp_gi_ultra` | white fog, mirrors blown out | `LARP_RT_GI_ULTRA` |

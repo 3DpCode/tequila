@@ -120,7 +120,7 @@ Earlier fixes for Auto recording workers, title async compute, opt-in guards and
 | `ped_max_texture_quality` | F10 Untested · live · Pro ultra | C/larp-game/src/settings.rs:1199, H/settings.rs:1486 | N/larp-game/src/settings.rs:1224, P/settings/mod.rs:759 | same — title default, low/medium/high/ultra |
 | `ped_prop_max_texture_quality` | F10 Untested · live · Pro ultra | C/larp-game/src/settings.rs:1200, H/settings.rs:1486 | N/larp-game/src/settings.rs:1225, P/settings/mod.rs:759 | same — title default, low/medium/high/ultra |
 | `pom_quality` | F10 Untested · live · Pro high | C/larp-game/src/settings.rs:1201, H/settings.rs:1486 | N/larp-game/src/settings.rs:1226, P/settings/mod.rs:759 | same — title default, low/medium/high/ultra |
-| `rt_directional_shadows` | F10 Untested · live · Pro low | C/larp-game/src/settings.rs:1202, H/settings.rs:1486 | N/larp-game/src/settings.rs:1227, P/settings/mod.rs:759 | same — guarded at runtime, see the corresponding override below |
+| `rt_directional_shadows` | F10 Untested · live · Pro high | C/larp-game/src/settings.rs:1202, H/settings.rs:1486 | N/larp-game/src/settings.rs:1227, P/settings/mod.rs:759 | same — guarded at runtime, see the corresponding override below |
 | `rt_local_shadows` | F10 Untested · start · Pro reset | C/larp-game/src/settings.rs:1207, H/settings.rs:1486 | N/larp-game/src/settings.rs:1232, P/settings/mod.rs:49,75,615,759 | same — next start even after a rollback or unrelated apply, retail ceiling retained |
 | `rt_lod_light_shadows` | F10 Untested · live · Pro on | C/larp-game/src/settings.rs:1208, H/settings.rs:1486 | N/larp-game/src/settings.rs:1233, P/settings/mod.rs:759 | same — title default, off/on |
 | `rt_dynamic_shadows` | F10 Untested · live · Pro on | C/larp-game/src/settings.rs:1209, H/settings.rs:1486 | N/larp-game/src/settings.rs:1234, P/settings/mod.rs:759 | same — title default, off/on |
@@ -622,7 +622,6 @@ Unless marked otherwise these are process-start or first-use inputs, not live en
 | `LARP_RT_FAST_TRACE` | L/process.rs:366 | G/rt.rs:6729 | P/rows.rs:50 | does not apply natively — classic resource translation, paging or pool implementation |
 | `LARP_RT_GI_ULTRA` | docs/notes/native-patch-parity.md:151 | H/settings.rs:1300 | P/settings/held.rs:28, P/settings/held.rs:58 | same — guard override, literal 1 only |
 | `LARP_RT_PARALLEL` | docs/RECOMMENDED_CONFIG.md:19 | G/rt.rs:9090 | P/rows.rs:50 | does not apply natively — classic resource translation, paging or pool implementation |
-| `LARP_RT_SUN_ABOVE_LOW` | docs/notes/native-patch-parity.md:147 | H/settings.rs:1283 | P/settings/held.rs:27, P/settings/held.rs:58 | same — guard override, literal 1 only |
 | `LARP_SCHED_LOADS` | docs/notes/whiskey-switches.tsv:73 | C/larp-shader/src/emit/bitcode/opt.rs:2647 | C/larp-pack/src/lib.rs:182, C/larp-shader/src/emit/bitcode/opt.rs:2647 | same — shared emitter at pack creation, no runtime toggle |
 | `LARP_SHADER_OPT` | L/process.rs:2082 | C/larp-shader/src/emit/mod.rs:619 | C/larp-pack/src/lib.rs:182, C/larp-shader/src/emit/mod.rs:619 | same — shared emitter at pack creation, no runtime toggle |
 | `LARP_SHADER_PROFILES` | docs/notes/whiskey-switches.tsv:74 | C/larp-shader/src/emit/by_hash.rs:579 | C/larp-pack/src/lib.rs:182, C/larp-shader/src/emit/by_hash.rs:579 | same — shared emitter at pack creation, no runtime toggle |
