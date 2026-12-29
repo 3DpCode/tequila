@@ -6,6 +6,12 @@
 - **DualSense over Bluetooth (classic and native):** the haptics thread sleeps for more of the time between two reports, and all of it while feedback is off. It kept about 7% of one processor core busy with waiting, now about 1%. `LARP_DS_BT_WAIT_OPT=0` brings the old wait back.
 - **Ray Reconstruction (classic and native):** it gathers its picture over at least 32 jitter positions, also at Quality, Ultra Quality and Native / DLAA (8 to 18 before), and is no longer made with auto exposure. DLSS Super Resolution is as before. (From Darner #1229.)
 - **Trees in the native version:** `tree_quality` and `imposter_quality` above the engine's own level take effect. The change that keeps such trees from vanishing was in, but the settings were never told of it.
+- **Power cables with an upscaler (classic and native):** a thin cable keeps its own width, so DLSS, FSR and XeSS draw a clean line in place of a frayed, crawling rope. (`recompdev/tequila #359` by dd-drs, after PengVIn.)
+- **Far trees and water at dusk (classic):** patches of light no longer drop dark and build up again every 32 frames. (`Ememas07/tequila #26` by nbidal18.)
+
+### Ultrawide
+- **HUD, menus, films, scopes and mini-games keep their 16:9 place and shape (classic and native):** on a wider picture the HUD and menus stand in the 16:9 middle, whole pages, films and titles are no longer stretched or cut off, and cutscenes have no black bars at the sides. (`recompdev/tequila #314` by sikrohytv125, first made for larp-more-better by UnknownSafe.)
+- **HUD placement:** its default, `centered`, now takes effect on a wide picture. Choose `screen edges` (`hud_placement`, also in the classic version and the launcher now) to keep the HUD where it was. It counts from the next start.
 
 ### Diagnostics
 - **CPU use in reports (native version):** every 15 seconds the log says how busy the processor is, with the game and with everything, and names the busiest threads, as in the classic version. `LARP_PC_BUSY_THREADS=0` turns it off.
