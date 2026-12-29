@@ -87,7 +87,7 @@ the root signature and all, and hand on the same values. So nothing but the code
   8 x 8, so of two groups the last one won. For the pack they are compiled with `LARP_SUN_BLOCK`: one group traces both halves and writes once
   (`shaders/replace/sun_block.hlsli`, after LarpSandwich Native by MochaMishu). The classic version has the same fault and is built without it; its code is
   the same byte for byte.
-* **Pairs of lanes** for the tiled shadow programs (`TILED_SHADOW_PAIRS`) are the translator's default. `191ecaed66eea3b1` is ours; its translation (form 82)
+* **Pairs of lanes** for the tiled shadow programs (`TILED_SHADOW_PAIRS`, and the sun's in `CASCADES_PAIRS`) are the translator's default. `191ecaed66eea3b1` is ours; its translation (form 82)
   is not of that list and may show its edges in blocks.
 
 ### Measured (2026-12-24, NVIDIA, 32 lanes)
