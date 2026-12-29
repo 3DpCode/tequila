@@ -69,6 +69,7 @@ pub enum ShaderError {
 /// ([`emit::rules_for`]). The rounded point sampler list is also part of
 /// the translator identity to invalidate cached sampling decisions.
 pub fn sources() -> &'static [&'static str] {
+    emit::window_rooms::all_as_before( //~night
     &[
         include_str!("bvh.rs"),
         include_str!("dxbc.rs"),
@@ -155,6 +156,7 @@ pub fn sources() -> &'static [&'static str] {
         include_str!("structure.rs"),
         include_str!("tile_alloc.rs"),
     ]
+    ) //~night
 }
 
 /// The switches the translation of a shader reads (`LARP_...`): part of
@@ -365,7 +367,9 @@ mod sources_completeness_tests {
             {
                 continue;
             }
+            if rel == "emit/window_rooms.rs" { continue; } //~night
             let content = std::fs::read_to_string(src_root.join(&rel)).unwrap();
+            let content = crate::emit::window_rooms::as_before(&content); //~night
             assert!(
                 listed.iter().any(|&s| s == content),
                 "larp_shader::sources() is missing {rel}"

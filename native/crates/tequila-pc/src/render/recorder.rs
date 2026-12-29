@@ -3963,6 +3963,7 @@ impl Recorder {
                     }
                     Source::QuadMask => quad,
                     Source::RawShifts => shifts,
+                    Source::Other(super::night::ROOMS) => super::night::word(),
                     Source::Other(what) => {
                         r.why(&format!("a program wants a word of kind {what:#x}"));
                         0

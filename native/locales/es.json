@@ -1951,6 +1951,8 @@
     "setting.neural_rendering.label": "Renderizado neuronal (DLSS 5)",
     "setting.neural_rendering_scale.about": "Define la resolución del modelo. Valores bajos reducen carga GPU y detalle fino. La salida no cambia.",
     "setting.neural_rendering_scale.label": "Resolución de renderizado neuronal",
+    "setting.night_lights.about": "De noche solo se iluminan algunas habitaciones de la ciudad, las mismas de cerca y de lejos y otras cada noche, y las farolas de globo iluminan la calle también a gran distancia. Desactivado: como en el juego, con casi todas las ventanas iluminadas.",
+    "setting.night_lights.label": "Ventanas y farolas de noche",
     "setting.nr_color_tone.about": "Mezcla los colores de DLSS 5. Al 0 % solo cambian la luz y el detalle. Por debajo del 100 % añade una pasada de color y puede recargar el modelo.",
     "setting.nr_color_tone.label": "Tono de color NR",
     "setting.nr_intensity.about": "Fuerza con la que DLSS 5 modifica la imagen. 100% efecto total, 0% sin cambios.",

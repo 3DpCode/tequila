@@ -307,7 +307,7 @@ fn native_ray_tracing() -> [FileSetting; 11] {
 }
 
 /// HDR, color, effects & weather rows that only the native version keeps.
-fn native_picture_and_effects() -> [FileSetting; 8] {
+fn native_picture_and_effects() -> [FileSetting; 9] {
     use title::Choice;
     const fn c(text: &'static str, value: f64) -> Choice {
         Choice { text, value }
@@ -383,6 +383,13 @@ fn native_picture_and_effects() -> [FileSetting; 8] {
             "Rain: wet weathers bring rain that falls. Varied: every weather in turn too, seasons and story not followed. Applies at the next launch.",
             WEATHER,
             "game",
+        ),
+        native(
+            "night_lights",
+            "Night windows and street lamps",
+            "On: only some rooms of the city's buildings are lit at night, the same ones near and far and others each night, and globe street lamps light the street from far away too. Off: as the game has it, with nearly every window lit.",
+            SWITCH,
+            "on",
         ),
     ]
 }

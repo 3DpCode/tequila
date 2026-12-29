@@ -196,7 +196,7 @@ const MADE_AS: [&str; 4] = [
 ];
 /// The same for the cards without rays, whose packs held this crate as it was when they were made: `lib.rs` as it stood before [`ballots`] came.
 const MADE_WITHOUT_RAYS: [&str; 4] =
-    [include_str!("../made-as/lib-without-rays.rs.txt"), include_str!("bindings.rs"), include_str!("handed.rs"), include_str!("ours.rs")];
+    [include_str!("../made-as/lib-without-rays.rs.txt"), include_str!("../made-as/bindings-without-rays.rs.txt"), include_str!("handed.rs"), include_str!("ours.rs")];
 
 /// Whether pixel programs run in waves of 64 lanes on a card, where the console's have 32: on AMD's with more than 32. (Intel's and NVIDIA's packs
 /// stay as they are.)
@@ -205,7 +205,8 @@ fn wide_pixels(amd: bool, lanes: u32) -> bool {
 }
 
 /// What the programs of a pack come from but the game's files. The first line is of all of them: the card, the translator, its switches (`LARP_*`
-/// in the environment) and this crate. Then one of each program of ours: the program it stands for, and a digest of it. Kept beside a pack, it
+/// in the environment) and this crate. Then one of each program of ours: the program it stands for, and a digest of it; and the same of the programs
+/// of the city's windows. Kept beside a pack, it
 /// tells the next maker what of that pack is as it would make it ([`Before`]).
 pub fn recipe(card: Card) -> String {
     set_card(card);
@@ -222,7 +223,13 @@ pub fn recipe(card: Card) -> String {
     }
     let of = |digest: &[u8; 32]| u64::from_be_bytes(*digest.first_chunk().expect("thirty-two are more"));
     let ours = ours::digests(card.no_rays).iter().map(|(hash, digest)| format!("\n{hash:016x} {:016x}", of(digest))).collect::<String>();
-    format!("all {}{ours}", all.finalize().to_hex())
+    format!("all {}{ours}{}", all.finalize().to_hex(), windows())
+}
+
+/// The programs of the city's windows, whose rule for the rooms that are lit is in no other's ([`emit::window_rooms`]).
+fn windows() -> String {
+    let rule = blake3::hash(emit::window_rooms::VERSION.as_bytes());
+    emit::window_rooms::PROGRAMS.iter().map(|hash| format!("\n{hash:016x} {}", &rule.to_hex()[..16])).collect()
 }
 
 /// A pack another version made of the same game for the same card, and its [`recipe`].
@@ -254,6 +261,7 @@ pub fn set_card(card: Card) {
     emit::set_host_blackwell(card.blackwell);
     emit::set_host_rdna2(card.rdna2);
     emit::set_host_wine(card.wine);
+    emit::window_rooms::set_night_windows(true);
     // (By the numbers of one of them.)
     emit::set_host_rx_9000(if card.rx_9000 { 0x1002 } else { 0 }, if card.rx_9000 { 0x7550 } else { 0 });
 }
@@ -912,7 +920,7 @@ mod tests {
             files.iter().flat_map(|f| f.lines()).filter(|l| !l.contains("LOOKED_AT: &str")).for_each(|l| _ = all.update(l.as_bytes()).update(b"\n"));
             all.finalize().to_hex()[..16].to_owned()
         };
-        const LOOKED_AT: &str = "49b9ce9d1b6f4dc2";
+        const LOOKED_AT: &str = "bd0aeb9efb176f56";
         assert_eq!(word(&MAKER), LOOKED_AT);
         // A card without rays has packs of its own.
         assert_ne!(identity(CARD), identity(Card { no_rays: true, ..CARD }));
@@ -939,7 +947,7 @@ mod tests {
             if card.no_rays { MADE_WITHOUT_RAYS } else { MADE_AS }.iter().for_each(|s| part(s.as_bytes()));
             let of = |digest: &[u8; 32]| u64::from_be_bytes(*digest.first_chunk().expect("thirty-two are more"));
             let ours = ours::digests(card.no_rays).iter().map(|(hash, digest)| format!("\n{hash:016x} {:016x}", of(digest))).collect::<String>();
-            *blake3::hash(format!("all {}{ours}", all.finalize().to_hex()).as_bytes()).as_bytes()
+            *blake3::hash(format!("all {}{ours}{}", all.finalize().to_hex(), windows()).as_bytes()).as_bytes()
         };
         for (word, same) in [
             ("nvidia-32+half", true),

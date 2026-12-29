@@ -41,6 +41,7 @@ mod joinwake;
 mod kind_lookup;
 mod model_check;
 mod lock_retry;
+mod night_lights;
 mod node_lock;
 mod node_wait;
 pub(crate) mod jobs;
@@ -268,6 +269,7 @@ pub(super) unsafe fn install_weather(base: usize) -> Result<(), String> {
     // (On unless `LARP_WEATHER_FIX=0`, `LARP_RAIN_FIX=0`.)
     weather::install(base);
     rain::install(base, image::BYTES, weather::installed());
+    night_lights::install(base, weather::installed() || rain::watches());
     Ok(())
 }
 

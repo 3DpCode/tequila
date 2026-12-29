@@ -209,6 +209,8 @@ pub enum Ours {
     PauseBars,
     /// The title's bars above and below its scenes.
     CutsceneBars,
+    /// The city's windows and street lamps at night after crsN's Nightlight Fix: 0 as the title has them, 1 on.
+    NightLights,
     /// Threads that compile pipelines before play (0: all but two).
     PreloadWorkers,
     /// The light of the finished picture on a screen in HDR, times this.
@@ -373,7 +375,7 @@ impl Ours {
             Ours::PadFirstPerson => "off",
             Ours::Adapter => "Windows' choice",
             Ours::DarkTitle => "auto",
-            Ours::CameraNotice | Ours::RecordSide | Ours::KeepAwake | Ours::PauseBars | Ours::CutsceneBars => "on",
+            Ours::CameraNotice | Ours::RecordSide | Ours::KeepAwake | Ours::PauseBars | Ours::CutsceneBars | Ours::NightLights => "on",
             Ours::AspectRatio => "16:9",
             Ours::PreloadWorkers => "auto",
             Ours::HdrBrightness => "1.00x",
@@ -2243,6 +2245,15 @@ pub const SETTINGS: &[Setting] = &[
         SWITCH,
         When::Now,
         Some("LARP_CUTSCENE_BARS"),
+    ),
+    ours(
+        "night_lights",
+        "Night windows and street lamps",
+        "Only some rooms of the city's buildings are lit at night, the same ones near and far and others each night, and globe street lamps light the street from far away too. Off: as the game has it, with nearly every window lit.",
+        Ours::NightLights,
+        SWITCH,
+        When::Now,
+        Some("LARP_NIGHT_LIGHTS"),
     ),
     ours(
         "preload_workers",

@@ -1947,6 +1947,8 @@
         "setting.neural_rendering.label": "神經渲染 (DLSS 5)",
         "setting.neural_rendering_scale.about": "設定模型解析度。較低值可減少 GPU 負載與微細節，顯示解析度不變。",
         "setting.neural_rendering_scale.label": "神經渲染解析度",
+        "setting.night_lights.about": "夜晚城市建築中只有部分房間亮燈，遠近看都是同樣的房間，每晚各不相同；球形路燈在很遠處也會照亮街道。關閉：與遊戲原樣相同，幾乎每扇窗都亮著。",
+        "setting.night_lights.label": "夜間窗戶和路燈",
         "setting.nr_color_tone.about": "混合 DLSS 5 色彩。設為 0% 時僅改變光照與細節。低於 100% 會增加一次色彩通道，並可能重新載入模型。",
         "setting.nr_color_tone.label": "NR 色調",
         "setting.nr_intensity.about": "DLSS 5 改變畫面的強度。100% 為完整效果，0% 維持原樣。",
