@@ -7,7 +7,12 @@
 ### Ray Tracing
 - **Ray-traced local shadows work, in the classic and the native version:** `rt_local_shadows` above Low no longer shows dark 8×8 and 16×16 blocks around lamps, and moving shadows leave no trail. The setting was held at Low until now and does what it says again, also where a higher level was already saved; `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL` is gone. It takes effect at the next start. (From Fidelity by 808squigg and larp-more-better by r3d.)
 - **No dark boxes on roads with many headlights:** a 16×16 tile takes more than 16 lamps with ray-traced shadows. (Found by Fidelity.)
-- **PS5 Pro preset:** the shadows of lamps are ray traced (`rt_local_shadows = high`), and the shadow maps beside them are small (`local_shadow_quality = low`), which also takes less VRAM. **If you use the preset, press it again once.**
+- **Ray-traced sun shadows are no longer held at Low:** `rt_directional_shadows` does what it says again, also where a higher level was already saved. It was held because hair glowed in the sun, which hair in the sun's hair tiles (v0.8.0) is there for; `LARP_RT_SUN_ABOVE_LOW` is gone.
+- **Steady Indirect Light, far ceilings (native version):** no more dots of light on balconies and ceilings beside small lamps, and a patch that a lamp lights by chance no longer jumps. A lamp that really goes on is followed as before. It stays off by default; the switch is in the launcher under Settings → Graphics. (From Darner #1273 by nandakoin.)
+- **PS5 Pro preset, as on the console:** the shadows of the sun and of lamps are ray traced (`rt_directional_shadows` and `rt_local_shadows = high`) and the shadow maps beside them small (`directional_shadow_quality` and `local_shadow_quality = low`); grass shadows, texture streaming and weapon textures are at Medium. **If you use the preset, press it again once.**
+
+### Fixes
+- **Trees in the native version:** `tree_quality` and `imposter_quality` above the engine's own level take effect. The change that keeps such trees from vanishing was in, but the settings were never told of it.
 
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 
