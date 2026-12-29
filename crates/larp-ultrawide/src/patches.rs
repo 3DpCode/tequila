@@ -1523,7 +1523,7 @@ mod tests {
     #[test]
     fn the_camera_fov_does_not_take_the_nearest_listed_shape() {
         let read = |_at: usize, n: usize| Some(vec![0u8; n]);
-        for size in [(3840, 1080), (5120, 1440), (3440, 1440), (2560, 1600)] {
+        for size in [(3840, 1080), (3840, 1200), (5120, 1440), (3440, 1440), (2560, 1600)] {
             let p = super::resolution(size, size, None, true, &read).unwrap();
             let call = p.iter().find(|x| x.0 == super::FOV_ASPECT_CALL).expect("the call is taken out");
             assert_eq!((&call.1, &call.2), (&super::hex("e81091c7ff"), &super::hex("9090909090")));

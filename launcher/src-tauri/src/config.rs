@@ -1623,6 +1623,15 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_32_10_resolution_is_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("launcher-config.json"), r#"{"launch":{"resolution":"3840x1200"}}"#).unwrap();
+        let loaded = Config::load(dir.path()).unwrap();
+        loaded.validate().unwrap();
+        assert_eq!(loaded.launch.resolution, "3840x1200");
+    }
+
+    #[test]
     fn invalid_saved_values_are_repaired_before_they_block_saves() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("launcher-config.json");

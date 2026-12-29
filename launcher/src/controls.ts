@@ -802,7 +802,7 @@ export const hdrColorFields: string[] = [
 
 // The Aspect ratio choice is adapted from VK (GPL-3.0-or-later, `launcher/src/controls.ts` of 3592afcf, by skuzadev):
 // it only picks a Resolution, which is all that is saved, so it is the same in both engines.
-export const aspectRatios = ['16:9', '16:10', '21:9', '32:9', '3:2', '4:3'] as const
+export const aspectRatios = ['16:9', '16:10', '21:9', '32:10', '32:9', '3:2', '4:3'] as const
 export type Aspect = (typeof aspectRatios)[number]
 
 const sides = (size: string): [number, number] => size.split('x').map(Number) as [number, number]

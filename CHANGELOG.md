@@ -22,6 +22,7 @@
 
 ### Launcher
 - **PS5 Pro RT preset:** beside PS5 Pro, which stays as it was. The shadows of the sun and of lamps are ray traced (`rt_directional_shadows` and `rt_local_shadows = high`) and the shadow maps beside them small (`directional_shadow_quality` and `local_shadow_quality = low`), as on the console. It costs more FPS.
+- **3840×1200 (32:10):** a new Resolution in both versions, listed under its own 32:10 shape in Aspect ratio.
 
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 

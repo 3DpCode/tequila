@@ -918,6 +918,7 @@ pub const SETTINGS: &[Setting] = &[
             c("3840x2400", size(3840, 2400)),
             c("3840x2160", size(3840, 2160)),
             c("3840x1600", size(3840, 1600)),
+            c("3840x1200", size(3840, 1200)),
             c("3840x1080", size(3840, 1080)),
             c("3440x1440", size(3440, 1440)),
             c("2880x1920", size(2880, 1920)),
@@ -2341,7 +2342,7 @@ mod tests {
 
     /// The launcher's Aspect ratio of a size (`aspectGroup` in `controls.ts`), within 3 %.
     fn aspect_name(w: u32, h: u32) -> Option<&'static str> {
-        [("16:9", 16, 9), ("16:10", 16, 10), ("21:9", 21, 9), ("32:9", 32, 9), ("3:2", 3, 2), ("4:3", 4, 3)].into_iter().find_map(|(name, x, y)| {
+        [("16:9", 16, 9), ("16:10", 16, 10), ("21:9", 21, 9), ("32:10", 32, 10), ("32:9", 32, 9), ("3:2", 3, 2), ("4:3", 4, 3)].into_iter().find_map(|(name, x, y)| {
             let (a, b) = (w * y, h * x);
             (a.max(b) * 100 <= a.min(b) * 103).then_some(name)
         })

@@ -219,6 +219,7 @@ mod tests {
         assert_eq!(part(5120, 1440), Some(0.5));
         assert_eq!(part(3440, 1440), Some(2560.0 / 3440.0));
         assert_eq!(part(3840, 1080), Some(0.5));
+        assert_eq!(part(3840, 1200), Some(5.0 / 9.0), "32:10");
         assert_eq!(part(2560, 1440), None);
         assert_eq!(part(2560, 1600), None, "16:10");
     }
