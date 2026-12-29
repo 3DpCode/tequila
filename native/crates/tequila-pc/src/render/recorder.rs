@@ -1152,6 +1152,8 @@ pub(crate) struct Recorder {
     led: u64,
     /// The first word of the engine's constants for the dispatch that is recorded now, where it is told something there.
     first_word: Option<u32>,
+    /// What the lamps' shadows are told for it.
+    lamps: lamp_history::Dispatch,
     /// How the chains of shadows go ([`raw_shadows`]).
     shadows: raw_shadows::Chains,
     /// What builds of structures work in.
@@ -1285,6 +1287,8 @@ pub(crate) mod prove {
 }
 #[path = "keep_draws.rs"]
 mod keep_draws;
+#[path = "lamp_history.rs"]
+pub(super) mod lamp_history;
 
 impl Recorder {
     /// `compute_queue`: the context records for a compute queue.
@@ -1343,6 +1347,7 @@ impl Recorder {
             first_group: 0,
             led: 0,
             first_word: None,
+            lamps: Default::default(),
             shadows: Default::default(),
             bench: None,
             batch: Default::default(),
@@ -2298,6 +2303,7 @@ impl Recorder {
                 return;
             };
             self.first_word = None;
+            self.lamps = Default::default();
             if (raw::armed() || raw_shadows::asked())
                 && let Some(hash) = self.hashes()[0]
             {
@@ -2306,6 +2312,7 @@ impl Recorder {
                     match self.shadows.does(hash, &r.programs, r.space.frames()) {
                         Does::AsBefore => {}
                         Does::Nothing => return self.write_down(pipe, "LEFT OUT (raw shadows)", None, None, None),
+                        Does::Told => self.lamps.raw = true,
                         Does::Raw(word) => (form, self.first_word) = (pack::RAW_SHADOWS, word),
                     }
                 }
@@ -3948,6 +3955,8 @@ impl Recorder {
                     },
                     Source::Zero => 0,
                     Source::FirstGroupX => self.first_group,
+                    Source::Lamps(word) if pipe != Pipe::Graphics => self.lamp_word(list, pipe, word),
+                    Source::Lamps(_) => 0,
                     Source::Address { slot, entry, high } => {
                         let at = slots.table_at(slot).and_then(|i| self.structure_named(n, i, entry)).unwrap_or(0);
                         if high { (at >> 32) as u32 } else { at as u32 }

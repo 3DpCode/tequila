@@ -331,6 +331,9 @@ pub(crate) struct Tex {
     pub(crate) planes: u32,
     /// What shaders write in place of a depth texture the title says they write. None: it is no such texture.
     beside: Option<Box<Beside>>,
+    /// What the lamps' ray-traced shadows remember behind an atlas of theirs ([`Textures::lamp_history`]), once it was asked for. None: it is not to
+    /// be had. Changes under the lock of the live textures only, as the twins do.
+    lamps: OnceLock<Option<LampHistory>>,
     /// Memory of the card behind the texture itself ([`Tex::bytes`]).
     own_bytes: u64,
     pub(crate) in_place: Option<InPlace>,
@@ -348,6 +351,12 @@ pub(crate) struct Tex {
 unsafe impl Send for Tex {}
 // SAFETY: as above.
 unsafe impl Sync for Tex {}
+
+/// As many 32-bit numbers as a texture has texels. It stays in the layout for unordered access, and goes with the texture.
+struct LampHistory {
+    resource: ID3D12Resource,
+    bytes: u64,
+}
 
 /// The card has no depth texture that shaders write. They write these of the same texels, one for each plane, which lie at home as well; the copies
 /// there and back are made where the engine says who comes next (`layouts.rs`). Between lists the texels are the depth texture's: nothing is lost with
@@ -435,9 +444,15 @@ impl Tex {
         self.beside.as_ref()?.twins()
     }
 
-    /// Memory of the card behind it and its twins.
+    /// Memory of the card behind it, its twins and its history.
     pub(crate) fn bytes(&self) -> u64 {
-        self.own_bytes + self.beside.as_ref().map_or(0, |b| b.bytes())
+        let lamps = self.lamps.get().and_then(Option::as_ref).map_or(0, |h| h.bytes);
+        self.own_bytes + self.beside.as_ref().map_or(0, |b| b.bytes()) + lamps
+    }
+
+    /// What the lamps' shadows remember behind it, if they ever wrote it.
+    pub(super) fn lamp_history(&self) -> Option<&ID3D12Resource> {
+        self.lamps.get()?.as_ref().map(|h| &h.resource)
     }
 
     /// The texture a view for shaders is of, whose plane is `plane`. `None`: what they would write is not there.
@@ -997,7 +1012,7 @@ struct Held {
 /// Only the final D3D releases can stall in VidMm. Keep neither a texture reference
 /// nor any of the renderer's locks while the driver gives the memory back.
 enum Release {
-    Resources(Vec<(ID3D12Resource, Option<Arc<Twins>>)>),
+    Resources(Vec<(ID3D12Resource, Option<Arc<Twins>>, Option<LampHistory>)>),
     Twins(Vec<Arc<Twins>>),
     Drain(SyncSender<()>),
 }
@@ -1035,8 +1050,8 @@ impl TextureDrops {
         // End weak lookups (overlap, RR) on the usual frame. If a view still owns
         // the texture, it keeps the resource and both twins just as before.
         let resources: Vec<_> = done.into_iter()
-            .filter_map(|g| Arc::into_inner(g.tex).map(|t| (t.twins(), t.resource)))
-            .map(|(twins, resource)| (resource, twins))
+            .filter_map(|g| Arc::into_inner(g.tex).map(|t| (t.twins(), t.lamps.into_inner().flatten(), t.resource)))
+            .map(|(twins, history, resource)| (resource, twins, history))
             .collect();
         if !resources.is_empty() {
             self.hand(Release::Resources(resources));
@@ -1396,6 +1411,7 @@ impl Textures {
             flags,
             planes,
             beside,
+            lamps: OnceLock::new(),
             own_bytes,
             in_place: None,
             laid: 0,
@@ -1454,6 +1470,71 @@ impl Textures {
             twins.bytes += self.size(title, format, UNORDERED);
         }
         Ok(twins)
+    }
+
+    /// What the lamps' ray-traced shadows remember behind their atlas `t`, made when they first write it. None: it was not to be had, or the engine gave
+    /// the texture up. (A frame without it is only noisier.)
+    pub(super) fn lamp_history<'a>(&self, t: &'a Tex) -> Option<&'a ID3D12Resource> {
+        if t.lamps.get().is_none() {
+            self.remember(t);
+        }
+        t.lamp_history()
+    }
+
+    #[cold]
+    fn remember(&self, t: &Tex) {
+        /// An atlas is a few MiB. What is so much larger is none.
+        const MOST: u64 = 64 << 20;
+        let format = DXGI_FORMAT_R32_UINT.0 as u32;
+        let title = Shape { mips: 1, ..t.title };
+        let bytes = self.size(&title, format, UNORDERED);
+        let history = if bytes > MOST { None } else { self.make_history(&title, format).map(|resource| LampHistory { resource, bytes }) };
+        let mut live = self.live.write().unwrap_or_else(|e| e.into_inner());
+        let is_live = match &live.index {
+            Some(index) => index.objects.contains_key(&t.id),
+            None => live.by_object.values().any(|l| l.id == t.id),
+        };
+        // (Another recorder may have been faster, or the engine gave the texture up: its bytes stay what they are then.)
+        if !is_live || t.lamps.get().is_some() {
+            return;
+        }
+        if let Some(h) = &history {
+            self.name(t, std::iter::once(&h.resource));
+            self.counts.bytes.fetch_add(h.bytes, Relaxed);
+            if let Some(index) = &mut live.index {
+                index.bytes += h.bytes;
+            }
+        }
+        _ = t.lamps.set(history);
+    }
+
+    /// (Fresh from the system it is all noughts, which is no frame's.)
+    fn make_history(&self, title: &Shape, format: u32) -> Option<ID3D12Resource> {
+        let desc = description(title, format, UNORDERED);
+        let make = || {
+            let mut resource = None;
+            // SAFETY: the description lives through creation.
+            unsafe {
+                self.cards.device.CreateCommittedResource3(
+                    &D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
+                    D3D12_HEAP_FLAG_NONE,
+                    &desc,
+                    D3D12_BARRIER_LAYOUT_UNORDERED_ACCESS,
+                    None,
+                    None,
+                    None,
+                    &mut resource,
+                )
+            }
+            .map(|()| resource)
+        };
+        match card::again(make, || self.give_back()) {
+            Ok(resource) => resource,
+            Err(why) => {
+                self.failure(format!("{title:?}, what the lamps' shadows remember: {why}"));
+                None
+            }
+        }
     }
 
     /// Shaders are to write `t`, the texture of `object`, from here on: what they write in place of a depth texture is made now if it is not there, and
@@ -2673,7 +2754,7 @@ mod tests {
         for _ in 0..2 {
             let tex = all.make(Shape::of(&shape)).unwrap();
             watch_release(&tex.resource, &send);
-            drops.send.send(Release::Resources(vec![(tex.resource, None)])).unwrap();
+            drops.send.send(Release::Resources(vec![(tex.resource, None, None)])).unwrap();
         }
         watch_release(&all.of(1, &shape).unwrap().resource, &send);
         all.let_go(1, 0);
