@@ -1203,6 +1203,12 @@ impl Views {
         self.texture(slot, copy, Some(&words), false);
         Some(words)
     }
+    /// Shows what lies behind an atlas of the lamps' shadows ([`Textures::lamp_history`]) in a slot of the ring, to be read and written.
+    pub(super) fn lamp_history(&self, slot: u32, history: &ID3D12Resource) {
+        self.turn(slot, None);
+        // SAFETY: a slot nobody reads yet, and a texture that lives as long as the one it lies behind.
+        unsafe { self.device.CreateUnorderedAccessView(history, None, None, self.place(slot)) };
+    }
     /// CPU-only partner of a ring UAV used with ClearUnorderedAccessView.
     pub(super) fn pt_plain(&self, slot: u32) -> D3D12_CPU_DESCRIPTOR_HANDLE {
         self.plain.at(slot)

@@ -726,9 +726,9 @@ const TRACE: [Place; 2] = [(1, 2), (1, 4)];
 const TRACE_DRAWN: [Place; 2] = [(1, 1), (1, 4)];
 
 /// What a view of the engine's shows.
-struct Shown {
-    tex: Arc<Tex>,
-    format: DXGI_FORMAT,
+pub(super) struct Shown {
+    pub(super) tex: Arc<Tex>,
+    pub(super) format: DXGI_FORMAT,
 }
 
 /// Entry 86 is a texture SRV, distinct from the scales buffer at entry 22.
@@ -780,7 +780,7 @@ impl Recorder {
         self.shown_record(says, what)
     }
 
-    fn shown_record(&self, says: Option<Says>, what: &str) -> Result<Option<Shown>, String> {
+    pub(super) fn shown_record(&self, says: Option<Says>, what: &str) -> Result<Option<Shown>, String> {
         let textures = &self.shared().textures;
         let (object, words, unordered) = match says {
             Some(Says::Shader { resource, desc }) => (Some(resource.object), desc, false),
