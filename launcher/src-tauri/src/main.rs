@@ -202,6 +202,11 @@ fn ps5_pro_preset_values() -> Reply<Values> {
 }
 
 #[tauri::command(async)]
+fn ps5_pro_rt_preset_values() -> Reply<Values> {
+    reply(settings::ps5_pro_rt_preset_values())
+}
+
+#[tauri::command(async)]
 fn export_settings(state: State<'_, Launcher>, path: PathBuf, data_dir: PathBuf, launch: LaunchOptions) -> Reply<()> {
     let _lock = state.settings_io.lock().unwrap();
     reply(config::data_dir(&data_dir).and_then(|dir| share::export(&path, &dir, &launch)))
@@ -240,6 +245,12 @@ fn has_settings_backup(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<b
 fn apply_ps5_pro_preset(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Values> {
     let _lock = state.settings_io.lock().unwrap();
     reply(config::data_dir(&data_dir).and_then(|dir| settings::apply_ps5_pro_preset(&dir)))
+}
+
+#[tauri::command(async)]
+fn apply_ps5_pro_rt_preset(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Values> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(config::data_dir(&data_dir).and_then(|dir| settings::apply_ps5_pro_rt_preset(&dir)))
 }
 
 #[tauri::command(async)]
@@ -1084,9 +1095,11 @@ fn main() {
             save_settings,
             export_settings,
             ps5_pro_preset_values,
+            ps5_pro_rt_preset_values,
             import_settings,
             has_settings_backup,
             apply_ps5_pro_preset,
+            apply_ps5_pro_rt_preset,
             apply_console_preset,
             reset_settings,
             restore_settings_backup,
