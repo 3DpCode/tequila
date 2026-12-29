@@ -1,5 +1,16 @@
 # Changelog — Tequila
 
+## Unreleased
+
+- **Shader compatibility:** nothing has to be installed again. The native version makes its `render.pack` anew once at the next start, which takes a few minutes.
+
+### Ray Tracing
+- **Ray-traced local shadows work, in the classic and the native version:** `rt_local_shadows` above Low no longer shows dark 8×8 and 16×16 blocks around lamps, and moving shadows leave no trail. The setting was held at Low until now and does what it says again, also where a higher level was already saved; `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL` is gone. It takes effect at the next start. (From Fidelity by 808squigg and larp-more-better by r3d.)
+- **No dark boxes on roads with many headlights:** a 16×16 tile takes more than 16 lamps with ray-traced shadows. (Found by Fidelity.)
+- **Ray-traced sun shadows are no longer held at Low:** `rt_directional_shadows` does what it says again, also where a higher level was already saved. It was held because hair glowed in the sun, which hair in the sun's hair tiles (v0.8.0) is there for; `LARP_RT_SUN_ABOVE_LOW` is gone.
+- **Trees, palms and fences have shadows of their own shape with ray-traced sun shadows:** a card of leaves was a solid triangle to the sun, so trees threw angular blocks, and chain-link fences and gratings threw no shadow at all. All twenty programs of the sun now look at the texture of what a ray meets, as those of the lamps do. A block of leaves is no longer traced with fewer rays than its surroundings. (After VODKA PRO and Fidelity by 808squigg.)
+- **No 16×16 steps along the sun's shadow maps on NVIDIA cards:** the last four of the tiled sun shadow writers decide for a whole tile, as on the console, and not for each half. `LARP_PAIRED_SHADOWS=0` is the way back, for all six. (From larp-more-better by r3d.)
+
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 
 - **Unified release:** all safe and stabilized experimental changes now ship in a single build (no separate `.exp` variant).
