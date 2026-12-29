@@ -2858,7 +2858,6 @@ mod tests {
                 .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
                 .env(CHILD, "1")
                 .env("LARP_RT_GI_ULTRA", if ultra == 3 { "1" } else { "0" })
-                .env("LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL", "1")
                 .output()
                 .unwrap();
             let stdout = String::from_utf8_lossy(&output.stdout);

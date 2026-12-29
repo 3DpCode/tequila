@@ -1313,7 +1313,6 @@
 {"name": "LARP_RT_LEAN_BARRIERS", "in": "classic", "about": "Wave 6 (LMB v0.6.3): lean RT barriers (LARP_RT_LEAN_BARRIERS, default ON)."},
 {"name": "LARP_RT_LIVE_CACHE", "in": "classic", "about": "Wave 4: cached GPU_UPLOAD LiveBuffer for RT bottom-level tables (default ON)"},
 {"name": "LARP_RT_LIVE_CHUNKED", "in": "classic", "about": "Wave 6 (LMB v0.6.3): chunked incremental RT live tables (LARP_RT_LIVE_CHUNKED, default ON)."},
-{"name": "LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL", "in": "native+classic", "about": "At Low (the title's own, and where the layer holds it: LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL) no box is made, the hair's tiles go through CS_ShadowRenderTiledMiscAlpha, and hair lit by the sun from behind or from the side glows through its whole volume."},
 {"name": "LARP_RT_MISS_TRACE", "in": "classic", "about": "Diagnostics (LARP_RT_MISS_TRACE=1, off by default): which bottom levels the instance pass did not find, and what became of each before.", "value": "1"},
 {"name": "LARP_RT_OPAQUE", "in": "classic", "about": "Whether h is one of the opaque RT reflection denoisers (RT_OPAQUE) with LARP_RT_OPAQUE on: the set a lowering or host rule for them is keyed by."},
 {"name": "LARP_RT_OWN_TILES", "in": "native", "about": "The guard here only rewrites a vector that is still degenerate (degenerate), so the two compose: the two Q3 roughness rows and the six live roughness/remap vectors the title copies at every SR reset are covered here. - With Ray Reconstruction the renderer has the title's own reflection filters …", "value": "0"},

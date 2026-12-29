@@ -621,7 +621,6 @@ Unless marked otherwise these are process-start or first-use inputs, not live en
 | `LARP_RT_BATCH_COPIES` | docs/RECOMMENDED_CONFIG.md:17 | G/rt.rs:320 | P/rows.rs:50 | does not apply natively — classic resource translation, paging or pool implementation |
 | `LARP_RT_FAST_TRACE` | L/process.rs:366 | G/rt.rs:6729 | P/rows.rs:50 | does not apply natively — classic resource translation, paging or pool implementation |
 | `LARP_RT_GI_ULTRA` | docs/notes/native-patch-parity.md:151 | H/settings.rs:1300 | P/settings/held.rs:28, P/settings/held.rs:58 | same — guard override, literal 1 only |
-| `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL` | docs/notes/native-patch-parity.md:148 | H/settings.rs:1299 | P/settings/held.rs:41, P/settings/held.rs:58 | same — guard override, literal 1 only |
 | `LARP_RT_PARALLEL` | docs/RECOMMENDED_CONFIG.md:19 | G/rt.rs:9090 | P/rows.rs:50 | does not apply natively — classic resource translation, paging or pool implementation |
 | `LARP_RT_SUN_ABOVE_LOW` | docs/notes/native-patch-parity.md:147 | H/settings.rs:1283 | P/settings/held.rs:27, P/settings/held.rs:58 | same — guard override, literal 1 only |
 | `LARP_SCHED_LOADS` | docs/notes/whiskey-switches.tsv:73 | C/larp-shader/src/emit/bitcode/opt.rs:2647 | C/larp-pack/src/lib.rs:182, C/larp-shader/src/emit/bitcode/opt.rs:2647 | same — shared emitter at pack creation, no runtime toggle |
