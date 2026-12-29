@@ -1,5 +1,10 @@
 # Changelog — Tequila
 
+## Unreleased
+
+### Fixes
+- **Trees in the native version:** `tree_quality` and `imposter_quality` above the engine's own level take effect. The change that keeps such trees from vanishing was in, but the settings were never told of it.
+
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 
 - **Unified release:** all safe and stabilized experimental changes now ship in a single build (no separate `.exp` variant).
