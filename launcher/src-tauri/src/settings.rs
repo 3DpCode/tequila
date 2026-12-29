@@ -726,6 +726,9 @@ const PS5_PRO_PRESET: &[(&str, &str)] = &[
     // shadows 0, VRS, tree tessellation, unclamped volumetrics: larp-hle clamps them).
     ("bvh_quality", "ultra"),
     ("rt_directional_shadows", "low"),
+    // Rays cast the shadows of the local lights, so their shadow maps are only for what the
+    // rays leave out, and small ones do (`local_shadow_quality` below). As Fidelity has it.
+    ("rt_local_shadows", "high"),
     ("rt_lod_light_shadows", "on"),
     ("rt_dynamic_shadows", "on"),
     // Ultra GI produces white outdoor fog (see larp-hle's clamp_gi_ultra).
@@ -733,7 +736,7 @@ const PS5_PRO_PRESET: &[(&str, &str)] = &[
     ("reflection_quality", "high"),
     ("mirror_quality", "high"),
     ("directional_shadow_quality", "high"),
-    ("local_shadow_quality", "high"),
+    ("local_shadow_quality", "low"),
     ("shadow_soft_shadows", "high"),
     ("directional_screen_space_shadow_quality", "0"),
     ("desired_fps", "60"),
@@ -1553,7 +1556,9 @@ mod tests {
         assert!(!changes.contains_key("graphics_quality_preset"));
         assert_eq!(changes["draw_scale"], "100%");
         assert_eq!(changes["directional_screen_space_shadow_quality"], "0");
-        assert_eq!(changes["local_shadow_quality"], "high");
+        assert_eq!(changes["rt_local_shadows"], "high");
+        assert_eq!(changes["local_shadow_quality"], "low");
+        assert_eq!(changes["rt_directional_shadows"], "low");
         assert_eq!(changes["directional_shadow_quality"], "high");
         assert_eq!(changes["shadow_soft_shadows"], "high");
         assert_eq!(changes["async_compute_enabled"], "off");

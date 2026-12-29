@@ -1,5 +1,14 @@
 # Changelog — Tequila
 
+## Unreleased
+
+- **Shader compatibility:** nothing has to be installed again. The programs that changed (ray-traced lamp shadows only) are made anew by themselves at the next start.
+
+### Ray Tracing
+- **Ray-traced local shadows work, in the classic and the native version:** `rt_local_shadows` above Low no longer shows dark 8×8 and 16×16 blocks around lamps, and moving shadows leave no trail. The setting was held at Low until now and does what it says again, also where a higher level was already saved; `LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL` is gone. It takes effect at the next start. (From Fidelity by 808squigg and larp-more-better by r3d.)
+- **No dark boxes on roads with many headlights:** a 16×16 tile takes more than 16 lamps with ray-traced shadows. (Found by Fidelity.)
+- **PS5 Pro preset:** the shadows of lamps are ray traced (`rt_local_shadows = high`), and the shadow maps beside them are small (`local_shadow_quality = low`), which also takes less VRAM. **If you use the preset, press it again once.**
+
 ## v0.8.3-rc2 (2026-12-29) — Unified RC2: OptiScaler 2×–6× MFG, Shader & Streaming Stutter Fixes, Full PT Foliage/Weather, Translation Mod Support & Marketplace Defaults
 
 - **Unified release:** all safe and stabilized experimental changes now ship in a single build (no separate `.exp` variant).
