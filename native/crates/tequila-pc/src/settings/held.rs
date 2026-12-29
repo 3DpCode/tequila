@@ -40,7 +40,6 @@ const RULES: &[Rule] = &[
     Rule { key: "tree_quality", free: "LARP_TREES_ABOVE_RETAIL", held: Held::AtItsOwn, why: "trees vanish above it" },
     Rule { key: "imposter_quality", free: "LARP_TREES_ABOVE_RETAIL", held: Held::AtItsOwn, why: "trees vanish above it" },
     Rule { key: "alpha_transmission", free: "LARP_THIN_LIGHT_ABOVE_RETAIL", held: Held::AtItsOwn, why: "faces fill with coloured noise above it" },
-    Rule { key: "rt_local_shadows", free: "LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL", held: Held::AtItsOwn, why: "local lights cast blocky tiles above it" },
 ];
 
 /// Trees above the engine's own level are safe: whoever mends the engine's code for that says so ([`trees_mended`]).
@@ -60,7 +59,7 @@ fn yes(name: &str) -> bool {
 fn opted_in(name: &str, value: &str) -> bool {
     match name {
         "LARP_RT_SUN_ABOVE_LOW" | "LARP_RT_GI_ULTRA" | "LARP_TREES_ABOVE_RETAIL"
-        | "LARP_THIN_LIGHT_ABOVE_RETAIL" | "LARP_RT_LOCAL_SHADOWS_ABOVE_RETAIL" => value.trim() == "1",
+        | "LARP_THIN_LIGHT_ABOVE_RETAIL" => value.trim() == "1",
         _ => ["1", "true", "on", "yes"].contains(&value.trim().to_ascii_lowercase().as_str()),
     }
 }
@@ -354,7 +353,7 @@ mod tests {
         assert_eq!(of("global_illumination_quality", Some(1.0), Some(3.0)), Some(1.0));
         assert_eq!(of("alpha_transmission", Some(2.0), Some(1.0)), Some(1.0));
         assert_eq!(of("alpha_transmission", Some(0.0), Some(1.0)), Some(0.0));
-        assert_eq!(of("rt_local_shadows", Some(3.0), Some(0.0)), Some(0.0));
+        assert_eq!(of("rt_local_shadows", Some(3.0), Some(0.0)), Some(3.0));
         assert_eq!(of("tree_quality", Some(2.0), Some(1.0)), Some(1.0));
         assert_eq!(of("vrs_enabled", Some(1.0), Some(0.0)), Some(0.0));
         assert_eq!(of("tree_tessellation_enabled", None, Some(1.0)), Some(0.0));
