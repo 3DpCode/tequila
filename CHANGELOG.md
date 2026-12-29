@@ -9,6 +9,7 @@
 - **Power cables with an upscaler (classic and native):** a thin cable keeps its own width, so DLSS, FSR and XeSS draw a clean line in place of a frayed, crawling rope. (`recompdev/tequila #359` by dd-drs, after PengVIn.)
 - **Far trees and water at dusk (classic):** patches of light no longer drop dark and build up again every 32 frames. (`Ememas07/tequila #26` by nbidal18.)
 - **Map markers go where the cursor is (classic and native):** with the mouse and with a controller, a marker or destination could land on a place picked a few presses before, because the game read the GPU's answer before it was there. The place is now worked out at the press itself. (From VK 0.9.2.)
+- **Saved points on the map with the keyboard (classic and native):** with the mouse on the map, Space, or any key that only presses a button, acts where the mouse points. The cursor went back to the middle of the screen first, so a star could not be set or removed where it pointed. The arrows and WASD still take the cursor from the mouse.
 
 ### Ultrawide
 - **HUD, menus, films, scopes and mini-games keep their 16:9 place and shape (classic and native):** on a wider picture the HUD and menus stand in the 16:9 middle, whole pages, films and titles are no longer stretched or cut off, and cutscenes have no black bars at the sides. (`recompdev/tequila #314` by sikrohytv125, first made for larp-more-better by UnknownSafe.)
