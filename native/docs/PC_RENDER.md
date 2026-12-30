@@ -221,6 +221,20 @@ six frames after the last one went (frames that count, see below). It is card me
 * Memory both read and write at any time is shown to the card where it lies (a placed cross-adapter buffer over it). That takes whole granules of
   64 KiB that Windows gave in one piece. The title commits its heap for both processors page by page, so for this mode it is laid out larger and
   committed in granules, and those the card sees are not given back (`system/memory.rs`).
+* **An unlock that says nothing new sends nothing.** The title fills many of its buffers in every frame with the bytes they had. From the third unlock
+  of a whole buffer on (16 KiB to 4 MiB, of the processor's alone), each block of 256 bytes is summed up in 128 bits, and only blocks with another sum
+  than last time go to the card. Before, the bytes were compared with a copy of those sent last. Nobody touches that copy between two unlocks, so
+  all of it came from memory each time, as much as the buffer itself. `LARP_PC_BUFFERS_V3=0` goes back to it, and so does a processor without AES
+  instructions. `unlock_cost_with_sums_and_with_copies` in `buffers.rs` times both ways: 13.8 MiB that say nothing new, about a frame's in the city, take
+  0.9 ms of threads and not 1.5, and 0.3 and not 1.0 where the title had just written them (i9-12900K, RTX 4080; in the game it is not measured yet).
+  A block is sent whole now, where one of its four lines was before. Two contents of a block with one sum would leave the old one on the card: no
+  comparison of sums can rule that out, but with 128 bits it is not to be expected in any game (`files.rs` sees textures change by 64).
+* **What the card may write goes whole at each unlock**, changed or not. A page that ever had a view for writing over it counts as such for good
+  (`Space::unordered_view`). `buffers.rs` hears of the making of such a view, and of root views at each use, but not of the draws and dispatches that
+  are given one in a table. If it kept an unlock back that says nothing new, bytes the card wrote since would stay. So `uav_guarded` in the
+  log is what this costs, and `uav_skipped` is 0 as long as every such buffer has a view. `LARP_PC_BUFFER_PROFILE=1` says for the buffers that cost
+  most, by size, bind and flags, how much of it was the same as at the unlock before. That much could stay away at most, if the recorder called
+  `Buffers::invalidate` for each view for writing of each draw and dispatch (those of kept runs too).
 
 **Never ask Windows about memory (`VirtualQuery`) on a path that runs in every frame.** It walks to the end of the region of the same kind: 136 us for
 64 MiB, 2.1 ms for the title's gigabyte. One such question for each word a queue waits for, under a lock, brought the game from 50 to 10 frames a
@@ -1684,6 +1698,8 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PAIRED_GROUPS=0` | a group of the card does one of the engine's everywhere |
 | `LARP_PC_RT_BUILD_WARM=0` | AMD's cards: the driver compiles its builder of structures in the game's first build, not beside the loading |
 | `LARP_PC_RENDER_TOP_BUILD=1` | a trial: structures of instances are built as the engine asks (fast to build), not to be traced fast |
+| `LARP_PC_BUFFERS_V3=0` | an unlock of a whole buffer is compared with a copy of the bytes sent before, not with sums of its blocks ("Memory") |
+| `LARP_PC_BUFFER_PROFILE=1` | the log's line on buffers says where the time and the bytes of unlocks went, and names the kinds of buffers that cost most |
 | `LARP_PC_RENDER_CACHED_CHECK=1` | looks for what the engine wrote into memory it shares with the card and never said it is done with (slow) |
 | `LARP_PC_RENDER_LOOK=<hash>+<hash>+rays` | with a `shot`: what these programs were given, word by word, what they wrote, and all that rays can hit |
 | `LARP_D3D12_DEBUG=1` | the debug layer of Direct3D (very slow) |
