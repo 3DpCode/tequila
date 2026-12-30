@@ -212,8 +212,8 @@ bool shadowCommits(inout ShadowQuery rq, ShadowView materials, ShadowView instan
     uint2 header = material.Load2(record);
     if ((header.y & 32u) == 0u)
     {
-        sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace());
-        return sun_leaf_commits((header.x & 7u) == 3u, materials >> 4u, record, _68);
+        sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace(), rq.CandidateTriangleRayT());
+        return sun_leaf_commits((header.x & 7u) == 3u, materials >> 4u, record, _67);
     }
 
     uint id = rq.CandidateInstanceID();
@@ -268,6 +268,7 @@ uint shadowCandidates(inout ShadowQuery rq, uint tableBase)
 
 void comp_main()
 {
+    sun_leaf_tables = asuint(_62_m0[1u].x);
     uint4 _94 = asuint(_62_m0[1u]);
     uint _99 = WaveReadLaneFirst(gl_LocalInvocationIndex);
     uint _104 = (_99 & 4294967264u) + WaveGetLaneIndex();
@@ -869,6 +870,7 @@ void comp_main()
                             _1945 = _1910;
                         }
                         float _1965 = asfloat(_1945);
+                        sun_leaf_width(_1965);
                         float _1966 = (-0.0f) - _1965;
                         float _1972 = sqrt(mad(_1966, _1965, 1.0f));
                         uint _1978 = asuint(heap_Buffer_float4(min(tableSlot(_137, 576u), 999999u)).Load(min((((127u & _562) | (114688u & (_363 << 11u))) | (16256u & (_563 << 7u))), 134217727u)).x);
@@ -9775,6 +9777,7 @@ void comp_main()
                             _37475 = _37441;
                         }
                         float _37491 = asfloat(_37475);
+                        sun_leaf_width(_37491);
                         float _37492 = (-0.0f) - _37491;
                         float _37496 = sqrt(mad(_37492, _37491, 1.0f));
                         uint _37502 = asuint(heap_Buffer_float4(min(tableSlot(_137, 576u), 999999u)).Load(min((((127u & _562) | (114688u & (_363 << 11u))) | (16256u & (_563 << 7u))), 134217727u)).x);
@@ -18350,6 +18353,7 @@ void comp_main()
                         _72946 = _72912;
                     }
                     float _72962 = asfloat(_72946);
+                    sun_leaf_width(_72962);
                     float _72963 = (-0.0f) - _72962;
                     uint _72972 = asuint(heap_Buffer_float4(min(tableSlot(_137, 576u), 999999u)).Load(min((((127u & _385) | (114688u & (_363 << 11u))) | (16256u & (_386 << 7u))), 134217727u)).x);
                     float _72981 = sqrt(mad(_72963, _72962, 1.0f));

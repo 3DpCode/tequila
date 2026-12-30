@@ -189,8 +189,8 @@ bool shadow_commits(ShadowViews views, float3 origin, float3 direction,
     uint2 header = materials.Load2(record);
     if ((header.y & 32u) == 0u)
     {
-        sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace());
-        return sun_leaf_commits((header.x & 7u) == 3u, views.materials.x, record, _68);
+        sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace(), rq.CandidateTriangleRayT());
+        return sun_leaf_commits((header.x & 7u) == 3u, views.materials.x, record, _67);
     }
 
     uint instanceID = rq.CandidateInstanceID();
@@ -218,6 +218,7 @@ bool shadow_commits(ShadowViews views, float3 origin, float3 direction,
 
 void comp_main()
 {
+    sun_leaf_tables = asuint(_62_m0[1u].x);
     uint4 _85 = asuint(_62_m0[1u]);
     uint _87 = gl_WorkGroupID.x + _85.w;
     uint _95 = WaveGetLaneIndex();
@@ -788,6 +789,7 @@ void comp_main()
                             _1674 = _1637;
                         }
                         float _1678 = asfloat(_1674);
+                        sun_leaf_width(_1678);
                         float _1679 = (-0.0f) - _1678;
                         float _1680 = _1679 * _1678;
                         float _1681 = _1680 + 1.0f;
@@ -4413,6 +4415,7 @@ if (rq.Proceed())
                                         _14166 = _14130;
                                     }
                                     float _14177 = asfloat(_14166);
+                                    sun_leaf_width(_14177);
                                     float _14178 = (-0.0f) - _14177;
                                     float _14179 = _14178 * _14177;
                                     float _14180 = _14179 + 1.0f;
@@ -8606,6 +8609,7 @@ if (rq.Proceed())
                             _27567 = _27531;
                         }
                         float _27570 = asfloat(_27567);
+                        sun_leaf_width(_27570);
                         float _27571 = (-0.0f) - _27570;
                         float _27572 = _27571 * _27570;
                         float _27573 = _27572 + 1.0f;
@@ -12213,6 +12217,7 @@ if (rq.Proceed())
                                         _39893 = _39857;
                                     }
                                     float _39904 = asfloat(_39893);
+                                    sun_leaf_width(_39904);
                                     float _39905 = (-0.0f) - _39904;
                                     float _39906 = _39905 * _39904;
                                     float _39907 = _39906 + 1.0f;
@@ -16377,6 +16382,7 @@ if (rq.Proceed())
                     }
                     uint _53239 = 127u & _278;
                     float _53240 = asfloat(_53237);
+                    sun_leaf_width(_53240);
                     float _53241 = (-0.0f) - _53240;
                     float _53242 = _53241 * _53240;
                     float _53243 = _53242 + 1.0f;
@@ -20017,6 +20023,7 @@ if (rq.Proceed())
                                     _65577 = _65541;
                                 }
                                 float _65586 = asfloat(_65577);
+                                sun_leaf_width(_65586);
                                 float _65587 = (-0.0f) - _65586;
                                 float _65588 = _65587 * _65586;
                                 float _65589 = _65588 + 1.0f;
