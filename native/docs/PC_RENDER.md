@@ -741,6 +741,17 @@ stuttered for half a minute. So, as other games of the PC do it, everything is c
   more of the driver's work, for pipelines from disk. The game counts those; six in one run, and the next step before play goes through all names once more.
   What Windows has is loaded in a millisecond or two, what it lacks is made from its first half. That is done once for each of Windows' files, and the log
   says when it did not help. Why Windows lacks them is not known.
+* **With AMD's cards it is with the driver.** There a blob is less than a KiB (2 MiB for 3,072 of them in the log of an RX 7600, 12-28; NVIDIA's have
+  32 KiB each), and what it stands for is in files of the driver's own, `AMD\DxcCache\<number>.*.parc` in the user's `AppData\Local`. The number is made
+  of the name of the program's file alone, wherever it lies: `34b286d2` is `tequila.exe` (FNV-1a over its UTF-16). Whoever empties that folder, as AMD's
+  settings offer, leaves Windows' file and our names as they were: everything counted as finished, and a whole session was compiled in play before
+  its slow draws had the next start look. So on these cards a start looks at when the driver's files were made (`finished.rs`, `judge`). As EngineHook
+  found, the driver makes them when a program opens the card and goes on in the same ones. If all of them are younger than the last name that was written
+  down, or none is left where an earlier start saw some (`driver-<number>.bin` beside the names says that), they were emptied, and the step before
+  play goes through all names in its usual order. One file that is as old as the names is enough to change nothing, and so is a folder that cannot be read,
+  a clock that was set back, or another card, driver or file of Windows'. A driver that begins anew at every start has it done twice in a row and no more.
+  The files are only looked at in the folder's listing, none is opened, and the blobs stay. `LARP_PC_DRIVER_EPOCH=0`: nobody looks. (Tested with made-up
+  folders alone: nobody has emptied the cache of a real card for it yet.)
 * **And Windows' file is not always at hand.** It is a database that every lookup of the driver's goes through. While the game runs the driver compiles some
   programs again by what it saw of them, and puts them in there; once a minute or so Windows works 4 MB of its journal into the file, which takes 60 to 90 ms on
   this PC's disk, and whoever looks for a program meanwhile waits that long (`D3DSCache.dll` holds a lock; seen in the stacks of the long frames of 12-23). In
@@ -1609,6 +1620,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_PREPARE=0` | the start does not look whether pipelines are missing, and compiles none before play |
 | `LARP_PC_RENDER_REST=<n>` | on so many threads what was left after "Play now" is compiled beside the game; `0` or unset: only when it is wanted, or at the next start |
 | `LARP_PC_STALE_CACHE_REPAIR=0` | the game does not look whether Windows lost finished pipelines, and none are gone through again because of it |
+| `LARP_PC_DRIVER_EPOCH=0` | on AMD's cards: a start does not look whether the driver's own shader cache was emptied since everything was compiled (`finished.rs`) |
 | `LARP_PC_RENDER_KEEP=0` | compiled pipelines are neither kept nor used from disk |
 | `LARP_PIPELINE_WAIT_MS=<ms>` | in the world, draws that come again with each frame wait so long a frame for pipelines, all together (8); `0`: every draw waits until its pipeline is there |
 | `LARP_PC_NO_DROP_ONCE=0` | draws the engine may make only once are left out as well when that time is over ("Draws that are never left out") |
