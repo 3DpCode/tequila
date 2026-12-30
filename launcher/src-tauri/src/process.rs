@@ -728,6 +728,18 @@ pub fn debug_vars(text: &str) -> crate::debug_vars::Read {
     crate::debug_vars::read(text, is_managed_larp_env)
 }
 
+/// Variables with a row of their own that yield to the Debug tab ([`unless_given`]), so they are not among [`MANAGED_LARP_ENV_KEYS`]:
+/// a line a player has there already goes on to count.
+const YIELDING: &[&str] = &["LARP_PC_RENDER_HAIR", "LARP_RR_WATER", "LARP_PC_TURN_SMOOTH", "LARP_MEMORY_GOVERNOR"];
+
+/// Sets an option's variable, for preparation and play alike, unless the player gave it a value in the Debug tab or before the launcher's start.
+fn unless_given(child: &mut Command, debug: &[(String, String)], name: &str, value: &str) {
+    debug_assert!(YIELDING.contains(&name));
+    if crate::debug_vars::given(debug, name).is_none() {
+        child.env(name, value);
+    }
+}
+
 const RAW_MOUSE_THREAD: &str = "LARP_MOUSE_RAW_THREAD";
 
 /// TrueKeys reads the mouse itself, and Windows sends its raw movements to one place of a
@@ -4076,7 +4088,7 @@ mod tests {
         }
         for key in &literals {
             // (A switch of the Debug tab too: only OptiScaler's frame generation needs it off, and says so itself.)
-            if key == "LARP_NATIVE_STREAMLINE" {
+            if key == "LARP_NATIVE_STREAMLINE" || YIELDING.contains(&key.as_str()) {
                 continue;
             }
             assert!(is_managed_larp_env(key), "{key} is set by prepare_command but not managed");
