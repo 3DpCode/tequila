@@ -208,6 +208,13 @@ six frames after the last one went (frames that count, see below). It is card me
   its own, under the lock all others wait at: when a street came into sight, 283 of them took 12 ms of a frame of 38. Now it is only written down, and a thread
   that does nothing else takes it to the queue a moment later, or whoever submits lists before that. Of a place that was asked for twice the last counts.
 * A buffer the processor fills is copied there when it is made and at each unlock (`buffers.rs`).
+* **Light-grid indices.** The writer appends four-byte indices from the start of the list and records their count at grid offset
+  `+0x24`. Its lock describes the whole allocation, up to 2,211,840 bytes for the 32 × 32 × 36 grid. At the list unlock
+  (`+0xA05D80`), `engine/buffer_eh.rs` gives the renderer the written byte count for lists up to one eighth full. An empty list
+  has no bytes to copy. Denser lists keep the usual shadow comparison, which can skip unchanged data. A different call sequence,
+  buffer layout, mapping or lock range keeps the original behavior. The texture unlock, resource unmap and upload fences stay in place.
+  Set `LARP_PC_BUFFER_EH=0` or `off` before startup to leave the call untouched. The ignored `engine::buffer_eh::tests::grid_unlock_cost`
+  test times the CPU work of both paths and checks the full buffer by GPU readback outside the timer.
 * Memory both read and write at any time is shown to the card where it lies (a placed cross-adapter buffer over it). That takes whole granules of
   64 KiB that Windows gave in one piece. The title commits its heap for both processors page by page, so for this mode it is laid out larger and
   committed in granules, and those the card sees are not given back (`system/memory.rs`).

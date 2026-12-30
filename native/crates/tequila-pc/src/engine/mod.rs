@@ -13,6 +13,7 @@ mod audio_cmd_ring;
 mod beside;
 pub mod budget;
 mod buffer_deadline;
+mod buffer_eh;
 mod bvh_pool;
 pub mod color_filter;
 mod command_pages;
@@ -205,6 +206,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         ranges::install(base, hooks)?;
         tables::install(base, hooks)?;
         textures::install(base)?;
+        buffer_eh::install(base);
         small::install(base, hooks)?;
         // (It compares the places the next one changes.)
         joinwake::install(crate::title::BUILD, base);
