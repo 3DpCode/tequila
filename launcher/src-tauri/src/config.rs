@@ -92,6 +92,9 @@ pub struct LaunchOptions {
     /// Native AMD RX 6000, 7000 and selected 9000 ray-tracing shadow fixes (`LARP_RDNA2_BENT_CONES`, `LARP_RDNA2_NIGHT_SHADOWS`).
     /// On by default; when off, passes `=0` for both variables so Native runs the unpatched pack shaders.
     pub rdna2_shadow_fix: bool,
+    /// Native's early trimming of textures when the card runs short (`LARP_MEMORY_GOVERNOR`). On by default; off passes `watch`,
+    /// which still finds memory that Windows keeps off the card.
+    pub memory_governor: bool,
     /// Experimental Native features, validated only on a Radeon RX 6800.
     pub fsr_fg_motion: bool,
     /// Off by default: it turns off async compute, which can cost frames.
@@ -316,6 +319,7 @@ impl Default for LaunchOptions {
             amd_foliage_fix: false,
             fine_hair: true,
             rdna2_shadow_fix: true,
+            memory_governor: true,
             fsr_fg_motion: amd,
             water_sparkles: false,
             ultimate_edition: false,

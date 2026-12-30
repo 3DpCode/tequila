@@ -991,6 +991,11 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         return Ok(child);
     }
 
+    // Off is not "0": that would no longer find memory that Windows keeps off the card either.
+    if native::chosen(config) && !config.launch.memory_governor {
+        unless_given(&mut child, &debug, "LARP_MEMORY_GOVERNOR", "watch");
+    }
+
     config::validate_path("gameDir", &paths.game_dir)?;
     config::validate_path("cacheDir", &paths.cache_dir)?;
 
@@ -3804,6 +3809,48 @@ mod tests {
                 }
                 assert_eq!(env_val(&cmd, "LARP_RDNA2_BENT_CONES"), None, "classic {kind:?} enabled={enabled}");
                 assert_eq!(env_val(&cmd, "LARP_RDNA2_NIGHT_SHADOWS"), None, "classic {kind:?} enabled={enabled}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_governor_turned_off_still_watches() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        shader_fixture(&root);
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let value = |config: &Config, kind| {
+            let child = prepare_command(config, &root, kind).unwrap();
+            child.get_envs().find(|(key, _)| *key == "LARP_MEMORY_GOVERNOR").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        assert_eq!(config.launch.memory_governor, true);
+        for (engine, on, sent) in [
+            (config::ENGINE_NATIVE, false, Some("watch")),
+            (config::ENGINE_NATIVE, true, None),
+            (config::ENGINE_CLASSIC, false, None),
+            (config::ENGINE_CLASSIC, true, None),
+        ] {
+            config.launch.engine = engine.into();
+            config.launch.memory_governor = on;
+            for kind in [Kind::Play, Kind::Shaders] {
+                config.launch.debug_vars.clear();
+                assert_eq!(value(&config, kind).as_deref(), sent, "{engine} {kind:?} {on}");
+                config.launch.debug_vars = "LARP_MEMORY_GOVERNOR=0".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("0"), "the Debug tab has the last word");
+                config.launch.debug_vars = "LARP_MEMORY_GOVERNOR=1".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("1"), "the Debug tab has the last word");
             }
         }
     }

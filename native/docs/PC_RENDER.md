@@ -124,7 +124,7 @@ six frames after the last one went (frames that count, see below). It is card me
   to 37. `astray.rs` finds it: at least 512 MiB outside the card, 1 GiB that would stay free if they came back, and only frames of 100 ms and more,
   for ten seconds. It is written to `%LOCALAPPDATA%\larp\upload-heaps-astray.txt` with the Windows build, the driver and the card, and the next start
   stages without being asked. Another build, driver or card tries the heaps again. `LARP_PC_RENDER_GPU_UPLOAD=1` keeps them in any case, and
-  without the governor (`LARP_MEMORY_GOVERNOR=0`) nothing looks for it.
+  with `LARP_MEMORY_GOVERNOR=0` nothing looks for it. (`=watch`, the launcher's switch turned off, still does.)
 * **Comparing buffer costs.** The ignored `render::space_cost` test measures sequential and scattered GPU reads and a round of 160 CPU writes
   totalling 18 MiB followed by a scattered 16 MiB read. Set `LARP_PC_RENDER_GPU_UPLOAD=0` and `LARP_CVV=0` to mask both local providers,
   then compare `LARP_PC_RENDER_SHARED=1` with `LARP_PC_RENDER_SHARED=bus` in separate test processes. These timings exclude game rendering.
@@ -568,6 +568,7 @@ idle buffer and ray heaps are released early below 400 MiB free or with at least
 free and demotions fall below 32 MiB. The DXGI checks, texture detail, Ray Reconstruction and `LocalRoom` budget are unchanged.
 
 Set `LARP_MEMORY_GOVERNOR_FIX=0` before launch to restore the original cache reserves and count demotions at any free space.
+Set `LARP_MEMORY_GOVERNOR=watch` to keep the queries, the log's line and the search for stray upload heaps, without the additional pressure rules.
 Set `LARP_MEMORY_GOVERNOR=0` or `off` before launch to disable both kernel queries and the additional pressure rules. Wine, unified memory,
 multi-node devices and unavailable or inconsistent counters retain the existing DXGI policy. A failed kernel call backs off for 30 seconds.
 

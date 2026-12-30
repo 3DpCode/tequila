@@ -105,6 +105,7 @@ export const nativeOnlyFields: string[] = [
   'fsrFgMotion',
   'waterSparkles',
   'fastStartup',
+  'memoryGovernor',
   'sharper_textures',
   'padMenu',
   'smoothTurns',
@@ -608,6 +609,12 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: pairChoices('stable', 'auto-soft', 'auto', 'off'),
   },
   {
+    key: 'memoryGovernor',
+    label: 'Graphics memory governor',
+    description: 'On by default and recommended, above all with 6 or 8 GB. Frees unused textures early, before Windows moves the game out of graphics memory. Off keeps more textures ready but can stutter when memory runs out. The basic memory limits always stay on.',
+    control: 'toggle',
+  },
+  {
     key: 'streamBudget',
     label: 'Stream Budget',
     description: 'Caps texture and geometry streaming memory requested by the title.',
@@ -1078,6 +1085,7 @@ export const advancedEngineFields: string[] = [
   'leave_out',
   'mipBias',
   'streamBudget',
+  'memoryGovernor',
   'cardBudget',
   'keptMipsMb',
   'texturePolicy',
