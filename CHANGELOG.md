@@ -1,6 +1,6 @@
 # Changelog — Tequila
 
-## Unreleased
+## v1.0.1-rc1 (2026-12-30)
 
 - **Shader compatibility:** nothing has to be installed again. The native version makes its `render.pack` anew once at the next start, and Classic prepares its shaders once more (#459, #465). Each takes a few minutes.
 
