@@ -88,6 +88,7 @@ mod spins;
 mod split;
 mod steady_areas;
 mod steady_reflections;
+mod streamed_geom_eh;
 mod tables;
 pub(crate) mod texture_distance;
 mod textures;
@@ -207,6 +208,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         indirect_mesh::install(base);
         far_objects::install(crate::title::BUILD, base);
         steady_reflections::install(crate::title::BUILD, base);
+        streamed_geom_eh::install(crate::title::BUILD, base)?;
         phone_exposure::install(crate::title::BUILD, base)?;
         pipeline_eh::install(crate::title::BUILD, base)?;
         ranges::install(base, hooks)?;

@@ -458,6 +458,14 @@ Of the unused 4 KiB pages, up to 256 KiB per resource is discarded immediately. 
 without writing it to the page file (`MEM_RESET`). The log counts successful immediate discards cumulatively, including reuse of the same pages.
 This reduces resident RAM. Archive reads, the stream pool's commit and budget, and card allocations are unchanged. Wine keeps the original
 path. Set `LARP_PACKED_BVH=0` or `off` before startup to disable the change.
+The streaming manager normally breaks a map into one pool request per chunk. For two to four direct chunks, `engine/streamed_geom_eh.rs` sends
+one list through the engine's pager, saving repeated trips through the pool lock. Returns still run last chunk first. The pager counts every
+chunk and the renderer still hears about each range before reuse. A small slab entry (2 KiB or less), a partial return, a queue change or a
+flush boundary keeps the original calls. An allocation too close to the budget or refused as a list also takes the original path.
+Set `LARP_STREAMED_GEOM_EH=0` or `off` before startup to leave both calls unchanged.
+
+Vertex, index and meshlet records keep their CPU addresses. Native reads those bytes directly and uploads them to the card. EngineHook's
+geometry readers need a separate readback path because its GPU chunks can have tokens in place of those addresses.
 
 **Our own allocator** is mimalloc, as in the classic version. Where the account may lock memory ("Lock pages in memory" in Windows' security policy, which
 nobody has by himself) it begins with 128 MiB in pages of 2 MiB; the log says so then. `LARP_LARGE_PAGES=0` leaves it at the usual pages.
