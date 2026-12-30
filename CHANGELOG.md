@@ -7,6 +7,9 @@
 ### Ray Tracing
 - **Steady Indirect Light no longer lets light reflected from walls and floors flicker (native version, off by default):** soft patches at night lit up and faded though nothing moved, and thin edges boiled. The game's rays for that light come round after 32 frames, but it kept 16 at the most, so it forgot a lamp before it was found again: it keeps a whole round now. And DLSS shifts the picture within a pixel in every frame, so a railing's pixel is now the railing and now the wall behind it, which was taken for something that moved, and the light was dropped: the same surface is looked for right beside it now. All the rays stay. Leaves keep the game's own way. It costs frame rate (63 to 59 FPS on an RTX 5080 where it was measured), so it stays a choice: Steady Indirect Light in the launcher or F10, or `LARP_STEADY_INDIRECT_LIGHT=1`. (With Darner #1273 by nandakoin.)
 
+### Map, Input, Mods & Launcher
+- **Exit Game asks the game's own "QUIT GAME?" (native version, `Ememas07#69`):** the Exit Game row in the pause menu opens the game's own question instead of Tequila's, and the second Exit row under Game is hidden while it does. Where the game's question cannot be opened, or a yes to it would not end the game, Tequila asks as before and the row under Game stays. `LARP_EXIT_GAME=0` still leaves the menu as the console has it. (By **albiiced**.)
+
 ## v1.0.0 (2026-12-30) — RenoDX.4 HDR, Full Ultrawide, LOD & Anti-Pop-In Overhaul, D3DKMT VRAM Governor, Native Perf & Launcher Milestone
 
 - **Shader compatibility:** `render.pack` rebuilds automatically once on first launch in Native (takes a few minutes; no reinstall needed). Classic keeps your existing cache and updates only changed programs.
