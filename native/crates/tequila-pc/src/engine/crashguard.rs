@@ -55,7 +55,7 @@ const ASK_STUB: [u8; 18] = [
 ];
 
 /// `test rax, rax` / `je +0x0f`, in a loop over the parts of an object: where a part is gone the title leaves out one test of it and then reads
-/// `[rax+0x58]` all the same (`0xc0000005`, read 0x58, right after a teleport out of a fight).
+/// `[rax+0x58]` all the same (`0xc0000005`, read 0x58, right after the trainer's "clear wanted" and "heal").
 const PART: usize = 0x00f4_e6fd;
 const PART_OLD: [u8; 5] = [0x48, 0x85, 0xc0, 0x74, 0x0f];
 /// Stand-in: with no part the return goes on to the next one (`+0xf4e887`, where the title goes when the part's entity is gone).
