@@ -76,6 +76,8 @@ POST = {
     "adc5c689b0552cc2.mesh": MAD,
     "b36c288fccc767b0.pixel": MAD,
     "b36c288fccc767b0.quad-mask-pixel": MAD,
+    "b37565055f2f7d3b.pixel": MAD,
+    "b37565055f2f7d3b.quad-mask-pixel": MAD,
     "b8ca32a6899b87fb.pixel": (restore_mad, surface_barycentrics),
     "b8ca32a6899b87fb.quad-mask-pixel": (restore_mad, surface_barycentrics),
     "cf43bdbfc75c9296.mesh": (place_texcoord9,),
