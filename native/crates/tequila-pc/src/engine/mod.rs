@@ -58,6 +58,7 @@ mod page_transitions;
 mod patch_pair;
 mod people;
 mod phone_exposure;
+pub(crate) mod pipeline_eh;
 pub mod placement;
 mod poolfull;
 #[cfg(test)]
@@ -198,6 +199,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         far_objects::install(crate::title::BUILD, base);
         steady_reflections::install(crate::title::BUILD, base);
         phone_exposure::install(crate::title::BUILD, base)?;
+        pipeline_eh::install(crate::title::BUILD, base)?;
         ranges::install(base, hooks)?;
         tables::install(base, hooks)?;
         textures::install(base)?;

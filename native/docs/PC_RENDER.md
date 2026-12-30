@@ -600,7 +600,20 @@ each quad of pixels is drawn by the program's own form for it (stage `Quad`).
 
 ## Pipelines before play
 
-The engine creates every pipeline it has while it starts, some 84,000, and never says which it will draw with; it draws with a few thousand. The first
+The interface builder and the PC preload list do different work. The builder asks the title for descriptions. Of its 50,436 distinct combinations
+on the verified build, 28,781 cannot be selected by a draw. `engine/pipeline_eh.rs` skips these startup requests, allowing every alias of an
+interned blend or depth handle. A mismatch at any of the builder calls leaves the original calls in place.
+
+Automatic PC preload also proposes variants of familiar programs. For 25 exact interface shader pairs from `often.bin`, the renderer defers
+combinations that write colour in a stencil-only mode or suppress colour in a colour mode. The entry retains its normal key and recipe, with
+no job pending until a real request. The pipeline log counts skipped builder calls and deferred PC warmups separately. Neither count measures
+draws. Explicit preload sizes, preload-all and keep-graphics still warm the requested set.
+
+Title jobs record descriptions while Native's own workers create D3D12 states. A first draw can still wait for its state. Deferring all unseen
+graphics states could exhaust the frame's draw budget and drop one-time draws. Compute, quad masks, demand priority, wait budgets and depth
+ordering in the precompiled pixel shaders are unchanged.
+
+Without filtering, the engine describes some 84,000 pipelines at startup and draws with a few thousand. The first
 compile of a pipeline takes the driver 100 to 400 ms, and with `LARP_PC_RENDER_WAIT` a draw stands still that long: the first visit to a place
 stuttered for half a minute. So, as other games of the PC do it, everything is compiled before play and kept:
 
@@ -1420,6 +1433,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_KEEP=0` | compiled pipelines are neither kept nor used from disk |
 | `LARP_PIPELINE_WAIT_MS=<ms>` | in the world, draws that come again with each frame wait so long a frame for pipelines, all together (8); `0`: every draw waits until its pipeline is there |
 | `LARP_PC_NO_DROP_ONCE=0` | draws the engine may make only once are left out as well when that time is over ("Draws that are never left out") |
+| `LARP_PIPELINE_EH=0` | restore all original interface builder requests and automatic PC warmups (`off` also works) |
 | `LARP_PC_STARTUP_PRELOAD=0` | only what lists name is made ahead (`drawn.bin`, `often.bin`), as before `preload.rs` |
 | `LARP_PC_PRELOAD_ALL=1` | as many pipelines as there is memory for are made ahead, and stay; what is left when play begins goes on one by one |
 | `LARP_PC_PRELOAD_LIMIT=<n>` | the same for `n` altogether (`auto`: as without it) |

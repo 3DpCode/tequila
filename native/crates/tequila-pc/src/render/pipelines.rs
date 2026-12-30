@@ -954,6 +954,11 @@ impl Pipelines {
 
     /// [`Self::get`] for a pipeline a later draw may want: made when nothing else is to do.
     pub fn prepare(&self, of: &Pipeline, quad: bool) -> Arc<Made> {
+        if !self.keep_graphics && crate::engine::pipeline_eh::defer(of, quad) {
+            // Leave NOT_ASKED alone. A concurrent or later get still owns the
+            // same entry and queues NOW, with no phantom work for preload.wait.
+            return self.shared.entry(of, quad);
+        }
         if self.shared.options.pace && !self.threads.is_empty() {
             super::preload::pace_startup(|| self.pending());
         }
@@ -1178,6 +1183,11 @@ impl Pipelines {
         let s = &self.shared;
         let Some(compiled) = &s.compiled else { return "nothing is kept on disk".into() };
         let mut text = compiled.line();
+        let (skipped, deferred) = crate::engine::pipeline_eh::counts();
+        if skipped != 0 || deferred != 0 {
+            use std::fmt::Write;
+            let _ = write!(text, "; interface: {skipped} builder requests skipped, {deferred} PC warmups deferred");
+        }
         if s.options.timing {
             use std::fmt::Write;
             let n = |v: &AtomicU64| v.load(Ordering::Relaxed);
@@ -1259,12 +1269,16 @@ fn find_or_describe(
 impl Shared {
     /// `next`: not behind what is made ahead already.
     fn ask(&self, of: &Pipeline, quad: bool, urgency: u8, next: bool) -> Arc<Made> {
-        let quad = quad && of.compute.is_none();
-        let made = find_or_describe(&self.all, of, quad, self.options.shared_lookup, |name| {
-            self.describe(of, quad, name).unwrap_or_else(|why| Made::refused(why, name))
-        });
+        let made = self.entry(of, quad);
         self.request(&made, urgency, next);
         made
+    }
+
+    fn entry(&self, of: &Pipeline, quad: bool) -> Arc<Made> {
+        let quad = quad && of.compute.is_none();
+        find_or_describe(&self.all, of, quad, self.options.shared_lookup, |name| {
+            self.describe(of, quad, name).unwrap_or_else(|why| Made::refused(why, name))
+        })
     }
 
     fn request(&self, made: &Arc<Made>, urgency: u8, next: bool) {
@@ -2465,6 +2479,51 @@ pub(crate) mod tests {
     // -------------------------------------------------------------------
     // Without a card.
     // -------------------------------------------------------------------
+
+    /// Replay the startup lists without updating a user's history or driver cache.
+    #[test]
+    #[ignore = "TEQUILA_TEST_PACK, TEQUILA_TEST_LIST, TEQUILA_TEST_DRAWN and D3D12"]
+    fn pipeline_eh_catalog_and_first_demand() {
+        use super::super::{ahead, preload, prepare};
+        use crate::engine::pipeline_eh::unreachable_ui;
+        let path = std::path::PathBuf::from(std::env::var_os("TEQUILA_TEST_DRAWN").unwrap());
+        let pack = Arc::new(Pack::open(&real()).unwrap());
+        let mut all = created::pipelines(&created::real()).unwrap();
+        assert_eq!(all.iter().filter(|p| unreachable_ui(p, false)).count(), 25 * 33 + 40);
+        all.extend(created::pipelines(&path.with_file_name("created.bin")).unwrap_or_default());
+        all.extend(prepare::met(&pack).cloned());
+        let mut named = ahead::met_in(&std::fs::read(path).unwrap());
+        let history = named.len();
+        let frequent = ahead::often(ahead::OFTEN, &all, &named);
+        named.extend(frequent);
+        named.extend(ahead::rest_of_compute(prepare::alone(&pack), &named));
+        assert!(!named.iter().any(|(p, quad)| unreachable_ui(p, *quad)));
+        let fill = preload::likely(all, named.clone(), 14336 - named.len());
+        let began = Instant::now();
+        let deferred: Vec<_> = fill.iter().filter(|(p, quad)| unreachable_ui(p, *quad)).collect();
+        println!("history {history}, named {}, fill {}, unreachable {}, filter {:?}", named.len(), fill.len(), deferred.len(), began.elapsed());
+        assert!(!deferred.is_empty());
+
+        // No driver workers until the test explicitly consumes the demand.
+        let device = device().unwrap();
+        let pipelines = Pipelines::new(&device, pack, 0).unwrap();
+        let (of, quad) = deferred[0];
+        let ahead = std::thread::scope(|scope| {
+            std::thread::Builder::new().name("pc-ahead".into()).spawn_scoped(scope, || pipelines.prepare(of, *quad)).unwrap().join().unwrap()
+        });
+        let enabled = std::env::var_os("LARP_PIPELINE_EH").is_none() || larp_core::switch::on("LARP_PIPELINE_EH");
+        assert_eq!(pipelines.stats().waiting, u64::from(!enabled));
+        assert_eq!(ahead.asked.load(Ordering::Acquire), if enabled { NOT_ASKED } else { AHEAD });
+        for _ in 0..2 {
+            assert!(Arc::ptr_eq(&ahead, &pipelines.get(of, *quad)));
+        }
+        assert_eq!(pipelines.stats().waiting, 1);
+        let (made, background) = pipelines.shared.next(|| true).unwrap();
+        assert!(!background && Arc::ptr_eq(&ahead, &made));
+        pipelines.shared.make_one(&made, background);
+        assert!(made.state().is_some(), "{:?}", made.failed());
+        assert_eq!((pipelines.stats().made, pipelines.stats().waiting), (1, 0));
+    }
 
     /// What the pipelines the engine creates and no list has are like: how they differ from those of the list with the same programs.
     /// (`TEQUILA_TEST_KEPT`: folders of runs with `;` between.)

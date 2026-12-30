@@ -57,6 +57,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
 
 ## The native version (`native/`, `crates/larp-pack`, `crates/larp-archive`)
 
+- **EngineHook** (`dfd0ad8`, GPL-3.0-or-later) supplied the interface program and state selection rules, builder call sites and test cases (`enginehook-adapter/src/interface_requests`, `sites/interface-requests.toml`) and the first-use deferral idea (`pipeline_deferred`). Tequila adapted these in `native/crates/tequila-pc/src/engine/pipeline_eh.rs` and `render/pipelines.rs` for its own pipeline catalog and worker queues. EngineHook credits **Leila** (Darner), **larp**, **VIctory** and **ReVIctory** for its lineage, **VK** and **LarpCity** for shader work, and **Shiraz** and **mothercore** for the idea of shipping a pipeline list.
 - **VK** v0.9.2 (GPL-3.0-or-later) informed the first and last difference search adapted to trim clean cache lines from Native buffer uploads in `native/crates/tequila-pc/src/render/buffers.rs`.
 - **VK** v0.9.2 (GPL-3.0-or-later, #20) supplied the approach for sharing decoded packed indices and positions within one ray tracing build batch and counting packed-index reuse separately for builds and refits.
 - **VK** v0.9.2 (GPL-3.0-or-later) supplied the bounded background D3D12 resource and heap release design in `renderopt.rs` and `heaps.rs`, adapted for the native renderer.
