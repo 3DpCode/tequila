@@ -226,6 +226,7 @@ pub(super) fn look() {
     let [used, room] = memory.filter(|_| !refused).unwrap_or_default();
     SEEN[0].store(used, Relaxed);
     SEEN[1].store(room, Relaxed);
+    super::vram_tune_eh::frame([used, room], fg, short || early);
     super::rr::has_room(memory.map_or(0, |[_, room]| room), short);
 }
 
@@ -279,7 +280,7 @@ pub(super) const KEPT: Duration = Duration::from_secs(5);
 /// Whether memory nothing has been in since then goes back to the card. (By the clock and not by frames alone: those are longest when there is not
 /// enough memory.)
 pub(super) fn is_done_with(since: Instant) -> bool {
-    short() || TRIM_EARLY.load(Relaxed) || governor::urgent() || since.elapsed() >= KEPT
+    short() || TRIM_EARLY.load(Relaxed) || governor::urgent() || since.elapsed() >= KEPT || super::vram_tune_eh::cold(since)
 }
 
 /// This memory of the card's is to stay there when there is not enough for everybody. Windows puts away what counts least, and what it put away lies
@@ -294,15 +295,24 @@ pub(super) fn stays(device: &ID3D12Device, heap: &ID3D12Heap, above: bool) {
 /// DXGI local usage, the effective budget, and DXGI non-local usage. The last
 /// includes intentional allocations and is not a count of demoted local heaps.
 pub(super) fn memory() -> Option<[u64; 3]> {
-    let ([used, room], [beside, _]) = (memory_used()?, memory_of(DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL)?);
+    let ([used, room], [beside, _]) = (memory_used()?, shared_memory()?);
     Some([used, room, beside])
+}
+
+/// Reuse the existing panel, counter and log queries. Neither the frame nor an
+/// empty heap needs an extra call to the driver to check the shared budget.
+fn shared_memory() -> Option<[u64; 2]> {
+    let shared = memory_of(DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL);
+    super::vram_tune_eh::shared(shared);
+    shared
 }
 
 /// What Windows gives this process and what it has, of the card's own memory and of the PC's beside it. (Its own word: what the player says of
 /// it, and what a card of 6 GB counts as, [`super::limit`], is a wish of ours, and no lack of memory.)
 pub(super) fn groups() -> Option<[[u64; 2]; 2]> {
-    let of = |kind| memory_of(kind).map(|[used, room]| [room, used]);
-    Some([of(DXGI_MEMORY_SEGMENT_GROUP_LOCAL)?, of(DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL)?])
+    let [used, room] = memory_of(DXGI_MEMORY_SEGMENT_GROUP_LOCAL)?;
+    let [beside, shared] = shared_memory()?;
+    Some([[room, used], [shared, beside]])
 }
 
 /// A fresh DXGI diagnostic sample: usage and raw budget for LOCAL and NON_LOCAL, independently.
@@ -321,21 +331,15 @@ pub(super) fn shares_memory(uma: bool, groups: Option<[[u64; 2]; 2]>) -> bool {
     uma || groups.is_some_and(|[_, [non_local_room, _]]| non_local_room == 0)
 }
 
+pub(super) fn device_uma(card: &Card) -> Option<bool> {
+    let mut arch = D3D12_FEATURE_DATA_ARCHITECTURE1::default();
+    // SAFETY: a plain query for node 0 into a structure of the size given.
+    unsafe { card.device.CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE1, (&raw mut arch).cast(), size_of_val(&arch) as u32) }.ok()?;
+    Some(arch.UMA.as_bool())
+}
+
 pub(super) fn is_uma() -> bool {
-    let uma = get().is_some_and(|card| {
-        let mut arch = D3D12_FEATURE_DATA_ARCHITECTURE1::default();
-        // SAFETY: a plain query for node 0 into a structure of the size given.
-        unsafe {
-            card.device.CheckFeatureSupport(
-                D3D12_FEATURE_ARCHITECTURE1,
-                (&raw mut arch).cast(),
-                size_of_val(&arch) as u32,
-            )
-        }
-        .is_ok()
-            && arch.UMA.as_bool()
-    });
-    shares_memory(uma, groups())
+    shares_memory(get().and_then(device_uma).unwrap_or(false), groups())
 }
 
 /// The same in a few words, for the log.

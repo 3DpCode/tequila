@@ -486,6 +486,20 @@ A card of 6 GB counts as one with 5,632 MiB, though Windows gives about 5,150, a
 and 1,024: the game needs 5.0 to 5.6 GiB there. That ends for 30 seconds when Windows puts some of ours away (`strayed.rs`), and while it gives less than
 5 GiB. The player's own limit still holds. `LARP_PC_VRAM_6GB_OPT=0`: as other cards.
 
+**Cold buffer heaps.** On single-node discrete Windows cards above the 6 GiB tier, `vram_tune_eh.rs` reuses the frame's effective DXGI LOCAL
+budget and the NON_LOCAL samples already taken for the panel, log and residency counters. Shared usage includes title memory mapped in place,
+upload buffers and driver allocations. A large shared total alone cannot identify a spill. The renderer uses the fresh estimate from
+`strayed.rs` for demotions. Those bytes are already charged to LOCAL.
+
+Once the world has drawn, empty heaps can go back after two seconds when local headroom falls below one eighth of the effective budget,
+bounded to 1,024–1,536 MiB plus 256 MiB with frame generation. That becomes one second if at least 64 MiB has moved out and less than 2 GiB
+is free locally, or if the renderer has used shared fallback and less than 512 MiB remains in the shared budget. The ordinary rules apply if
+the NON_LOCAL reading is missing, more than four seconds old or has a zero budget. `LARP_PC_VRAM_TUNE_EH=0` or `off` disables this policy.
+
+The extra checks admit at most eight cold entries per frame across buffer and ray heaps. The normal reserve, six-frame retirement and mapper
+fences still apply. Releasing a staged buffer heap also releases its CPU-visible staging allocation. File texture uploads, mip levels, active
+effects and the existing emergency trim thresholds are unchanged.
+
 `LARP_RRB=1` (the menu's "Reverse ReBAR") is for a card that is too small for the textures of the files: when there is no more room, further heaps for
 them are made in the PC's memory, where the card reads them over the bus, instead of taking textures away. Only these textures go there: the card
 only samples them, and they are far more than anything else. As soon as there is room on the card for a heap, and 512 MiB beside it, one of those outside

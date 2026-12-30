@@ -182,6 +182,7 @@ mod turns;
 mod unlock;
 pub(crate) mod views;
 mod vblanks;
+mod vram_tune_eh;
 mod waits;
 pub(crate) mod warp;
 mod work;
