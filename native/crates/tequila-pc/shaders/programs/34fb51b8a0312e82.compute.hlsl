@@ -13,8 +13,8 @@
 //   it was this surface (7023461). From Fidelity (808squigg, GPL-3.0-or-later) 07afc49, bbc8af0 and c1687b4: glossy/translucent resets keep stable
 //   diffuse GI, foreground occlusion rejects reused history, and nearby-motion parallax plus contact light release stale shadow behind vehicles
 //   while same_plane keeps gather fills on the receiver's plane. From Fidelity (808squigg, hustler-10: 09f0495d, adapted from Darner a495e066,
-//   ee8dfeb7 by pixzl #1252, and Volteone 8eedc7b, GPL-3.0-or-later): both history searches (hold_search and steady_search) are foliage-only
-//   (surfaceClass == FOLIAGE_CLASS), keeping the foreground veto for class-3 surfaces without the sway bit. Tequila's own: a history grows up
+//   ee8dfeb7 by pixzl #1252, and Volteone 8eedc7b, GPL-3.0-or-later): the wide history searches (hold_search over six by six pixels, and steady_search) are foliage-only
+//   (surfaceClass == FOLIAGE_CLASS); a hard surface looks one pixel around (`wider`), keeping the foreground veto for class-3 surfaces without the sway bit. Tequila's own: a history grows up
 //   slowly (hold_grow), and beside something fast the light keeps no more than with the title's program (HOLD_FAST).
 // - the rules against dots and jumps beside small lamps (WIDE_*, NEW_RATIO, GRAIN_*, GLOSS_*). From Darner #1273 (nandakoin, GPL-3.0-or-later),
 //   `shaders/replace/gi_steady.hlsli`, with its numbers. Here nothing further off is asked beside something that moves, and a glossy light whose
@@ -29,8 +29,8 @@
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.dxil
 // Steadier leaves (LARP_STEADY_LEAVES=1; see STEADY_LEAVES below):
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D STEADY_LEAVES=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82_leaves.dxil
-// Short-history variant used with Max Ray Tracing when Steady Indirect Light is off (probe_weights without the long GI hold):
-// Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D SHORT_HISTORY=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82_short.dxil
+// Short-history variant for LARP_PC_RENDER_SWAP, without the steady floor, search or hold:
+// Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D SHORT_HISTORY=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.compute.dxil
 
 #ifndef SHORT_HISTORY
 #define SHORT_HISTORY 0
@@ -431,7 +431,8 @@ bool steady_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<flo
 //   against the mean history of the same pixels, so what differs from pixel to pixel by the surface cancels. With no
 //   change the two differ by HOLD_RATIO or more in one frame of six, either way (the probes' stray hits), but seldom
 //   for long. A frame brighter by HOLD_RATIO counts one up, a darker one one down, a frame on the other side takes it
-//   back, a frame inside takes one off. HOLD_UP frames up or HOLD_DOWN down give the history up for all three lights:
+//   back, a frame inside begins anew. The rays come round after 32 frames, and a small lamp is hit in few of them: every second frame counts
+//   up and every eighth down, so a light is gone when it was away for more than a round. HOLD_UP steps up or HOLD_DOWN down give the history up for all three lights:
 //   HOLD_OPEN frames are left, with the neighbours' mean as the new light, and it grows whole again (hold_grow);
 //   none are left where the old light was more than HOLD_GONE times the new one.
 //   A change by less than HOLD_RATIO is followed at the long blend's own pace;
@@ -450,7 +451,8 @@ bool steady_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<flo
 // 7 whole, 8 to 10 whole with one to three frames up, 11 to 15 with one to five down. The store is one picture, so
 // every pixel is counted this way with HOLD_FRAMES, also where the view moves: there the title's rule and the floor
 // run as before, on a history that counts as whole from its seventh frame.
-#define HOLD_FRAMES 96
+// One round of the probes' rays: with less the light comes and goes with them, and more was not seen to be calmer.
+#define HOLD_FRAMES 32
 #define HOLD_VIEW 1.5f
 #define HOLD_OWN 1.5f
 // The hold also where the view moves. At rest the light was calm and with the first step of the camera it boiled: 2.7 pixels a frame
@@ -460,14 +462,12 @@ bool steady_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<flo
 // matte light lies on the surface, so where the last frame's point is found again by the motion vector its memory is as
 // good as at rest. So a surface that does not move by itself (HOLD_OWN) is held under a moving view too, with these
 // differences:
-// - the history is the reprojection's four pixels alone; with none of them like this surface, the nearest like pixel is
-//   taken as without the hold (steady_search) and counts the floor's frames at the most. The six by six are not looked
-//   through: what the view has just uncovered must not take the light of what stood in front of it;
-// - a whole history is blended over HOLD_MOVING_FRAMES, not HOLD_FRAMES: every frame reads the history between four
-//   pixels, which spreads it a little, and a shorter memory keeps the light's fine shape under the hooks;
+// - the history is the reprojection's four pixels, or, with none of them like this surface, the like ones one pixel around them (`wider`), never
+//   beside something that moves by itself: what that has just uncovered must not take the shade next to it;
+// - a whole history is blended over HOLD_MOVING_FRAMES, which is one round of the probes' rays, as at rest;
 // - the guard reads the last frame's light where the view's step puts these pixels (to the nearest pixel).
 // The glossy and the translucent light keep the title's test of the view's direction (viewAlign) as before.
-#define HOLD_MOVING_FRAMES 32
+#define HOLD_MOVING_FRAMES HOLD_FRAMES
 #define HOLD_ROUGH 0.8f
 // HOLD_GLOSS: the glossy light of every smoother surface too, rough4 from HOLD_GLOSS up to HOLD_ROUGH. A metal shows
 // nothing else, the title gathers it with one ray a pixel that lean the same way all over a small thing, and it keeps
@@ -510,7 +510,6 @@ bool steady_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<flo
 #define HOLD_RATIO_LIGHTS 3.0f
 #define HOLD_LONE 4.0f
 #define HOLD_GONE 6.0f
-#define HOLD_FADES 4.0f
 static const int HOLD_WHOLE = 7;
 static const int HOLD_COUNT = 15;
 
@@ -626,7 +625,7 @@ uint hold_beside(Texture2D<float4> mvTex, Texture2D<float4> zTex, Texture2D<floa
 // lower), with its score as its weight.
 bool hold_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<float4> mTex,
                  int2 base, float2 at, int2 last, float z, float3 N, uint cls,
-                 float depthScale, float depthBias,
+                 float depthScale, float depthBias, float tier, int around,
                  out int4 foundX, out int4 foundY, out float4 foundW, out float4 foundRelDz, out float4 foundNdot,
                  out uint4 foundMeta)
 {
@@ -639,10 +638,10 @@ bool hold_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<float
     foundMeta = 0u;
     float invZ = 1.0f / max(9.99999975e-06f, z);
     [loop]
-    for (int oy = -2; oy <= 3; oy++)
+    for (int oy = -around; oy <= around + 1; oy++)
     {
         [loop]
-        for (int ox = -2; ox <= 3; ox++)
+        for (int ox = -around; ox <= around + 1; ox++)
         {
             int2 p = base + int2(ox, oy);
             [branch]
@@ -660,7 +659,7 @@ bool hold_search(Texture2D<float4> zTex, Texture2D<float4> nTex, Texture2D<float
                 if ((d != 0.0f) & ((m >> 6u) == cls) & (score > best))
                 {
                     float ndot = dot(decode_oct(mad(nTex.Load(int3(p, 0)).xy, 2.0f, -1.0f)), N);
-                    score = select(ndot >= 0.75f, score, score * HOLD_TIER);
+                    score = select(ndot >= 0.75f, score, score * tier);
                     if (score > best)
                     {
                         foundW = select(quarter, score, foundW);
@@ -1291,11 +1290,15 @@ void main(uint3 dtid : SV_DispatchThreadID)
         {
             covered = dot(select(and(tapValid, gPrevDepth < linearZ), bilinW * disocc, 0.0f), 1.0f);
         }
-        if (receiver & solid & (covered > 1.0f - covered))
+        // A thin edge keeps its light, at rest or not: where none of the four pixels is this surface, the like ones right around them stand in.
+        // The picture is shifted within a pixel every frame and the motion vectors do not say so, so on anything thin the four often are
+        // another surface, though nothing moved. Only where something does move close by may what is behind it be newly seen, and dark from its shade.
+        bool wider = solid & held & !beside & !nearbyMotion;
+        if (receiver & solid & !wider & (covered > 1.0f - covered))
         {
             wSum = 0.0f;
         }
-        bool uncovered = (covered > 0.0f) & solid;
+        bool uncovered = (covered > 0.0f) & solid & !wider;
         if (nearbyMotion & held & solid)
         {
             plane = float3(dot(float3(cam8.z, cam24.y, cam40.x), N) * (2.0f * screenParams.z),
@@ -1311,18 +1314,17 @@ void main(uint3 dtid : SV_DispatchThreadID)
         // Under the hold the like pixels of all four quarters stand in for the taps (hold_search): the gathers below
         // read these four pixels, weighed by their scores.
         // Neither beside something that moves: what it has just uncovered would take the shade next to it.
-        // Both history searches are foliage-only. Keep the existing
-        // foreground veto for class-3 surfaces without the sway bit.
-        bool canSearch = foliage & !asTitle & !beside & !uncovered & (wSum <= 0.0f) & (normalRejParam > 0.0f);
+        // Leaves apart (LEAVES_HELD), only `wider` looks around: one pixel, and only at what faces alike.
+        bool canSearch = ((foliage & !asTitle) | wider) & !beside & !uncovered & (wSum <= 0.0f) & (normalRejParam > 0.0f);
         [branch]
-        if (held & holdRests & canSearch)
+        if (((held & holdRests) | wider) & canSearch)
         {
             float4 foundW;
             float4 foundRelDz;
             float4 foundNdot;
             uint4  foundMeta;
             if (hold_search(prevDepthTex, prevNormTex, prevMetaTex, basePos, prevPixF, maxCoordI, linearZ, N, surfaceClass,
-                            depthRejScale, depthBias, holdX, holdY, foundW, foundRelDz, foundNdot, foundMeta))
+                            depthRejScale, depthBias, select(wider, 0.0f, HOLD_TIER), select(wider, 1, 2), holdX, holdY, foundW, foundRelDz, foundNdot, foundMeta))
             {
                 holdSpread = true;
                 reprojW = foundW;
@@ -1338,7 +1340,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
             }
         }
         [branch]
-        if (!SHORT_HISTORY & !(held & holdRests) & canSearch & (STEADY_MOTION < STEADY_STILL))
+        if (!SHORT_HISTORY & !(held & holdRests) & !wider & canSearch & (STEADY_MOTION < STEADY_STILL))
         {
             int2  foundAt;
             float foundRelDz;
@@ -1614,7 +1616,14 @@ void main(uint3 dtid : SV_DispatchThreadID)
                 }
                 bool  fails = way != 0;
                 int   run = hold_run(holdTop);
-                run = select(fails, run + way, run - sign(run));
+                // The probes' rays come round after 32 frames, and a small lamp is hit in a few of those: all the others are far darker than
+                // the mean, which says nothing. So a light is gone when it stays away for longer than a round: a step in every eighth frame,
+                // and one frame that is not dark begins anew. A rise needs its frames one after the other too, eight of them: with four, a
+                // few pixels in every round were made brighter by chance, up to eight times, and stood there as dots.
+                uint  round = cbMain_d[2].z;
+                int   up = select(contact, way, select((round & 1u) == 0u, 1, 0));
+                int   down = select((round & 7u) == 0u, 1, 0);
+                run = select(way > 0, max(run, 0) + up, select(way < 0, min(run, 0) - down, 0));
                 bool  whole = holdTop >= HOLD_WHOLE;
                 bool  opened = whole & fails & ((run >= HOLD_UP) | (run <= -HOLD_DOWN));
                 bool  brought = opened & agreed & !secondaryOnly & !contact;
@@ -1625,9 +1634,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
                 // The history's own length, whatever the title's rule made of it (at rest its cuts are the grain's).
                 int left = select(level.y > HOLD_GONE * level.x, 1, HOLD_OPEN);
                 // (The threshold is another one than that of the rounding below: half a turn on.)
-                // One that still grows has no count of failing frames: where the old light is far above the new one, it shrinks by a step.
-                bool fades = (level.y > HOLD_FADES * level.x) & (holdTop > 2);
-                int grown = select(fades, holdTop - 1, hold_grow(holdTop, frac(hold_dice(uint2(pix), curDiff, linearZ) + 0.5f)));
+                int grown = hold_grow(holdTop, frac(hold_dice(uint2(pix), curDiff + 3.0f * prevDiff, linearZ) + 0.5f));
                 bool keepDiffuse = opened & secondaryOnly & !holdSpread & (holdMask != 0u);
                 [branch]
                 if (brought)
@@ -1695,7 +1702,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
             // blended over HOLD_FRAMES.
             holdBlend = blendFactor;
             blendFactor = select(holdLong, max(blendFactor, 1.0f - 1.0f / select(holdStored < HOLD_WHOLE, HOLD_SIX,
-                                                                                         select(holdRests, (float)HOLD_FRAMES, (float)HOLD_MOVING_FRAMES))),
+                                                                                         (float)HOLD_FRAMES)),
                                  blendFactor);
 
             // Perceptually compressed HDR temporal blend for diffuse GI.

@@ -208,7 +208,7 @@ fn native_upscaling() -> [FileSetting; 4] {
 }
 
 /// Ray tracing & fallback lighting rows that only the native version keeps.
-fn native_ray_tracing() -> [FileSetting; 12] {
+fn native_ray_tracing() -> [FileSetting; 11] {
     use title::Choice;
     const fn c(text: &'static str, value: f64) -> Choice {
         Choice { text, value }
@@ -303,8 +303,6 @@ fn native_ray_tracing() -> [FileSetting; 12] {
             MIRROR_LIGHT,
             "1",
         ),
-        // (Not shown: the launcher's own switch stands for it, `Config::follow_steady_light`.)
-        native("steady_indirect_light", "", "", SWITCH, "off"),
     ]
 }
 
@@ -908,16 +906,6 @@ pub fn load(data_dir: &Path) -> Result<Values> {
 fn last_value(text: &str, name: &str) -> Option<String> {
     let lines = text.trim_start_matches('\u{feff}').lines().filter_map(entry);
     lines.filter(|(key, _)| *key == name).last().map(|(_, value)| value.to_owned())
-}
-
-/// Steady Indirect Light as settings.ini has it, where the game's menu keeps it; none without a line that says so.
-pub fn steady_light(data_dir: &Path) -> Result<Option<bool>> {
-    Ok(load(data_dir)?.get("steady_indirect_light").map(|value| value == "on"))
-}
-
-/// Writes that line; every other line stays.
-pub fn keep_steady_light(data_dir: &Path, on: bool) -> Result<()> {
-    keep_lines(data_dir, "[picture]", &[("steady_indirect_light", if on { "on" } else { "off" })])
 }
 
 /// The controller combination for the game's menu as settings.ini has it (`pad_menu`, `pad_menu_chord`); none without a `pad_menu` line.
