@@ -858,7 +858,11 @@ functions of both kinds of contexts), `shaders/rays.hlsl`.
 * **Memory.** The engine asks for memory for a structure and gets an address of a reserved buffer of ours (2 GiB, filled as it is dealt out). It is
   the card's own address, so the engine's instance descriptions and views name the right structure without any translation. Sizes come from the
   driver.
-* **The engine's arena.** Structures that change each frame lie in one stretch the engine deals out itself; it gets a stretch of the same buffer.
+* **The engine's arena.** Memory for structures the engine makes itself comes out of one stretch it deals out alone; it gets a stretch of the same buffer.
+  No piece is taken from it, though (`rays/bvh_mem_eh.rs`, after EngineHook): when a place has loaded, a few pieces are left all over the stretch and keep the
+  memory behind every block that was full once. The hook on its allocator answers with a place among all other structures instead, which fill such
+  gaps, and what is freed there rests for six frames like the rest of them. The engine's own function deals a piece out only if there is no
+  stretch of ours or no room. The counters' line ends with how many MiB lie among the others that way.
 * **Structures of the game's files** are in the console's format. What we build comes from the geometry the file's record names, at the time the
   engine asks for the copy.
 * **Packed geometry.** Triangles packed by the console's tool and positions of 8 bytes are unpacked on the card before the build
@@ -896,6 +900,9 @@ functions of both kinds of contexts), `shaders/rays.hlsl`.
   built one of ours or that lies nowhere. The list of places tells: `all ones` is "no structure here", one less is "a structure without
   corners". It is marked when a structure is given back. With the crash record on (`LARP_D3D12_DRED=1`) each such instance is counted with its reason:
   there should be none.
+* **Lists of instances are written here.** The engine's loop calls two functions for each instance and puts the description together on its stack.
+  `rays/bvh_mem_eh.rs` (after EngineHook) stands in its place and writes the same bytes; the flags come from the same function as before. The whole
+  loop is compared first; other code there stays as it is. `LARP_PC_BVH_MEM_EH=0` turns this and the places among the others off.
 * **Addresses as numbers.** The 13 programs that trace also read their structure's address (they compare it to tell what a hit is in). The word
   comes out of the same view (`Source::Address`).
 

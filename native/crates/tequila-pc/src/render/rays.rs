@@ -35,6 +35,7 @@ use super::views::Mapped;
 use crate::d3d::err;
 use crate::title::get;
 
+pub(super) mod bvh_mem_eh;
 mod numbers;
 mod prebuild;
 pub(super) use prebuild::{MAX_GEOMETRIES, Prebuild};
@@ -390,6 +391,8 @@ struct Taken {
     len: u64,
     /// It lies in the stretch the engine deals out by itself.
     dealt: bool,
+    /// It lies among all others in place of a piece of the stretch that begins there ([`bvh_mem_eh`]), and goes with that at the latest.
+    instead: Option<u64>,
     built: Option<Built>,
     /// The lookup table publishes a geometry offset here (instances publish NOWHERE).
     geometry: bool,
@@ -990,7 +993,7 @@ impl Rays {
         let mut stretches = self.dealt.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(i) = stretches.iter().position(|s| s.0 == at) {
             let (at, bytes) = stretches.swap_remove(i);
-            let left: Vec<_> = self.taken().extract_if(|a, _| (at..at + bytes).contains(a)).collect();
+            let left: Vec<_> = self.taken().extract_if(|a, t| (at..at + bytes).contains(a) || t.instead == Some(at)).collect();
             left.iter().for_each(|(at, t)| self.leaves(*at, t, now));
             self.structures.leave_bare(at, bytes, now);
             return true;
@@ -1327,11 +1330,12 @@ impl Rays {
     pub(crate) fn line(&self) -> String {
         let c = &self.counts;
         let n = |v: &AtomicU64| v.load(Relaxed);
-        let (mut alive, mut pieces, mut built) = (0u64, 0u64, 0u64);
+        let (mut alive, mut pieces, mut instead, mut built) = (0u64, 0u64, 0u64, 0u64);
         self.inspect(|taken| {
             for t in taken.values() {
                 alive += 1;
                 pieces += if t.dealt { t.len } else { 0 };
+                instead += if t.instead.is_some() { t.len } else { 0 };
                 built += u64::from(t.built.is_some());
             }
         });
@@ -1342,7 +1346,7 @@ impl Rays {
              {} triangles kept; {} lists of builds beside the graphics queue with {} KiB copied for them, {} times in its order; {alive} there ({built} built), {} MiB in pieces of the engine's {} MiB, {} MiB in all with {} MiB of memory, triangles beside them {} of {} MiB; \
              {} sizes asked, {} taken, {} given back, {} without memory; {} times one was named before it was built; \
              build calls: {} compute context, {} graphics with async off, {} captured, {} without a compute queue, {} eligible for async{}; \
-             {} file builds with matching metadata, packed indices reused {} on builds and {} on refits",
+             {} file builds with matching metadata, packed indices reused {} on builds and {} on refits; {} MiB among all others in place of pieces",
             n(&c.built),
             n(&c.of_files),
             n(&c.anew),
@@ -1375,6 +1379,7 @@ impl Rays {
             n(&c.repeated_files),
             n(&c.indices_reused[0]),
             n(&c.indices_reused[1]),
+            instead >> 20,
         )
     }
 }
