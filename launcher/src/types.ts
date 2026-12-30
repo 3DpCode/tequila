@@ -68,6 +68,8 @@ export interface LaunchOptions {
   dlssInt8FgEngine: string
   rt: string
   rrForce: boolean
+  /** Stricter texture pacing in Native. Off is the usual pacing, not none. */
+  smoothTurns: boolean
   mipBias: number | null
   subrenderWorkers: number
   cpuProfile: string

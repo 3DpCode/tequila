@@ -1094,6 +1094,7 @@
 {"name": "LARP_PC_TRACK_SLOTS", "in": "native", "about": "LARP_PC_TRACK_SLOTS=1: lent contexts for asynchronous compute get track slots of their own, up to six of them.", "value": "1"},
 {"name": "LARP_PC_TRANSFER_OPT", "in": "native"},
 {"name": "LARP_PC_TRIM_34FB_ALLOW_SWAP", "in": "native"},
+{"name": "LARP_PC_TURN_SMOOTH", "in": "native", "about": "LARP_PC_TURN_SMOOTH=1: finer levels and copies of streamed textures are paced too when the camera turns. Unset is best for most: new textures are paced and none waits over 100 ms. 0 has no such limit; remove it if a v1.0.0 guide told you to set it.", "value": "1"},
 {"name": "LARP_PC_UNTRACED_RAYS", "in": "native", "about": "Set to 0 to restore the pack's reflection programs. Untraced rays can then reuse stale colour from an earlier frame.", "value": "0"},
 {"name": "LARP_PC_VIEWS_BORROW", "in": "native"},
 {"name": "LARP_PC_VIEWS_METADATA", "in": "native"},

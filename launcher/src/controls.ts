@@ -107,6 +107,7 @@ export const nativeOnlyFields: string[] = [
   'fastStartup',
   'sharper_textures',
   'padMenu',
+  'smoothTurns',
   // Upscaling / DLSS / FSR / Neural Rendering (Native)
   'dlss_preset',
   'fsr4_int8',
@@ -204,6 +205,12 @@ export const launchFields: LaunchFieldMeta[] = [
     description: 'Fast translates shaders and compiles pipelines during play. Balanced also checks previously used pipelines. Full checks every pipeline and takes the longest.',
     control: 'segmented',
     choices: [['fast', 'Fast'], ['balanced', 'Balanced'], ['full', 'Full']],
+  },
+  {
+    key: 'smoothTurns',
+    label: 'Extra smoothing when turning',
+    description: 'Off by default. Spreads more of the texture work over several frames when the camera turns fast. Textures may sharpen later. No texture waits longer than about 0.1 seconds for it. Off keeps the usual pacing.',
+    control: 'toggle',
   },
   {
     key: 'quadPrewarm',
@@ -1075,6 +1082,7 @@ export const advancedEngineFields: string[] = [
   'keptMipsMb',
   'texturePolicy',
   'quadPrewarm',
+  'smoothTurns',
   'rainBarriers',
   'amdFoliageFix',
   'rdna2ShadowFix',

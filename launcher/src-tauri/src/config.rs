@@ -114,6 +114,8 @@ pub struct LaunchOptions {
     /// Native's Fog and smoke filter (`LARP_FOG_FILTER`), off by itself. `default`: never switched here, so
     /// the game's F1 menu decides; `on` and `off` go before what that menu keeps.
     pub fog_filter: String,
+    /// Stricter pacing of streamed textures in Native (`LARP_PC_TURN_SMOOTH=1`). Off leaves the variable unset, never `0`: that has no end to waiting.
+    pub smooth_turns: bool,
     // The profile importer constructs and reads this numeric override directly.
     // Both forms share one JSON key and only one value reaches the engine.
     #[serde(skip)]
@@ -326,6 +328,7 @@ impl Default for LaunchOptions {
             rt: "hardware".into(),
             rr_force: false,
             fog_filter: DEFAULT.into(),
+            smooth_turns: false,
             mip_bias: None,
             mip_bias_mode: "stable".into(),
             prepare_mode: "fast".into(),
