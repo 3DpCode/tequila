@@ -54,6 +54,7 @@ mod node_wait;
 pub(crate) mod jobs;
 pub(crate) mod object_room;
 pub(crate) mod order;
+mod packed_bvh;
 mod page_transitions;
 mod patch_pair;
 mod people;
@@ -194,6 +195,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         visible::install(crate::title::BUILD, base)?;
         shared_pages::install(crate::title::BUILD, base);
         bvh_pool::install(crate::title::BUILD, base, crate::render::card_memory());
+        packed_bvh::install(crate::title::BUILD, base);
         pt_plants::install(crate::title::BUILD, base);
         ray_scene::install(crate::title::BUILD, base);
         far_objects::install(crate::title::BUILD, base);

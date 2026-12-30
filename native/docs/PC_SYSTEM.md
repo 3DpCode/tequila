@@ -448,6 +448,17 @@ what was in it, for it is often asked for again.
 - A place a read is still going to rests until the read has landed (`reads::into`).
 - When nothing is left the engine asks again next frame. After 16 refusals in a row we wait up to a millisecond for something to come back.
 
+**Packed ray-tracing structures.** On Windows, `engine/packed_bvh.rs` trims the console data when the BVH store finishes placing a resource.
+The original readers still see the two offsets and header word at their original addresses. Both graphics and compute build the PC structures
+from geometry in `render/structures.rs`. The moving-object pool and its quality settings are independent.
+
+The two stores that place a BVH root at `+0x4b2160` must supply one objects chunk and one dedicated GPU chunk in whole 64 KiB units.
+The separate dictionary layout, shared chunks and invalid size tables stay untouched.
+Of the unused 4 KiB pages, up to 256 KiB per resource is discarded immediately. Windows can reclaim the rest
+without writing it to the page file (`MEM_RESET`). The log counts successful immediate discards cumulatively, including reuse of the same pages.
+This reduces resident RAM. Archive reads, the stream pool's commit and budget, and card allocations are unchanged. Wine keeps the original
+path. Set `LARP_PACKED_BVH=0` or `off` before startup to disable the change.
+
 **Our own allocator** is mimalloc, as in the classic version. Where the account may lock memory ("Lock pages in memory" in Windows' security policy, which
 nobody has by himself) it begins with 128 MiB in pages of 2 MiB; the log says so then. `LARP_LARGE_PAGES=0` leaves it at the usual pages.
 
