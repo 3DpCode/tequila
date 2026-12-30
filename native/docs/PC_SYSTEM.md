@@ -209,6 +209,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | | |
 |---|---|
 | `threads` | eight recording threads instead of five |
+| `tick_cscene_b` | On AVX2 and FMA CPUs, scene workers clear task flags with one mask when a reset spans both words and decode packed X and Y together. Both changes require matching retail code. `LARP_TICK_CSCENE_B=0` keeps both original routines. |
 | `jobs` | workers look a moment longer for the next job before they sleep (below) |
 | `crit_path_opt` | the lighting's recording job, cut in four, keeps no second contexts from the jobs that need one (`LARP_PC_CRIT_PATH`) |
 | `tick_4da0` | On processors with AVX2, FMA and POPCNT, the direction weight scan reuses the input coordinates and counts negative weights by their sign bits. It checks the whole retail function and the constants it replaces. Set `LARP_TICK_4DA0=0` before launch to keep the original scan. |
