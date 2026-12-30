@@ -269,6 +269,7 @@ uint shadowCandidates(inout ShadowQuery rq, uint tableBase)
 void comp_main()
 {
     sun_leaf_tables = asuint(_62_m0[1u].x);
+    sun_leaf_told(asuint(_62_m0[0u].x));
     uint4 _94 = asuint(_62_m0[1u]);
     uint _99 = WaveReadLaneFirst(gl_LocalInvocationIndex);
     uint _104 = (_99 & 4294967264u) + WaveGetLaneIndex();
@@ -5903,7 +5904,7 @@ void comp_main()
                                 {
                                     _27962 = 0u;
                                 }
-                                uint _27968 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_800 || _27629))))) ? 1065353216u : 1073741824u;
+                                uint _27968 = sun_leaf_count((_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_800))))), (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_27629))))), 1073741824u);
                                 uint _28652;
                                 uint _28653;
                                 uint _28654;
@@ -6258,7 +6259,7 @@ void comp_main()
                                 uint _28674 = asuint(_28673);
                                 float _28683 = asfloat(_27962);
                                 float _28684 = _28683 + _28683;
-                                float _28686 = 1.0f / ((((_28674 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_28674 & 1065353216u) : max(_28673, 1.0f));
+                                float _28686 = 1.0f / ((((_28674 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_28674 & 1065353216u) : sun_leaf_blur(_28673));
                                 float _28691 = 0.5f + asfloat(_28652);
                                 uint _28696 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (0.000244140625f <= asfloat(_28659)))))) ? _28659 : 0u;
                                 uint _28703 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : ((uint(countbits(_27637.x) != 0u) != 0u) ? ((0u != _1219) || _27847) : _27847))))) ? asuint(_28684) : _27962;
@@ -9260,7 +9261,7 @@ void comp_main()
                                     uint _116165;
                                     if (countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : _36093)))).x) != 0u)
                                     {
-                                        _116165 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (((countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_27629 ? false : _36093))))).x) != 0u) ? 0u : 1u) != 0u))))) ? SUN_LEAF_MARK : 0u;
+                                        _116165 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (((countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_27629 ? false : _36093))))).x) != 0u) ? 0u : 1u) != 0u))))) ? sun_leaf_mark() : 0u;
                                     }
                                     else
                                     {
@@ -14541,7 +14542,7 @@ void comp_main()
                                     _63551 = 0u;
                                 }
                                 uint _63555 = tableByteOffset(_109, 192u);
-                                uint _63561 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_36375 || _63226))))) ? 1065353216u : 1073741824u;
+                                uint _63561 = sun_leaf_count((_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_36375))))), (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_63226))))), 1073741824u);
                                 uint _64235;
                                 uint _64236;
                                 uint _64237;
@@ -14877,7 +14878,7 @@ void comp_main()
                                 uint _64250 = asuint(_64249);
                                 float _64259 = asfloat(_63551);
                                 float _64260 = _64259 + _64259;
-                                float _64262 = 1.0f / ((((_64250 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_64250 & 1065353216u) : max(_64249, 1.0f));
+                                float _64262 = 1.0f / ((((_64250 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_64250 & 1065353216u) : sun_leaf_blur(_64249));
                                 float _64266 = 0.5f + asfloat(_64237);
                                 uint _64270 = tableByteOffset(_109, 384u);
                                 uint _64283 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (0.000244140625f <= asfloat(_64242)))))) ? _64242 : 0u;
@@ -17865,7 +17866,7 @@ void comp_main()
                                     uint _114804;
                                     if (countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : _71626)))).x) != 0u)
                                     {
-                                        _114804 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (((countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_63226 ? false : _71626))))).x) != 0u) ? 0u : 1u) != 0u))))) ? SUN_LEAF_MARK : 0u;
+                                        _114804 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (((countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_63226 ? false : _71626))))).x) != 0u) ? 0u : 1u) != 0u))))) ? sun_leaf_mark() : 0u;
                                     }
                                     else
                                     {
@@ -22972,7 +22973,7 @@ void comp_main()
                                 _98952 = 0u;
                             }
                             uint _98956 = tableByteOffset(_109, 192u);
-                            uint _98962 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_71846 || _98627))))) ? 1065353216u : 1073741824u;
+                            uint _98962 = sun_leaf_count((_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_71846))))), (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_98627))))), 1073741824u);
                             uint _99634;
                             uint _99635;
                             uint _99636;
@@ -23288,7 +23289,7 @@ void comp_main()
                             uint _99651 = asuint(_99650);
                             float _99660 = asfloat(_98952);
                             float _99661 = _99660 + _99660;
-                            float _99663 = 1.0f / ((((_99651 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_99651 & 1065353216u) : max(_99650, 1.0f));
+                            float _99663 = 1.0f / ((((_99651 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_99651 & 1065353216u) : sun_leaf_blur(_99650));
                             float _99667 = 0.5f + asfloat(_99636);
                             uint _99672 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (0.000244140625f <= asfloat(_99639)))))) ? _99639 : 0u;
                             uint _99679 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : ((uint(countbits(_98635.x) != 0u) != 0u) ? ((0u != _72245) || _98852) : _98852))))) ? asuint(_99661) : _98952;
@@ -26215,7 +26216,7 @@ void comp_main()
                                 uint _113529;
                                 if (countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : _107004)))).x) != 0u)
                                 {
-                                    _113529 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (((countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_98627 ? false : _107004))))).x) != 0u) ? 0u : 1u) != 0u))))) ? SUN_LEAF_MARK : 0u;
+                                    _113529 = (_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (((countbits(WaveActiveBallot(_394 ? false : (_396 ? false : (_398 ? false : (_399 ? false : (_98627 ? false : _107004))))).x) != 0u) ? 0u : 1u) != 0u))))) ? sun_leaf_mark() : 0u;
                                 }
                                 else
                                 {

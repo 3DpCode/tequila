@@ -215,6 +215,8 @@ pub enum Ours {
     PauseBars,
     /// The title's bars above and below its scenes.
     CutsceneBars,
+    /// The sun's traced shadows of leaves are blurred wider: 0 as on the PS5 Pro, 1 on.
+    SofterShadows,
     /// Threads that compile pipelines before play (0: all but two).
     PreloadWorkers,
     /// The light of the finished picture on a screen in HDR, times this.
@@ -379,7 +381,7 @@ impl Ours {
     /// What it is if nothing is chosen.
     pub const fn usual(self) -> &'static str {
         match self {
-            Self::DolbyVision => "off",
+            Self::DolbyVision | Self::SofterShadows => "off",
             Ours::PadFirstPerson | Ours::AntiLag2 => "off",
             Ours::Adapter => "Windows' choice",
             Ours::DarkTitle => "auto",
@@ -1646,7 +1648,7 @@ pub const SETTINGS: &[Setting] = &[
     untested("ped_max_texture_quality", "People texture limit", "Highest texture quality of people.", 0x57c, Kind::I32, QUALITY, When::Now),
     untested("ped_prop_max_texture_quality", "People props texture limit", "Highest texture quality of people's props.", 0x580, Kind::I32, QUALITY, When::Now),
     untested("pom_quality", "Parallax occlusion quality", "Quality of parallax occlusion mapping.", 0x584, Kind::I32, QUALITY, When::Now),
-    untested("rt_directional_shadows", "Ray-traced sun shadows", "Ray-traced shadows of the sun.", 0x588, Kind::I32, QUALITY, When::Now),
+    untested("rt_directional_shadows", "Ray-traced sun shadows", "Ray-traced shadows of the sun. Ultra: twice as many rays as High.", 0x588, Kind::I32, QUALITY, When::Now),
     // The scene these are traced in (0x84CEA58) is made once, at the start, with 33 instance lists above Low and
     // one at Low. The title reads the field again at any frame reset (0x5B28110): turned up, the passes read past
     // the one list (0x4EAB820); turned down, the bit lists shrink to Low's size (0x5B28160) under a scene that still
@@ -2322,6 +2324,15 @@ pub const SETTINGS: &[Setting] = &[
         Some("LARP_CUTSCENE_BARS"),
     ),
     ours(
+        "softer_shadow_noise",
+        "Softer shadow noise",
+        "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.",
+        Ours::SofterShadows,
+        SWITCH,
+        When::Now,
+        None,
+    ),
+    ours(
         "preload_workers",
         "Precompile workers",
         "How many threads compile shaders before the game starts. Auto: all of the processor's but two.",
@@ -2496,8 +2507,8 @@ mod tests {
     fn tequilas_rows_come_first_and_are_the_truth() {
         // Its renderer reads these once, at the start; here they count at once, and say so.
         let live = ["depth_of_field", "vignette", "dark_edges", "heat_haze", "hud_placement"];
-        // Which files are wanted (Frame Warp needs none here), and that it is changed at once.
-        let said_otherwise = ["frame_generator", "frame_warp", "frame_warp_reach"];
+        // Which files are wanted (Frame Warp needs none here), and that it is changed at once. Ultra is the native renderer's own.
+        let said_otherwise = ["frame_generator", "frame_warp", "frame_warp_reach", "rt_directional_shadows"];
         assert!(SETTINGS.len() > tequila::SETTINGS.len());
         assert_eq!(TEQUILAS, tequila::SETTINGS.len());
         for (ours, theirs) in SETTINGS.iter().zip(tequila::SETTINGS) {

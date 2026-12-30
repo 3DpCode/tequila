@@ -288,6 +288,7 @@ uint shadowCandidates(inout ShadowQuery rq, uint tableBase)
 void comp_main()
 {
     sun_leaf_tables = asuint(_62_m0[1u].x);
+    sun_leaf_told(asuint(_62_m0[0u].x));
     uint4 _92 = asuint(_62_m0[1u]);
     uint _94 = gl_WorkGroupID.x + _92.w;
     uint _97 = WaveReadLaneFirst(gl_LocalInvocationIndex);
@@ -11612,7 +11613,7 @@ void comp_main()
                                         _55568 = 0u;
                                     }
                                     uint _55572 = min((((_108 + 192u) >> 5u) << 2u), 2147483584u);
-                                    uint _55578 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_671 || _28191))))) ? 1065353216u : 1082130432u;
+                                    uint _55578 = sun_leaf_count((_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_671))))), (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_28191))))), 1082130432u);
                                     uint _56255;
                                     uint _56256;
                                     uint _56257;
@@ -11931,7 +11932,7 @@ void comp_main()
                                     float _56269 = WaveActiveMin(asfloat(_28270 ? _56255 : 2139095040u));
                                     uint _56270 = asuint(_56269);
                                     bool _56278 = 0u == _55307;
-                                    float _56279 = 1.0f / ((((_56270 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_56270 & 1065353216u) : max(_56269, 1.0f));
+                                    float _56279 = 1.0f / ((((_56270 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_56270 & 1065353216u) : sun_leaf_blur(_56269));
                                     float _56281 = asfloat(_55568);
                                     float _56282 = _56281 + _56281;
                                     uint _56283 = asuint(_56282);
@@ -12408,7 +12409,7 @@ void comp_main()
                                         uint _188084;
                                         if (countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : _57499)))).x) != 0u)
                                         {
-                                            _188084 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (((countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_28191 ? false : _57499))))).x) != 0u) ? 0u : 1u) != 0u))))) ? SUN_LEAF_MARK : 0u;
+                                            _188084 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (((countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_28191 ? false : _57499))))).x) != 0u) ? 0u : 1u) != 0u))))) ? sun_leaf_mark() : 0u;
                                         }
                                         else
                                         {
@@ -23319,7 +23320,7 @@ void comp_main()
                                         _112122 = 0u;
                                     }
                                     uint _112126 = min((((_108 + 192u) >> 5u) << 2u), 2147483584u);
-                                    uint _112132 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_57654 || _84930))))) ? 1065353216u : 1082130432u;
+                                    uint _112132 = sun_leaf_count((_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_57654))))), (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_84930))))), 1082130432u);
                                     uint _112802;
                                     uint _112803;
                                     uint _112804;
@@ -23611,7 +23612,7 @@ void comp_main()
                                     float _112812 = WaveActiveMin(asfloat(_85007 ? _112802 : 2139095040u));
                                     uint _112813 = asuint(_112812);
                                     bool _112821 = 0u == _111871;
-                                    float _112822 = 1.0f / ((((_112813 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_112813 & 1065353216u) : max(_112812, 1.0f));
+                                    float _112822 = 1.0f / ((((_112813 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_112813 & 1065353216u) : sun_leaf_blur(_112812));
                                     float _112824 = asfloat(_112122);
                                     float _112825 = _112824 + _112824;
                                     uint _112826 = asuint(_112825);
@@ -24078,7 +24079,7 @@ void comp_main()
                                         uint _185273;
                                         if (countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : _114035)))).x) != 0u)
                                         {
-                                            _185273 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (((countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_84930 ? false : _114035))))).x) != 0u) ? 0u : 1u) != 0u))))) ? SUN_LEAF_MARK : 0u;
+                                            _185273 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (((countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_84930 ? false : _114035))))).x) != 0u) ? 0u : 1u) != 0u))))) ? sun_leaf_mark() : 0u;
                                         }
                                         else
                                         {
@@ -34645,7 +34646,7 @@ void comp_main()
                                     _168122 = 0u;
                                 }
                                 uint _168126 = min((((_108 + 192u) >> 5u) << 2u), 2147483584u);
-                                uint _168132 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_114141 || _141359))))) ? 1065353216u : 1082130432u;
+                                uint _168132 = sun_leaf_count((_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_114141))))), (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_141359))))), 1082130432u);
                                 uint _168801;
                                 uint _168802;
                                 if (_168023)
@@ -34917,7 +34918,7 @@ void comp_main()
                                 float _168809 = WaveActiveMin(asfloat(_141436 ? _168801 : 2139095040u));
                                 uint _168810 = asuint(_168809);
                                 bool _168818 = 0u == _167873;
-                                float _168819 = 1.0f / ((((_168810 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_168810 & 1065353216u) : max(_168809, 1.0f));
+                                float _168819 = 1.0f / ((((_168810 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_168810 & 1065353216u) : sun_leaf_blur(_168809));
                                 float _168821 = asfloat(_168122);
                                 float _168822 = _168821 + _168821;
                                 uint _168823 = asuint(_168822);
@@ -35372,7 +35373,7 @@ void comp_main()
                                     uint _182652;
                                     if (countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : _170028)))).x) != 0u)
                                     {
-                                        _182652 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (((countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_141359 ? false : _170028))))).x) != 0u) ? 0u : 1u) != 0u))))) ? SUN_LEAF_MARK : 0u;
+                                        _182652 = (_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (((countbits(WaveActiveBallot(_400 ? false : (_402 ? false : (_404 ? false : (_405 ? false : (_141359 ? false : _170028))))).x) != 0u) ? 0u : 1u) != 0u))))) ? sun_leaf_mark() : 0u;
                                     }
                                     else
                                     {

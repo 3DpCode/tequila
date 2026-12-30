@@ -785,6 +785,7 @@ bool site5_commits(float cand_t, uint cand_instance_id, uint cand_contribution, 
 void comp_main()
 {
     sun_leaf_tables = asuint(_58_m0[1u].x);
+    sun_leaf_told(asuint(_58_m0[0u].x));
     uint _89 = WaveReadLaneFirst(gl_LocalInvocationIndex);
     uint _94 = (_89 & 4294967264u) + WaveGetLaneIndex();
     uint _95 = _94 % 8u;
@@ -4029,7 +4030,7 @@ void comp_main()
                     {
                         _15626 = 0u;
                     }
-                    uint _15628 = (_632 || _15321) ? 1065353216u : 1073741824u;
+                    uint _15628 = sun_leaf_count((_632), (_15321), 1073741824u);
                     uint _16289;
                     uint _16290;
                     uint _16291;
@@ -4355,7 +4356,7 @@ void comp_main()
                     uint _16303 = asuint(_16302);
                     float _16312 = asfloat(_15626);
                     float _16313 = _16312 + _16312;
-                    float _16315 = 1.0f / ((((_16303 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_16303 & 1065353216u) : max(_16302, 1.0f));
+                    float _16315 = 1.0f / ((((_16303 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_16303 & 1065353216u) : sun_leaf_blur(_16302));
                     float _16319 = 0.5f + _16301;
                     uint _16320 = (0.000244140625f <= asfloat(_16295)) ? _16295 : 0u;
                     uint _16323 = ((uint(_15325.x != 0u) != 0u) ? ((0u != _1027) || _15530) : _15530) ? asuint(_16313) : _15626;
@@ -7311,7 +7312,7 @@ void comp_main()
                         uint _48290;
                         if (WaveActiveAnyTrue(_23077))
                         {
-                            _48290 = (((WaveActiveAnyTrue(_15321 ? false : _23077)) ? 0u : 1u) != 0u) ? SUN_LEAF_MARK : 0u;
+                            _48290 = (((WaveActiveAnyTrue(_15321 ? false : _23077)) ? 0u : 1u) != 0u) ? sun_leaf_mark() : 0u;
                         }
                         else
                         {
@@ -10453,7 +10454,7 @@ void comp_main()
                     {
                         _38090 = 0u;
                     }
-                    uint _38092 = (_23272 || _37794) ? 1065353216u : 1073741824u;
+                    uint _38092 = sun_leaf_count((_23272), (_37794), 1073741824u);
                     uint _38749;
                     uint _38750;
                     uint _38751;
@@ -10769,7 +10770,7 @@ void comp_main()
                     uint _38761 = asuint(_38760);
                     float _38770 = asfloat(_38090);
                     float _38771 = _38770 + _38770;
-                    float _38773 = 1.0f / ((((_38761 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_38761 & 1065353216u) : max(_38760, 1.0f));
+                    float _38773 = 1.0f / ((((_38761 | 1065353216u) & 2147483647u) == 0u) ? asfloat(_38761 & 1065353216u) : sun_leaf_blur(_38760));
                     float _38776 = 0.5f + _38759;
                     uint _38777 = (0.000244140625f <= asfloat(_38754)) ? _38754 : 0u;
                     uint _38780 = ((uint(_37798.x != 0u) != 0u) ? ((0u != _23647) || _38002) : _38002) ? asuint(_38771) : _38090;
@@ -13705,7 +13706,7 @@ void comp_main()
                         uint _47719;
                         if (WaveActiveAnyTrue(_45521))
                         {
-                            _47719 = (((WaveActiveAnyTrue(_37794 ? false : _45521)) ? 0u : 1u) != 0u) ? SUN_LEAF_MARK : 0u;
+                            _47719 = (((WaveActiveAnyTrue(_37794 ? false : _45521)) ? 0u : 1u) != 0u) ? sun_leaf_mark() : 0u;
                         }
                         else
                         {

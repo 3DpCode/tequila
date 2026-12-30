@@ -208,7 +208,7 @@ fn native_upscaling() -> [FileSetting; 4] {
 }
 
 /// Ray tracing & fallback lighting rows that only the native version keeps.
-fn native_ray_tracing() -> [FileSetting; 11] {
+fn native_ray_tracing() -> [FileSetting; 12] {
     use title::Choice;
     const fn c(text: &'static str, value: f64) -> Choice {
         Choice { text, value }
@@ -253,6 +253,13 @@ fn native_ray_tracing() -> [FileSetting; 11] {
             "Off: far lights throw no shadows by rays, which is a little faster.",
             SWITCH,
             "on",
+        ),
+        native(
+            "softer_shadow_noise",
+            "Softer shadow noise",
+            "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.",
+            SWITCH,
+            "off",
         ),
         native(
             "shadow_lift",
@@ -2386,6 +2393,7 @@ mod tests {
             ("hw_rt_positions", "on"),
             ("hw_rt_compact", "title"),
             ("water_light", "off"),
+            ("softer_shadow_noise", "on"),
         ]
         .map(|(k, v)| (k.into(), v.into()))
         .into();

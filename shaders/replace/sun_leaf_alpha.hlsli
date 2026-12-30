@@ -16,7 +16,10 @@
 // lamps: at a level by how wide the sun's light is where the ray meets the leaf, at the most down to 64 texels. Gaps far narrower than the soft edge
 // of the shadow are closed there, so rays side by side agree: a soft shape in the place of grain, for no ray more.
 //
-// SUN_LEAF_MARK: the console's. A block all of whose hits are leaves is marked for the next frame, which then traces fewer of its pixels.
+// sun_leaf_mark: the console's. A block all of whose hits are leaves is marked for the next frame, which then traces fewer of its pixels.
+//
+// SUN_LEAF_SOFTER in the first of the constants, which none of these programs reads ("Softer shadow noise" in the native renderer's menu): the shadows
+// of leaves are blurred two and a half times as wide, and such a block is not marked. It takes the grain away that is left, for a little of the shape.
 //
 // After sun_leaf_alpha.hlsli of VODKA PRO and Fidelity (808squigg), GPL-3.0-or-later. Needs view_shifts (t253 space1) of the file that includes it.
 #ifndef LARP_SUN_LEAF_ALPHA_INCLUDED
@@ -24,7 +27,37 @@
 
 #include "view_heap_layout.hlsli"
 
-static const uint SUN_LEAF_MARK = 16u;
+// (No number the game would have there by chance.)
+static const uint SUN_LEAF_SOFTER = 0x534f4654u;
+static bool sun_leaf_softer = false;
+// Whether this pixel's ray met a leaf.
+static bool sun_leaf_here = false;
+
+void sun_leaf_told(uint word)
+{
+    sun_leaf_softer = word == SUN_LEAF_SOFTER;
+    sun_leaf_here = false;
+}
+
+uint sun_leaf_mark() { return sun_leaf_softer ? 0u : 16u; }
+
+// The most rays a pixel's light is made of, as the bits of a float: one where what throws the shadow moves or is a leaf.
+uint sun_leaf_count(bool moves, bool leaves, uint usual)
+{
+    sun_leaf_here = leaves;
+    return (moves || leaves) ? 1065353216u : usual;
+}
+
+// What the blur's width is divided by. `rays`: the fewest any pixel of the group remembers.
+float sun_leaf_blur(float rays)
+{
+    float by = max(rays, 1.0f);
+    [branch] if (sun_leaf_softer)
+    {
+        if (WaveActiveAnyTrue(sun_leaf_here)) by /= 2.5f;
+    }
+    return by;
+}
 
 // The triangle the program's loop is at. (Its bodies do not get it handed.)
 static uint sun_leaf_primitive;

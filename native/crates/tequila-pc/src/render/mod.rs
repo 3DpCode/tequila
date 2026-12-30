@@ -126,6 +126,7 @@ pub(crate) mod refresh;
 pub(crate) mod programs;
 pub(crate) mod raw;
 mod raw_shadows;
+pub(crate) mod sun_rays;
 mod raw_title;
 pub(crate) mod rays;
 pub(crate) mod read_back;
