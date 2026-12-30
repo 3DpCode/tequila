@@ -65,6 +65,11 @@ unsafe extern "system" fn entered(state: *mut u8) {
     }
 }
 
+/// Whether a yes to the game's "QUIT GAME?" ends the game: only once [`put`] took the event it raises.
+pub(crate) fn answers() -> bool {
+    ANSWER.load(Acquire) != 0
+}
+
 /// Shows or hides the menu's own "Exit" row from the next time the menu opens. Nothing where [`put`] changed nothing.
 pub(crate) fn show_game_row(shown: bool) {
     let at = ANSWER.load(Acquire);
@@ -212,8 +217,11 @@ mod tests {
         let _alone = ALONE.lock().unwrap_or_else(|e| e.into_inner());
         let image = program();
         let base = image.as_ptr() as usize;
+        ANSWER.store(0, Release);
+        assert!(!answers(), "nobody takes the event yet");
         // SAFETY: the test's own memory, of which nothing runs.
         unsafe { put(base) }.unwrap();
+        assert!(answers());
         for (shown, answer) in [(false, 0), (false, 0), (true, 1), (true, 1)] {
             show_game_row(shown);
             let mut expected = ALWAYS;

@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
 use std::time::{Duration, Instant};
 
 use super::{BASE, EXIT_LABEL, Scene, TEXT_WIDGET, code, ptr, word};
-use crate::engine::show_game_exit_row;
+use crate::engine::{game_exit_answers, show_game_exit_row};
 
 /// What a button does with an input, `(button, context, inputs)`, and its pushes and `sub rsp, 28h`.
 const ACTIVATE: usize = 0x0232_9e60;
@@ -58,6 +58,9 @@ static LAST_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
 /// # Safety
 /// As [`super::install`].
 pub(super) unsafe fn install(base: usize) {
+    if !game_exit_answers() {
+        return tracing::warn!("pause menu entries: Exit Game asks Tequila's question: nothing would end the game after the game's own");
+    }
     if !code(base + TRANSITION, TRANSITION_CODE) {
         return tracing::warn!("pause menu entries: Exit Game asks Tequila's question: the game's transitions are not as in this build");
     }
