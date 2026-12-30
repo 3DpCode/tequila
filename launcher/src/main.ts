@@ -7317,7 +7317,11 @@ function wireEvents(): void {
     const target = event.target as HTMLInputElement | HTMLSelectElement
     if (marketPage.change(target)) return
     if (target.dataset.language !== undefined) {
-      void setLanguage(target.value).then(shareLanguage)
+      void setLanguage(target.value).then(() => {
+        shareLanguage()
+        // The page has a line of its own in some languages.
+        if (tab === 'Mods') renderPane()
+      })
     } else if (target.dataset.path) {
       void changePath(target.dataset.path as keyof Paths | 'mfgUnlocker', target.value.trim())
     } else if (target.dataset.modToggle || target.dataset.modProfile || target.dataset.vtoggle || target.dataset.vise !== undefined) {
