@@ -184,6 +184,13 @@ six frames after the last one went (frames that count, see below). It is card me
   card is through with every list that was begun before the last three frames that counted (`Submission::through`, which pipelines go by as well). Until
   then a frame of the engine's changes nothing. After ten seconds they go on all the same, and the log warns: there is a list that does not
   end. The log's line with the frames says how many did not count.
+* **Ray structures and the data beside them** can give back addresses after four counted frames on cards with more than 6,400 MiB and at most
+  12 GiB of dedicated memory. This applies when the last frame's local budget, including the player's cap, had less than 1,536 MiB free.
+  With more room or no sample, the usual six frames apply. At frame three `field.rs` records a time and the mapper fence for each batch of
+  returns. Reuse waits for that fence and for `Submission::through` to confirm that every list begun by that time has finished or been discarded.
+  A frame timeout cannot override either check. A 2 MiB block that empties early gets one turn to serve another build before the usual trim.
+  The heap stays alive until the mapper finishes unmapping it. Live addresses and the buffer tile reserve stay in place.
+  `LARP_PC_VRAM_PASS2=0` restores the original six-frame policy. Either `LARP_PC_FIELD_PRESSURE_TRIM=0` or `LARP_PC_VRAM_TRIM_OPT=0` also disables this path.
 * **When there is not enough**, Windows puts some of it away into ordinary memory, and what it put away stays there for a while after there is
   room again. It begins with what counts least, and by itself Direct3D counts only textures that are drawn to for more than the rest: structures
   for rays in a heap of ours went first, and the light then read them from there, at 3 frames a second. So those come above everything, the
