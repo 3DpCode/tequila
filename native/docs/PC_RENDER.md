@@ -359,6 +359,16 @@ A handle has a row of **changes**: the levels it is to have next. The way of one
 
 Such a texture is written by nobody once it can be seen. It lies in the layout COMMON for good: no barriers.
 
+**A frame makes only so much, but nothing waits long.** When the camera turns, hundreds of textures come at once. In the world the thread spends 4 ms a
+frame on making new ones (`LARP_PC_FILE_NEW_MS`), and what somebody waits for goes at once. A stream that goes on must not be held back so: while one
+drives fast 3,000 come in a second. What waits keeps its rows in the 16 buffers for them (256 MiB, about 3,800 textures). When those are full, the threads
+that read the game's files and the two `pc-loads` stand still, a frame waits 50 ms for each texture they should have brought, and longer frames let less
+go. v1.0.0 did that: it counted finer levels as well, at most 128 textures in a frame. So what has waited for 100 ms goes, and so does everything when
+somebody waits for such a buffer; after that nothing is held until there was less than a frame may make for half a second (`Pace::relieve`).
+`LARP_PC_TURN_SMOOTH=1` counts finer levels and copies too, with the same end to waiting. `=0` only counts new ones, and lets them wait for as many
+frames as it takes. In the log's line of the files' textures "waits for room" is 0 as a rule; "times too much waited for a later frame" says how often
+something was let go.
+
 **Work that is done only once** must not find a texture that is still on its way. The engine copies tiles of a map out of a texture it has just
 loaded, once, and lets go of it; on the console the bytes are there by then. A tile copied from nothing stays empty (a patch of the sea was
 missing at the beach, in two visits of ten). So a slot says that something is coming (`Views::is_coming`), and a draw or dispatch that is about to
