@@ -314,10 +314,6 @@ fn environment(of: &Setting) -> Option<f64> {
     if of.target == Target::OverlayMode && matches!(text.trim(), "" | "0" | "1") {
         return None;
     }
-    // (The launcher's switch too. It keeps the choice in the file, and what was chosen there in the game counts: `render::renewed`.)
-    if of.target == Target::Ours(Ours::SteadyLight) {
-        return None;
-    }
     let value = meant(of, &text);
     if value.is_none() {
         tracing::warn!("settings: {name}={text} is nothing {} can be; the file counts", of.key);
@@ -771,7 +767,7 @@ fn tell_ours(what: Ours, value: Option<f64>) {
         Ours::HdrBrightness => crate::render::hdr::set_brightness(value.unwrap_or(1.0) as f32),
         Ours::DolbyVision => crate::render::hdr::dolby::set(crate::render::hdr::dolby::Mode::of(value)),
         Ours::HdrPeak => crate::render::hdr::set_peak(value.unwrap_or(0.0) as f32),
-        Ours::CameraNotice | Ours::ScreenshotFolder | Ours::AspectRatio | Ours::Supersampling | Ours::AudioCores | Ours::SteadyLight => {}
+        Ours::CameraNotice | Ours::ScreenshotFolder | Ours::AspectRatio | Ours::Supersampling | Ours::AudioCores => {}
     }
 }
 

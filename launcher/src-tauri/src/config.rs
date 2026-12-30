@@ -145,12 +145,6 @@ pub struct LaunchOptions {
     pub allow_tearing: bool,
     pub vsync: bool,
     pub async_compute: bool,
-    /// Light from other surfaces keeps more of the frames before, in the native version (`LARP_STEADY_INDIRECT_LIGHT`). Off by default from 0.8.1.
-    pub steady_light: bool,
-    /// Set once Steady Indirect Light was checked against the 0.8.1 opt-in default.
-    /// Missing in older files: those are switched off once by [`review_steady_light`].
-    #[serde(default)]
-    pub steady_light_reviewed: bool,
     /// Cars and pedestrians enter ray-traced reflections from farther away (`LARP_RT_FAR_OBJECTS`). Opt-in, native only.
     #[serde(default)]
     pub rt_far_objects: bool,
@@ -336,8 +330,6 @@ impl Default for LaunchOptions {
             allow_tearing: true,
             vsync: false,
             async_compute: true,
-            steady_light: false,
-            steady_light_reviewed: true,
             rt_far_objects: false,
             weather_fix: true,
             sharp_shadows: false,
@@ -570,15 +562,6 @@ impl Config {
                     }
                     dirty = true;
                 }
-                if !config.launch.steady_light_reviewed {
-                    if review_steady_light(&mut config.launch) {
-                        eprintln!(
-                            "launcher: steady indirect light turned off: profiles before 0.8.1 saved it on by default; \
-                             it is now opt-in and can be turned back on in Settings"
-                        );
-                    }
-                    dirty = true;
-                }
                 if !config.launch.console_reviewed {
                     if review_console(&mut config.launch, crate::settings::detected_vram()) {
                         eprintln!(
@@ -635,7 +618,6 @@ impl Config {
             backup_unreadable(&path, &original)?;
         }
         self.keep_pad_menu(&path)?;
-        self.keep_steady_light(&path)?;
         settings::atomic_write(&path, &bytes)
     }
 
@@ -662,33 +644,6 @@ impl Config {
         let changed = self.pad_menu_choice() != (on, chord.clone());
         (self.launch.pad_menu, self.launch.pad_menu_chord) = (on, chord);
         Ok(changed)
-    }
-
-    /// Steady Indirect Light likewise: a change made here goes into settings.ini, where the game's menu has it.
-    fn keep_steady_light(&self, saved: &Path) -> Result<()> {
-        let before = fs::read(saved).ok().and_then(|bytes| Self::parse_saved(&bytes).ok());
-        let on = self.launch.steady_light;
-        if before.is_some_and(|before| before.launch.steady_light != on)
-            && !self.paths.data_dir.as_os_str().is_empty()
-            && settings::steady_light(&self.paths.data_dir)? != Some(on)
-        {
-            settings::keep_steady_light(&self.paths.data_dir, on)?;
-        }
-        Ok(())
-    }
-
-    /// Takes over what settings.ini says of it. One that was on before the game's menu had it is written there. Whether anything changed here.
-    pub fn follow_steady_light(&mut self) -> Result<bool> {
-        if self.paths.data_dir.as_os_str().is_empty() {
-            return Ok(false);
-        }
-        let Some(on) = settings::steady_light(&self.paths.data_dir)? else {
-            if self.launch.steady_light {
-                settings::keep_steady_light(&self.paths.data_dir, true)?;
-            }
-            return Ok(false);
-        };
-        Ok(std::mem::replace(&mut self.launch.steady_light, on) != on)
     }
 
     pub(crate) fn parse_saved(bytes: &[u8]) -> Result<Self> {
@@ -1228,15 +1183,6 @@ fn review_weather_fix(launch: &mut LaunchOptions) -> bool {
     changed
 }
 
-/// Profiles before 0.8.1 defaulted Steady Indirect Light to on. Switch it off once on upgrade;
-/// a later explicit choice to turn it back on is kept.
-fn review_steady_light(launch: &mut LaunchOptions) -> bool {
-    launch.steady_light_reviewed = true;
-    let changed = launch.steady_light;
-    launch.steady_light = false;
-    changed
-}
-
 /// The console a new profile starts on: Series X from 12 GB cards, as larp-more-better does
 /// (it starts there on every card), Series S below, where its smaller texture pool fits.
 fn default_console() -> &'static str {
@@ -1452,22 +1398,6 @@ mod tests {
         let reloaded: Config = serde_json::from_str(&saved).unwrap();
         assert!(reloaded.launch.weather_fix_reviewed);
         assert!(!reloaded.launch.weather_fix);
-    }
-
-    #[test]
-    fn steady_light_resets_to_opt_in_once_and_keeps_later_opt_in() {
-        let mut old: Config =
-            serde_json::from_str(r#"{"launch":{"steadyLight":true}}"#).unwrap();
-        assert!(!old.launch.steady_light_reviewed);
-        assert!(review_steady_light(&mut old.launch));
-        assert_eq!((old.launch.steady_light, old.launch.steady_light_reviewed), (false, true));
-        assert!(!old.launch.rt_far_objects);
-        // A later explicit choice to turn it back on survives save and reload.
-        old.launch.steady_light = true;
-        let saved = serde_json::to_string(&old).unwrap();
-        let reloaded: Config = serde_json::from_str(&saved).unwrap();
-        assert!(reloaded.launch.steady_light_reviewed);
-        assert!(reloaded.launch.steady_light);
     }
 
     #[test]
@@ -2024,57 +1954,6 @@ mod tests {
 #[cfg(test)]
 mod pad_menu_tests {
     use super::*;
-
-    #[test]
-    fn steady_light_is_one_choice_in_the_launcher_and_in_the_game() {
-        let dir = tempfile::tempdir().unwrap();
-        let said = || settings::steady_light(dir.path()).unwrap();
-        let file = settings::path(dir.path());
-        fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, "[picture]\nhdr = on # keep\n").unwrap();
-        let mut config = Config::default();
-        config.paths.data_dir = dir.path().to_owned();
-        config.save(dir.path()).unwrap();
-        assert!(!config.follow_steady_light().unwrap());
-        assert_eq!(said(), None);
-
-        // On since before the file had it: it is written there once.
-        config.launch.steady_light = true;
-        assert!(!config.follow_steady_light().unwrap());
-        assert_eq!(said(), Some(true));
-        config.save(dir.path()).unwrap();
-
-        // Off in the game: an unrelated save of the launcher's older values leaves it, and the launcher follows.
-        settings::keep_steady_light(dir.path(), false).unwrap();
-        config.launch.skip_intro = !config.launch.skip_intro;
-        config.save(dir.path()).unwrap();
-        assert_eq!(said(), Some(false));
-        assert!(config.follow_steady_light().unwrap() && !config.launch.steady_light);
-        config.save(dir.path()).unwrap();
-
-        config.launch.steady_light = true;
-        config.save(dir.path()).unwrap();
-        assert_eq!(said(), Some(true));
-        let text = fs::read_to_string(&file).unwrap();
-        assert!(text.contains("hdr = on # keep") && text.matches("steady_indirect_light").count() == 1);
-    }
-
-    #[test]
-    fn steady_light_follows_numeric_settings_without_rewriting_them() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = settings::path(dir.path());
-        let mut config = Config::default();
-        config.paths.data_dir = dir.path().to_owned();
-        config.launch.steady_light = true;
-        config.save(dir.path()).unwrap();
-
-        let original = b"[picture]\nsteady_indirect_light = 0.0 # off\nsteady_indirect_light = invalid\n";
-        settings::atomic_write(&file, original).unwrap();
-        assert!(config.follow_steady_light().unwrap());
-        assert!(!config.launch.steady_light);
-        config.save(dir.path()).unwrap();
-        assert_eq!(fs::read(&file).unwrap(), original);
-    }
 
     #[test]
     fn a_change_in_the_launcher_or_in_the_game_is_not_undone_by_the_other() {

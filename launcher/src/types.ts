@@ -84,7 +84,6 @@ export interface LaunchOptions {
   vsync: boolean
   asyncCompute: boolean
   weatherFix: boolean
-  steadyLight: boolean
   /** The Debug tab's text, one variable to a line. */
   debugVars: string
   rtFarObjects: boolean

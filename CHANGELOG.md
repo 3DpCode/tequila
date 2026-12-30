@@ -1,5 +1,12 @@
 # Changelog — Tequila
 
+## Unreleased
+
+- **Shader compatibility:** nothing has to be installed again. The native version makes its `render.pack` anew once at the next start, which takes a few minutes.
+
+### Ray Tracing
+- **Light reflected from walls and floors no longer flickers (native version):** soft patches at night lit up and faded though nothing moved, and thin edges boiled. The game's rays for that light come round after 32 frames, but it kept 16 at the most, so it forgot a lamp before it was found again: it keeps a whole round now. And DLSS shifts the picture within a pixel in every frame, so a railing's pixel is now the railing and now the wall behind it, which was taken for something that moved, and the light was dropped: the same surface is looked for right beside it now. All the rays stay. Leaves keep the game's own way. This is always on, so the switch Steady Indirect Light and `LARP_STEADY_INDIRECT_LIGHT` are gone. (With Darner #1273 by nandakoin.) `LARP_STEADY_LEAVES=1` no longer needs that switch.
+
 ## v1.0.0 (2026-12-30) — RenoDX.4 HDR, Full Ultrawide, LOD & Anti-Pop-In Overhaul, D3DKMT VRAM Governor, Native Perf & Launcher Milestone
 
 - **Shader compatibility:** `render.pack` rebuilds automatically once on first launch in Native (takes a few minutes; no reinstall needed). Classic keeps your existing cache and updates only changed programs.
