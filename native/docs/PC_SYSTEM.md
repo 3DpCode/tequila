@@ -217,6 +217,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | `rain_range` | the ground's fog jumped in the rain |
 | `first_person`, `view_angle`, `crowds`, `effects` | what the player's settings ask for |
 | `weather`, `rain` | only when asked for |
+| `rt_gather` | the ray-traced scene's instances are gathered with a second thread's help (below) |
 
 ### Model detail distances
 
@@ -259,6 +260,25 @@ These Native changes are enabled by default. Set a switch to `0` before launch t
 | `LARP_RT_ROOM` | More room for ray-tracing structures. At Low (what Series S has), a frame has room for as many corners of moving objects as at Medium: 3,145,728 instead of 1,048,576, for 40 MiB of the card's memory. Without it, cars can leave the ray-traced reflections while others are near the camera. At Medium and High, cards with at least 9 GiB get the pool Ultra has. |
 | `LARP_TITLE_CAP_EH` | Two parts from EngineHook. The pool of 48-byte records for draws' resources is laid out with 40,000 of them instead of 20,000, in a region one MiB longer; `LARP_RECORD_POOL` still says how many (20,000 to 40,000, `0`: the title's). The renderer makes that region longer for the materials' constants, and `engine/record_room.rs` leaves a region of that length alone, so until now the pool kept the title's 20,000. Draws past the last record go without their textures. And the list of a map object's instances goes to the card again when the title has moved, hidden or brought back one of them and a fire burns on it; it was copied once, as it was loaded. The start log says "record pool: laid out with 40000 records", then "record pool: keeping the title's capacity records=40000". |
 | `LARP_LOADING_FPS` | Limit loading and front-end screens to 60 FPS. Use 1 to 1000 to choose a limit or 0 to disable it. Gameplay, the pause menu, benchmarks and scripted runs retain their own pacing. |
+
+### Gathering the ray-traced scene
+
+In each frame with ray tracing one job (kind 78, `+0x93cd30`) goes through every entity of the scene for the rays (`+0x3261fd0`) and adds the instances: 6
+to 8 ms of one processor in a city. `engine/rt_gather/` is that walk in two steps. A block of 64 records is looked at first, which only reads, and
+then committed in the list's order on the job's own thread, through the engine's own functions. One thread of ours looks at blocks ahead. What it has not
+finished when the job gets there the job looks at itself, so it never waits for a block. The instances, their order and their bits are the engine's.
+
+| `LARP_RT_GATHER` | |
+|---|---|
+| unset | With the second thread, where the game's threads have twelve processors or more. With fewer the engine's walk stays: on one thread this one is no faster. |
+| `alone` | Without the second thread, to measure. |
+| `0` | The engine's own walk. |
+
+All of the engine's code that is written again is compared before the walk goes in (`REPLACED`). A change of somebody else's inside it would be lost, so the
+engine's walk stays then, and the log names the place. One such change is known and followed: the load at `+0x32649b9`, by which trees keep their meshes
+farther into reflections. The walk goes in at its entry, behind `pt_plants`, which has the only call of it.
+`LARP_RT_COLLECTOR_PREFETCH` is a hint in the engine's loop and does nothing while this walk stands in for it. In the log's `recording:` line the job is
+`job 78`.
 
 ## The trainer
 
@@ -645,6 +665,7 @@ have to stay as they are. Everything else in the log says it in its own.
 | The program made from the exe | the same, `--ignored the_games_exe_becomes` |
 | The saves' files | `TEQUILA_TEST_SAVES=<a copy of a configuration's folder>`, `--ignored the_saves_there_are` |
 | The imports against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `--ignored the_program_asks_for` |
+| The walk for the ray-traced scene against the engine's own code | the same, `--ignored rt_gather::program::the_walk_is` (`TEQUILA_TEST_SCENES=<how many>`): both go over the same made-up scenes, and every call, with its arguments, and every byte they leave must be the same. How long both take: `--release`, `--ignored how_long_the_walk_takes` |
 | Descriptors against the engine's own function | the same, `--ignored the_engine_reads_a_word` |
 | Every file of the game's | `TEQUILA_TEST_GAME=<its folder>`, `--ignored the_games_own_files` |
 | Textures kept by earlier versions | also `TEQUILA_TEST_UNPACKED=<cache>/dstorage`, `--ignored earlier_versions_kept` |

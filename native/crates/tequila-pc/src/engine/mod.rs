@@ -74,6 +74,7 @@ mod record_guard;
 mod record_room;
 mod repairguard;
 mod requests;
+mod rt_gather;
 pub mod shapes;
 mod shared_pages;
 mod slots;
@@ -163,6 +164,8 @@ pub(crate) fn thread_block() -> usize {
 /// # Safety
 /// As [`install`], and nothing else is put in after it.
 pub unsafe fn finish(base: usize, info: &larp_pe::ImageInfo) {
+    // (It compares all of the walk's code, in which the hint of `hotspots` goes, and is called by `pt_plants`, which compares its head.)
+    rt_gather::install(base);
     // Join wake and jobs have checked the original scheduler. The scan's hash
     // includes QueuePop at +0x70, which the spin fix replaces next.
     hotspots::install_priority_scan(base, info);
