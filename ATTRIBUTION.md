@@ -253,7 +253,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
   - **EngineHook** (`dfd0ad8`, `crates/enginehook-adapter/src/pipeline_deferred` and `crates/enginehook-d3d12/src/pipeline/prepare/deferred.rs`): the finding that a draw the game makes once must never be left out while its pipeline is made (black walls, roads and cars until the game ends), and the rule that it waits, applied to that budget in `native/crates/tequila-pc/src/render/no_drop_once.rs`.
   - **Upstream `recompdev/tequila` contributors** (#272, #275–#277, #290, #292, #304, #312–#344, #347, #351, #352): **recompdev**, **thefrizzynero**, **dd-drs**, **MagdalenaBaie**, **otormund**, **alejandroxv**, **BadmanMassive**, **Shorty**, **Dugurinho**, **Sebastiannnnnnnnnnnnnnnn**, **sikrohytv125**, **ALei2310**, **napfkuchen1**, **JSa25**, and **Marc Mas**.
   - **zadyma** (`Ememas07/tequila` #32) contributed Native AMD Anti-Lag 2 support, expanded Radeon RT shadow support, the FSR frame generation motion fix and the optional water sparkle workaround.
-  - **Hank** supplied the XeMFG frame pacing reports that exposed the focus and frame limit issues.
+  - **Hank** supplied the XeMFG frame pacing reports that exposed the focus and frame limit issues, and found that Frame Generation has to stay at 2x with XeMFG while 3x and 4x are chosen in the menu of MFG-Unlocker.
   - **MochaMishu** (LarpSandwich Native) and **TrustNo1** ([Darner 9b25fa7](https://git.gtahub.st/TrustNo1/Darner/commit/9b25fa7a3e3b8ee685859fb7000cb840c96de312), GPL-3.0-or-later) provided the hair coverage and blur adjustments adapted as optional Native DLSS shaders.
 
 - **Tequila v1.0.0** community and team contributions (all GPL-3.0-or-later):
