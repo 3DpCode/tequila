@@ -100,6 +100,7 @@ mod tree_keys;
 mod tree_quality;
 mod tree_reflections;
 pub(crate) mod ultra;
+mod update_profile;
 mod uploads;
 mod update_spin;
 mod vehicle_lod_distances;
@@ -178,6 +179,9 @@ pub unsafe fn finish(base: usize, info: &larp_pe::ImageInfo) {
     hotspots::install(base, info);
     // (The thread this runs on is the one the program begins on.)
     placement::first();
+    // (Only with `LARP_UPDATE_PROFILE`. It changes nothing of the program's.)
+    // SAFETY: by contract.
+    unsafe { update_profile::start(base, info.size_of_image as usize) };
 }
 
 /// Puts all of them in place.

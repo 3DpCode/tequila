@@ -575,6 +575,49 @@ so do the mixer's of up to ten (`LARP_AUDIO_PACER_HIRES=0`). While a save loads,
 (`LARP_LOAD_POLL_US`), and at the hand-over of each tick of the loading screen the main thread and the render thread wake each other
 (`LARP_LOAD_HAND_OVER=0`: they do not). The places in the engine's code are the ones of Tequila's `waits.rs`.
 
+### The update tick
+
+A frame's world is made by one thread, the title's update thread, in one function (`+0x812620`). After the settings and the pads it goes through a list of
+32 systems (`+0x54267a0`), one after another; the title registers them at `+0x589f120` (ten) and `+0x589f200` (22), each with the hash of a name. Then
+it hands the frame to the render thread (`+0x23cf6a0`), and waits there if that one is still busy.
+
+Many of the systems do little themselves: they wait for jobs the workers run. Such a wait (`+0x5098940` for a graph of jobs, `+0x5df600` for one job) is a
+plain wait at an event. The update thread takes none of the jobs meanwhile, so the tick is as long as what the workers need, one graph behind the other:
+
+| System | Waits in |
+|---|---|
+| 1.7 `Network` | `+0x1da200` |
+| 2.2 | `+0x6c3960`, one job |
+| 2.3, the world | `+0x67b770`, then a second graph in `+0x67b790` |
+| 2.4 | `+0x539a00` |
+| 2.11 `CTheScripts` | `+0x29e0b10`, right after `+0x29e0890` has begun it |
+| 2.12 | `+0x5df580`, one job |
+| 2.13 | `+0xa057f0`, if the job of before still runs |
+| 2.15 | `+0x674b20` |
+| 2.16 | `+0x470a40` |
+| 2.19 | `+0xa2d5b0` |
+| behind the systems | `+0x7b5a90`, `+0x6c5390` |
+
+No wait of these is a spin. The title's `pause` loops on the way (`+0x644920`, `+0xcdd0f0`, `+0x29e0b10`) give up after a fixed number of tries. The one
+`Sleep` in the hand-over (`+0x23cf729`) is the loading screens'.
+
+`LARP_UPDATE_PROFILE=<file>` tells where the time of the tick goes (`engine/update_profile.rs`). A thread of ours looks at the update thread's stack every
+1000 microseconds (`LARP_UPDATE_SAMPLE_US`, 250 to 50000; Windows ends no wait much sooner than after 500). Where that thread waits inside its tick, the
+look goes to the jobs the workers have at that moment, in equal parts: so the times add up to the whole tick, and a job everybody waits for is at the top.
+The file has
+
+* how long a tick is, how much of it is for the render thread, and how much is work of the thread's own, waits with jobs running, and waits with none;
+* the 30 functions with the most time of their own, and the address with the most of it; the 30 with the most together with what they call;
+* the 30 that take the most more in the slowest quarter of the ticks than in the fastest (each tick is compared with the 128 before it);
+* who calls whom, from 1 % on.
+
+Addresses are offsets in `game_scarlett_master.exe`, in our library, or in another module. It is written anew every 5 seconds from the first frame of the
+world on, and not when the game ends: that comes without a word in a crash or a benchmark. So the last 5 seconds can be missing. The equal parts are a
+rule and no proof: that a job ran while the thread waited does not say that the wait was for that job.
+
+A look stops the thread for as long as its stack is read (the file says how long that took), and then each worker that has something to do: do not
+measure frame rates with it. Without the variable there is nothing of it but the question whether it is set, once, before the title runs.
+
 ## The network
 
 `system/network.rs`. None. What the game would send are reports about crashes and about how it is played. Sockets, connections and requests answer with an
@@ -704,6 +747,7 @@ have to stay as they are. Everything else in the log says it in its own.
 | Input's places against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `cargo test -p tequila-input program_tests -- --ignored` |
 | Visible list, frame heaps and page overlap | Set `TEQUILA_TEST_PROGRAM` to the retail exe. From `native/`, run `cargo test --locked -p tequila-pc --lib -- engine::visible:: engine::early:: engine::shared_pages:: --test-threads=1 --include-ignored --nocapture`. The image tests run isolated routines on private copies and time the forward overlap scan over 65,000 synthetic page entries. |
 | The table against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `--ignored the_table_is_the_programs` |
+| The update tick's places and systems against the exe | the same, `--ignored the_places_are_the_programs` |
 | The trainer's places against the exe | the same, `--ignored every_place_is_the_programs` |
 | Record pool and map instances against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `cargo test -p tequila-pc --lib engine::title_cap_eh engine::map_instances_eh -- --test-threads=1 --include-ignored --nocapture`: the title's own layout, hiding, moving and fire functions run on private copies; the last one says what the hooks cost |
 | The program made from the exe | the same, `--ignored the_games_exe_becomes` |
