@@ -31,6 +31,15 @@ mod entity_components;
 mod event_pool;
 pub(crate) mod exit_game;
 pub(crate) use exit_game::{answers as game_exit_answers, show_game_row as show_game_exit_row};
+
+/// Installs the built-in Exit Game hook after late plugins have had a chance to load.
+///
+/// # Safety
+/// The title image is mapped and nothing of it has run yet.
+pub(crate) unsafe fn install_exit_game(base: usize) {
+    // SAFETY: by contract.
+    unsafe { exit_game::install(base) };
+}
 mod fade_in;
 mod far_objects;
 pub(crate) mod fast_startup;
@@ -259,7 +268,6 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     // (What a frame without projected decals need not do, on unless `LARP_WIDE_CLEAR=0`.)
     wide_clear::install(base);
     // SAFETY: by contract.
-    unsafe { exit_game::install(base) };
     csm_tuning::install(crate::title::BUILD, base);
     ultra::install(base);
     // SAFETY: by contract.

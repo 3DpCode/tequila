@@ -122,35 +122,10 @@ unsafe fn put(base: usize) -> Result<(), String> {
     Ok(())
 }
 
-/// Returns true if `plugins/NativeQuit.asi` (case-insensitive) is present next to the
-/// executable, its parent directory (for `native/tequila.exe`), or the current working directory.
+/// Returns true only if the plugin loader has actually loaded NativeQuit.asi.
 pub(crate) fn native_quit_installed() -> bool {
-    let mut roots = Vec::with_capacity(3);
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            roots.push(dir.to_path_buf());
-            if let Some(parent) = dir.parent() {
-                roots.push(parent.to_path_buf());
-            }
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd);
-    }
-    roots.iter().any(|root| has_native_quit_plugin(root))
-}
-
-fn has_native_quit_plugin(root: &std::path::Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(root.join("plugins")) else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("NativeQuit.asi"))
-            && entry.path().is_file()
-    })
+    // SAFETY: querying a loaded module by its basename does not alter process state.
+    !unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(windows_sys::w!("NativeQuit.asi")) }.is_null()
 }
 
 pub(crate) fn exit_wanted_for(value: Option<&str>, has_native_quit: bool) -> bool {
@@ -173,7 +148,7 @@ pub(crate) fn exit_wanted_for(value: Option<&str>, has_native_quit: bool) -> boo
 }
 
 /// Whether built-in Exit Game rows are wanted: on by default unless `LARP_EXIT_GAME=0`
-/// or `plugins/NativeQuit.asi` is installed (set `LARP_EXIT_GAME=1` to force on).
+/// or NativeQuit.asi is loaded (set `LARP_EXIT_GAME=1` to force on).
 pub(crate) fn wanted() -> bool {
     exit_wanted_for(std::env::var("LARP_EXIT_GAME").ok().as_deref(), native_quit_installed())
 }
@@ -202,7 +177,7 @@ unsafe fn install_if_with_reason(wanted: bool, skipped_for_native_quit: bool, ba
     if !wanted {
         if skipped_for_native_quit {
             return tracing::info!(
-                "the engine: no Exit Game in the pause menu (NativeQuit.asi detected; set LARP_EXIT_GAME=1 to force)"
+                "the engine: no Exit Game in the pause menu (NativeQuit.asi loaded; set LARP_EXIT_GAME=1 to force)"
             );
         }
         return tracing::info!("the engine: no Exit Game in the pause menu (LARP_EXIT_GAME=0)");
@@ -353,14 +328,15 @@ mod tests {
         assert!(exit_wanted_for(Some("on"), true));
         assert!(exit_wanted_for(Some("true"), true));
 
+        // A plugin file on disk alone must not hide either built-in exit row.
         let tmp = std::env::temp_dir().join(format!("tequila_nq_test_{}", std::process::id()));
         let plugins = tmp.join("plugins");
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&plugins).unwrap();
-        assert!(!has_native_quit_plugin(&tmp));
-        std::fs::write(plugins.join("nativequit.asi"), b"").unwrap();
-        assert!(has_native_quit_plugin(&tmp));
+        std::fs::write(plugins.join("NativeQuit.asi"), b"not a loaded module").unwrap();
+        assert!(!native_quit_installed());
         let _ = std::fs::remove_dir_all(&tmp);
+
     }
 
     #[test]
