@@ -195,8 +195,8 @@ bool shadow_commits(ShadowViews views, float3 origin, float3 direction,
     uint2 header = materials.Load2(record);
     if ((header.y & 32u) == 0u)
     {
-        sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace());
-        return sun_leaf_commits((header.x & 7u) == 3u, views.materials.x, record, _68);
+        sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace(), rq.CandidateTriangleRayT());
+        return sun_leaf_commits((header.x & 7u) == 3u, views.materials.x, record, _67);
     }
 
     uint instanceID = rq.CandidateInstanceID();
@@ -217,6 +217,7 @@ bool shadow_commits(ShadowViews views, float3 origin, float3 direction,
 
 void comp_main()
 {
+    sun_leaf_tables = asuint(_62_m0[1u].x);
     uint4 _92 = asuint(_62_m0[1u]);
     uint _94 = gl_WorkGroupID.x + _92.w;
     // A 32-thread group has no high group-index bits. WaveSize(32) also
@@ -776,6 +777,7 @@ void comp_main()
                             _1873 = _1838;
                         }
                         float _1892 = asfloat(_1873);
+                        sun_leaf_width(_1892);
                         float _1893 = (-0.0f) - _1892;
                         float _1899 = sqrt(mad(_1893, _1892, 1.0f));
                         uint _1905 = asuint(heap_Buffer_float4(min(table_lists.Load(rt_table_offset(_140 + 576u)), 999999u)).Load(min((((127u & _566) | (114688u & (_367 << 12u))) | (16256u & (_567 << 7u))), 134217727u)).x);
@@ -7853,6 +7855,7 @@ if (rq.Proceed())
                             _33251 = _33217;
                         }
                         float _33267 = asfloat(_33251);
+                        sun_leaf_width(_33267);
                         float _33268 = (-0.0f) - _33267;
                         float _33272 = sqrt(mad(_33268, _33267, 1.0f));
                         uint _33278 = asuint(heap_Buffer_float4(min(table_lists.Load(rt_table_offset(_140 + 576u)), 999999u)).Load(min((((127u & _566) | (114688u & (_367 << 12u))) | (16256u & (_567 << 7u))), 134217727u)).x);
@@ -14732,6 +14735,7 @@ if (rq.Proceed())
                         _64378 = _64344;
                     }
                     float _64394 = asfloat(_64378);
+                    sun_leaf_width(_64394);
                     float _64395 = (-0.0f) - _64394;
                     uint _64404 = asuint(heap_Buffer_float4(min(table_lists.Load(rt_table_offset(_140 + 576u)), 999999u)).Load(min((((127u & _388) | (114688u & (_367 << 12u))) | (16256u & (_389 << 7u))), 134217727u)).x);
                     float _64413 = sqrt(mad(_64395, _64394, 1.0f));
