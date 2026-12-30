@@ -177,7 +177,7 @@ fn save_config(state: State<'_, Launcher>, config: Config) -> Reply<()> {
     let _lock = state.settings_io.lock().unwrap();
     reply(config.save(&state.base))?;
     if let Ok(root) = process::runtime_dir(&config.paths.larp_exe) {
-        if let Some(warning) = process::sync_optiscaler_xefg(&root, &config) {
+        if let Some(warning) = process::sync_optiscaler_xefg(&root, &config, hardware::detect().vendor_id) {
             eprintln!("OptiScaler XeFG: {warning}");
         }
     }
@@ -578,7 +578,7 @@ fn runtime_operation(
     action(&root)?;
     if let Ok(config) = Config::load(&state.base) {
         if config.launch.optiscaler_xefg {
-            if let Some(warning) = process::sync_optiscaler_xefg(&root, &config) {
+            if let Some(warning) = process::sync_optiscaler_xefg(&root, &config, hardware::detect().vendor_id) {
                 eprintln!("OptiScaler XeFG: {warning}");
             }
         } else {

@@ -451,7 +451,7 @@ pub fn renew_xemfg_pair(root: &Path, config: &Config) {
 /// When enabled, installs/updates the active engine directory (Classic `root` or Native `native/`), cleans the
 /// inactive directory, and cleans any Tequila-marked MFG-Unlocker XeMFG files. When disabled, removes all
 /// Tequila-marked OptiScaler files from both directories. Returns a human-readable warning on failure.
-pub fn sync_optiscaler_xefg(root: &Path, config: &Config) -> Option<String> {
+pub fn sync_optiscaler_xefg(root: &Path, config: &Config, vendor_id: Option<u32>) -> Option<String> {
     let native_dir = native::folder(&config.paths.larp_exe).filter(|dir| dir.is_dir());
     let (active_dir, inactive_dir) = if native::chosen(config) {
         (native_dir.as_deref().unwrap_or(root), native_dir.as_ref().map(|_| root))
@@ -472,9 +472,12 @@ pub fn sync_optiscaler_xefg(root: &Path, config: &Config) -> Option<String> {
     {
         eprintln!("OptiScaler XeFG cleanup ({}): {error:#}", other.display());
     }
-    let Some(sources) = optiscaler_xefg::find_sources(root, &config.paths.game_dir) else {
+    let Some(route) = optiscaler_xefg::route_for_vendor(vendor_id) else {
+        return Some("OptiScaler XeFG was not activated because the GPU vendor is unsupported or unknown; the launcher will start without its override.".to_owned());
+    };
+    let Some(sources) = optiscaler_xefg::find_sources(root, &config.paths.game_dir, route) else {
         return Some(
-            "OptiScaler + dlssg-to-xefg MFG is enabled, but one or more runtimes are missing (install OptiScaler, dlssg-to-xefg, and Intel XeSS)."
+            "OptiScaler + dlssg-to-xefg MFG is enabled, but one or more runtimes are missing (install OptiScaler, dlssg-to-xefg, Intel XeSS, and for AMD/Intel the complete Streamline runtime)."
                 .to_owned(),
         );
     };
@@ -1114,26 +1117,37 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if launch.optiscaler_xefg {
         // Strict mutual exclusion: OptiScaler + dlssg-to-xefg completely suppresses MFG-Unlocker and XeMFG standalone.
         if kind == Kind::Play {
-            if !dry_run {
+            let optiscaler_ready = if dry_run {
+                optiscaler_xefg::route_for_vendor(crate::hardware::detect().vendor_id)
+                    .and_then(|route| optiscaler_xefg::find_sources(root, &paths.game_dir, route))
+                    .is_some()
+            } else {
                 clean_xemfg();
-                if let Some(warning) = sync_optiscaler_xefg(root, config) {
-                    eprintln!("OptiScaler XeFG: {warning}");
+                match sync_optiscaler_xefg(root, config, crate::hardware::detect().vendor_id) {
+                    Some(warning) => {
+                        eprintln!("OptiScaler XeFG: {warning}");
+                        false
+                    }
+                    None => true,
                 }
-            }
-            child
-                .env("LARP_OPTISCALER_XEFG", "1")
-                .env(
+            };
+            if optiscaler_ready {
+                child.env("LARP_OPTISCALER_XEFG", "1").env(
                     "LARP_OPTISCALER_XEFG_MULT",
                     launch
                         .optiscaler_xefg_multiplier
                         .clamp(optiscaler_xefg::MIN_MULTIPLIER, optiscaler_xefg::MAX_MULTIPLIER)
                         .to_string(),
                 );
+                if native::chosen(config) {
+                    child.env("LARP_NATIVE_STREAMLINE", "0");
+                }
+            }
         }
     } else {
         if kind == Kind::Play
             && !dry_run
-            && let Some(warning) = sync_optiscaler_xefg(root, config)
+            && let Some(warning) = sync_optiscaler_xefg(root, config, crate::hardware::detect().vendor_id)
         {
             eprintln!("OptiScaler XeFG cleanup: {warning}");
         }
@@ -1903,7 +1917,8 @@ impl Runner {
         let no_xemfg = kind == Kind::Play && !config.launch.optiscaler_xefg && config.launch.xemfg_standalone && !first.get_envs().any(|(key, value)| key == "LARP_XEMFG" && value.is_some());
         let optiscaler_missing = kind == Kind::Play
             && config.launch.optiscaler_xefg
-            && optiscaler_xefg::find_sources(&root, &config.paths.game_dir).is_none();
+            && optiscaler_xefg::route_for_vendor(crate::hardware::detect().vendor_id)
+                .is_none_or(|route| optiscaler_xefg::find_sources(&root, &config.paths.game_dir, route).is_none());
         let own_int8 = (kind == Kind::Play)
             .then(|| {
                 let native = native::folder(&config.paths.larp_exe).filter(|_| native::chosen(&config));
@@ -3398,6 +3413,34 @@ mod tests {
         assert_eq!(env(&config, Kind::Play, "LARP_XEMFG"), None, "no XeSS runtime: the game starts all the same");
         assert_eq!(env(&config, Kind::Play, "LARP_MFG_UNLOCKER"), None);
         assert!(is_managed_larp_env("LARP_XEMFG"));
+    }
+
+    #[test]
+    fn optiscaler_xefg_missing_cross_vendor_stack_does_not_install_an_override() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        let game = temp.path().join("game");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&game).unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        config.launch.optiscaler_xefg = true;
+        config.launch.engine = config::ENGINE_CLASSIC.into();
+
+        let warning = sync_optiscaler_xefg(&root, &config, Some(0x1002)).unwrap();
+        assert!(warning.contains("complete Streamline runtime"));
+        assert!(!root.join(optiscaler_xefg::PROXY_DLL).exists());
+        assert!(sync_optiscaler_xefg(&root, &config, None)
+            .unwrap()
+            .contains("vendor is unsupported or unknown"));
     }
 
     #[test]

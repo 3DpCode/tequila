@@ -367,6 +367,15 @@ function isNvidiaGpu(): boolean {
   return !hardware?.gpu || /nvidia|geforce|rtx|gtx/i.test(hardware.gpu)
 }
 
+function optiscalerXefgVendor(): 'nvidia' | 'amd' | 'intel' | 'unknown' {
+  switch (hardware?.vendorId) {
+    case 0x10de: return 'nvidia'
+    case 0x1002: return 'amd'
+    case 0x8086: return 'intel'
+    default: return 'unknown'
+  }
+}
+
 function isAmdGpu(): boolean {
   return Boolean(hardware?.gpu && /\bamd\b|\bradeon\b/i.test(hardware.gpu))
 }
@@ -441,10 +450,11 @@ function optiscalerXefgStackState(): {
   optiscalerReady: boolean
   pluginReady: boolean
   xessReady: boolean
+  streamlineReady: boolean
   missingIds: string[]
 } {
   if (!runtimesChecked || packages.length === 0) {
-    return { checked: false, optiscalerReady: false, pluginReady: false, xessReady: false, missingIds: [] }
+    return { checked: false, optiscalerReady: false, pluginReady: false, xessReady: false, streamlineReady: false, missingIds: [] }
   }
   const ok = (id: string) => {
     const p = packages.find(pkg => pkg.id === id)
@@ -453,11 +463,13 @@ function optiscalerXefgStackState(): {
   const optiscalerReady = ok('optiscaler')
   const pluginReady = ok('dlssg-to-xefg')
   const xessReady = ok('xess')
+  const streamlineReady = optiscalerXefgVendor() === 'nvidia' || ok('streamline')
   const missingIds: string[] = []
   if (!optiscalerReady) missingIds.push('optiscaler')
   if (!pluginReady) missingIds.push('dlssg-to-xefg')
   if (!xessReady) missingIds.push('xess')
-  return { checked: true, optiscalerReady, pluginReady, xessReady, missingIds }
+  if (!streamlineReady) missingIds.push('streamline')
+  return { checked: true, optiscalerReady, pluginReady, xessReady, streamlineReady, missingIds }
 }
 
 function dlssFgStackState(): {
@@ -570,7 +582,7 @@ function getFieldDimState(key: string): DimState {
     if (fgOff || gen === 'fsr' || gen === 'xess') return { disabled: true, offHint: 'Only used with DLSS Frame Generation.' }
   }
   if (key === 'optiscalerXefg') {
-    if (hardware?.gpu && !isNvidiaGpu()) return { disabled: true, offHint: 'Targeted at NVIDIA RTX 20/30 series GPUs.' }
+    if (optiscalerXefgVendor() === 'unknown') return { disabled: true, offHint: 'Requires an NVIDIA, AMD, or Intel GPU with compatible Streamline runtimes.' }
   }
   if (key === 'optiscalerXefgMultiplier') {
     const opti = getFieldDimState('optiscalerXefg')
@@ -1988,11 +2000,11 @@ function renderMfgUpdateButton(): string {
 }
 
 function renderMfgBannerOnPlay(): string {
-  if (!isNvidiaGpu()) return ''
+  if (optiscalerXefgVendor() === 'unknown') return ''
   if (config.launch.optiscalerXefg) {
     const opti = optiscalerXefgStackState()
     if (!opti.checked) return ''
-    const ready = opti.optiscalerReady && opti.pluginReady && opti.xessReady
+    const ready = opti.optiscalerReady && opti.pluginReady && opti.xessReady && opti.streamlineReady
     const mult = config.launch.optiscalerXefgMultiplier || 2
     return `
       <div class="mfg-inline-bar${ready ? '' : ' is-missing'}">
@@ -2003,7 +2015,7 @@ function renderMfgBannerOnPlay(): string {
             <span class="mfg-inline-sub">${
               ready
                 ? 'Active · MFG-Unlocker disabled to avoid conflicts'
-                : 'Install OptiScaler, dlssg-to-xefg, and Intel XeSS runtimes to activate.'
+                : 'Install OptiScaler, dlssg-to-xefg, Intel XeSS, and the complete Streamline runtime for AMD/Intel.'
             }</span>
           </span>
         </div>
@@ -2529,13 +2541,13 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
   if (field.key === 'optiscalerXefg' && !dim.disabled) {
     const opti = optiscalerXefgStackState()
     if (opti.checked) {
-      if (opti.optiscalerReady && opti.pluginReady && opti.xessReady) {
+      if (opti.optiscalerReady && opti.pluginReady && opti.xessReady && opti.streamlineReady) {
         desc = config.launch.optiscalerXefg
-          ? `OptiScaler v10, dlssg-to-xefg, and Intel XeSS verified — ${config.launch.optiscalerXefgMultiplier}× ready (MFG-Unlocker disabled).`
-          : 'OptiScaler v10, dlssg-to-xefg, and Intel XeSS verified — ready to enable (2×–6×).'
+          ? `OptiScaler, dlssg-to-xefg, XeSS${optiscalerXefgVendor() === 'nvidia' ? '' : ', and Streamline'} verified — ${config.launch.optiscalerXefgMultiplier}× ready (MFG-Unlocker disabled).`
+          : `OptiScaler, dlssg-to-xefg, XeSS${optiscalerXefgVendor() === 'nvidia' ? '' : ', and Streamline'} verified — ready to enable (2×–6×).`
       } else {
         const disabled = !config.paths.larpExe || runtimeBusy || isBusyProcess() || updateInstalling
-        desc = 'Requires OptiScaler v10, dlssg-to-xefg, and Intel XeSS runtimes (reuses existing XeSS download).'
+        desc = 'Requires OptiScaler, dlssg-to-xefg, Intel XeSS, and for AMD/Intel GPUs the complete Streamline runtime.'
         extraAction = `<button type="button" class="btn sm primary" data-action="install-optiscaler-xefg"${disabled ? ' disabled' : ''}>${icons.download}<span>Install OptiScaler XeFG</span></button>`
       }
     }
@@ -2739,7 +2751,7 @@ function renderUpscalingCallout(): string {
   const nvidia = isNvidiaGpu()
   const stack = dlssFgStackState()
 
-  if (!nvidia) {
+  if (!nvidia && !config.launch.optiscalerXefg) {
     return `
       <div class="callout" role="note">
         <div class="callout-body">
@@ -2762,7 +2774,7 @@ function renderUpscalingCallout(): string {
         <div class="callout-body">
           <span class="callout-icon">${icons.spark}</span>
           <p class="callout-text">
-            <strong>OptiScaler + dlssg-to-xefg MFG (${config.launch.optiscalerXefgMultiplier}×):</strong> Replaces DLSS Frame Generation with Intel XeSS Multi-Frame Generation (2×–6×) on RTX 20/30. <strong>MFG-Unlocker</strong> stays disabled while this mode is active.
+            <strong>OptiScaler + dlssg-to-xefg MFG (${config.launch.optiscalerXefgMultiplier}×):</strong> Uses DLSS Frame Generation input on GeForce GPUs or an OptiScaler upscaler input with compatible Streamline on AMD/Intel GPUs to produce Intel XeSS Multi-Frame Generation (2×–6×). <strong>MFG-Unlocker</strong> stays disabled while this mode is active.
           </p>
         </div>
         <div class="callout-actions">
