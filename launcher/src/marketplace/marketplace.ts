@@ -56,7 +56,7 @@ export interface MarketPage {
 }
 
 type View = 'browse' | 'installed' | 'updates'
-type Sort = 'newest' | 'name' | 'installed' | 'updates'
+type Sort = 'newest' | 'downloads' | 'name' | 'installed' | 'updates'
 
 /** The panel of one mod. */
 interface ModPanel {
@@ -98,6 +98,7 @@ interface Answer extends Attempt {
 
 const SORTS: [Sort, string][] = [
   ['newest', strings.sortNewest],
+  ['downloads', strings.sortDownloads],
   ['name', strings.sortName],
   ['installed', strings.sortInstalled],
   ['updates', strings.sortUpdates],
@@ -201,7 +202,7 @@ export function createMarketPage(host: MarketHost): MarketPage {
           <div class="market-picks">
             ${facet('market-category', strings.category, strings.allCategories, result?.categories ?? [], category)}
             ${facet('market-tag', strings.tag, strings.allTags, result?.tags ?? [], tag)}
-            ${pick('market-sort', strings.sort, SORTS.map(([id, label]) => `<option value="${id}" ${sort === id ? 'selected' : ''}>${label}</option>`).join(''))}
+            ${pick('market-sort', strings.sort, SORTS.filter(([id]) => id !== 'downloads' || result?.hasDownloads || sort === id).map(([id, label]) => `<option value="${id}" ${sort === id ? 'selected' : ''}>${label}</option>`).join(''))}
           </div>
         </div>
       </section>
@@ -400,7 +401,8 @@ export function createMarketPage(host: MarketHost): MarketPage {
     const field = part<HTMLInputElement>('#market-search')
     const at = field && document.activeElement === field ? field.selectionStart : undefined
     host.redraw()
-    if (at === undefined) return
+    // (While a word is composed there the page waits, and the field is still the same.)
+    if (at === undefined || field?.isConnected) return
     const next = part<HTMLInputElement>('#market-search')
     next?.focus()
     if (at !== null) next?.setSelectionRange(at, at)
@@ -837,7 +839,7 @@ export function createMarketPage(host: MarketHost): MarketPage {
           source: source ?? null,
           category: category || null,
           tag: tag || null,
-          sort: sort === 'newest' || sort === 'name' ? sort : 'first',
+          sort: sort === 'installed' || sort === 'updates' ? 'first' : sort,
           first,
           page,
         },

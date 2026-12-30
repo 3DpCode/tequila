@@ -503,6 +503,7 @@ export default {
   "Search mods": "모드 검색",
   "Sort by": "정렬",
   "Newest": "최신",
+  "Most downloaded": "다운로드 많은 순",
   "Sources": "출처",
   "All sources": "모든 출처",
   "All categories": "모든 카테고리",

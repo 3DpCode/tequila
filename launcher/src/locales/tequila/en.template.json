@@ -845,6 +845,7 @@
   "Monitor {0} is not currently connected. TEQUILA will fall back to your primary display until it reconnects or you choose another monitor.": "",
   "Monitor {0}: {1} ({2}×{3})": "",
   "Monitor {0}: {1} ({2}×{3}) · Primary": "",
+  "Most downloaded": "",
   "Move Backward / Brake": "",
   "Move Forward / Accelerate": "",
   "Move Left / Steer Left": "",

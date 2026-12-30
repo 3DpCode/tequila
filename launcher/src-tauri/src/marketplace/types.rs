@@ -167,6 +167,8 @@ pub struct DefaultSourcesReport {
 pub enum Sort {
     #[default]
     Newest,
+    /// By the counts the sources give; mods without one come last.
+    Downloads,
     Name,
     /// Those of `BrowseQuery::first`, then the newest: what is installed, or has
     /// an update.
@@ -333,6 +335,8 @@ pub struct BrowseResult {
     pub has_more: bool,
     pub categories: Vec<Facet>,
     pub tags: Vec<Facet>,
+    /// Whether a source counts downloads at all.
+    pub has_downloads: bool,
     pub sources: Vec<SourceView>,
 }
 

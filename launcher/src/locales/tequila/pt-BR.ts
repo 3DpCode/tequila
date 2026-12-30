@@ -845,6 +845,7 @@ export default {
   "New": "Novo",
   "New conflicts": "Novos conflitos",
   "Newest": "Mais recentes",
+  "Most downloaded": "Mais baixados",
   "No Missing Standard Runtimes": "Nenhum runtime padrão faltando",
   "No SHA-256": "Sem SHA-256",
   "No VK profile found at": "Nenhum perfil do VK encontrado em",

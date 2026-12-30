@@ -503,6 +503,7 @@ export default {
   "Search mods": "搜尋模組",
   "Sort by": "排序方式",
   "Newest": "最新",
+  "Most downloaded": "下載最多",
   "Sources": "來源",
   "All sources": "所有來源",
   "All categories": "所有分類",
