@@ -156,6 +156,7 @@ fn every_change_of_the_engine_fits_the_program_and_the_others() {
         tequila_sound::install(laid.base, tequila_sound::Host::default()).unwrap();
         super::install(laid.base).unwrap();
         super::install_weather(laid.base).unwrap();
+        super::install_exit_game(laid.base);
         super::finish(laid.base, &laid.info);
         // Compared with a second one, which nothing has touched.
         let own = lay_out();
