@@ -112,6 +112,7 @@ mod title_code;
 mod tree_change;
 mod title_perf_eh;
 mod tree_fade;
+mod tick_2628;
 mod tree_keys;
 mod tree_quality;
 mod tree_reflections;
@@ -229,6 +230,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         pipeline_eh::install(crate::title::BUILD, base)?;
         ranges::install(base, hooks)?;
         tables::install(base, hooks)?;
+        tick_2628::install(crate::title::BUILD, base)?;
         textures::install(base)?;
         buffer_eh::install(base);
         depth_copy::install(crate::title::BUILD, base)?;
