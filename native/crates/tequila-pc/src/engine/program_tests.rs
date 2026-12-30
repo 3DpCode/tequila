@@ -101,7 +101,7 @@ const CHANGED: &[(usize, &str)] = &[
     (0x0262_6930, "a vehicle buffer pool, taking"),
     (0x00AD_5100, "a vehicle buffer pool, again"),
     (0x00C3_263B, "the trap of an empty pool"),
-    (0x050E_B750, "the search for an instance"),
+    (0x050E_B9D3, "the search for an instance"),
     (0x003B_10A5, "hair in the sun"),
     (0x0509_8940, "a join of the main thread's"),
     (0x005D_F640, "a wait of the main thread's"),

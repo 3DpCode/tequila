@@ -97,6 +97,7 @@ pub mod threads;
 mod title_cap_eh;
 mod title_code;
 mod tree_change;
+mod title_perf_eh;
 mod tree_fade;
 mod tree_keys;
 mod tree_quality;
@@ -289,8 +290,14 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     node_wait::install(crate::title::BUILD, base);
     lock_retry::install(crate::title::BUILD, base);
     watchdog_table::install(crate::title::BUILD, base);
+    // (From EngineHook. The search for an instance ends by itself: the guard's search before each one is for `LARP_DRAW_SEARCH=0`.)
+    title_perf_eh::slow_frames(base);
     // SAFETY: by contract.
-    unsafe { view_guard::install(crate::title::BUILD, base) };
+    unsafe {
+        if !title_perf_eh::draw_search(base) {
+            view_guard::install(crate::title::BUILD, base);
+        }
+    }
     // (Foam and ripples of small waters, on unless `LARP_WATER_DISTURBER_ORDER=0`. It compares the lock `spins` replaces in `finish`.)
     // SAFETY: by contract.
     unsafe { water_order::install(crate::title::BUILD, base) };
