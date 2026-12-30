@@ -217,6 +217,9 @@ const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0x7923_14ea_e4f7_da77, stage: Stage::Mesh, expected_binds: "57c21e5923ad785c", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/792314eae4f7da77.mesh.dxil") },
     BuiltinNative { hash: 0x7bde_fdfd_e461_f6e3, stage: Stage::Pixel, expected_binds: "424d2e3960730684", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/7bdefdfde461f6e3.pixel.dxil") },
     BuiltinNative { hash: 0x7bde_fdfd_e461_f6e3, stage: Stage::Quad, expected_binds: "06273df02bf5ba90", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/7bdefdfde461f6e3.quad-mask-pixel.dxil") },
+    BuiltinNative { hash: 0x2918_22a2_79c0_7067, stage: Stage::Compute, expected_binds: "5379b7b3fb0f5842", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/291822a279c07067.compute.dxil") },
+    BuiltinNative { hash: 0x51e1_9585_b475_3814, stage: Stage::Compute, expected_binds: "78f7086f197ce741", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/51e19585b4753814.compute.dxil") },
+    BuiltinNative { hash: 0xfd46_5200_3220_8bed, stage: Stage::Compute, expected_binds: "287e2c10f3720325", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/fd46520032208bed.compute.dxil") },
     BuiltinNative { hash: 0x3b47_1c12_2be7_9b3e, stage: Stage::Compute, expected_binds: "2b5799969c905409", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/3b471c122be79b3e.compute.dxil") },
     BuiltinNative { hash: 0x6bb4_93a3_9685_ddcc, stage: Stage::Compute, expected_binds: "f531441bff707250", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/6bb493a39685ddcc.compute.dxil") },
     BuiltinNative { hash: 0x2f03_a2df_1050_3cef, stage: Stage::Compute, expected_binds: "262d988e35347c52", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/2f03a2df10503cef.compute.dxil") },
@@ -1227,6 +1230,25 @@ pub(crate) mod tests {
             pack.builtins = Builtins::new(nvidia, setting, vendor);
             assert_eq!(&*pack.program(7, Stage::Pixel).unwrap().code, expected);
         }
+    }
+
+    #[test]
+    #[ignore = "needs a Native pack with the depth of field, motion blur and local exposure passes"]
+    fn post_filters_match_the_pack_and_roll_back() -> Result<(), String> {
+        let mut pack = Pack::open(&real())?;
+        for (setting, nvidia, enabled) in [(None, true, true), (Some("0"), true, false), (None, false, false)] {
+            pack.builtins = Builtins::new(BUILTIN_NATIVE, setting, nvidia);
+            for hash in [0x2918_22a2_79c0_7067, 0x51e1_9585_b475_3814, 0xfd46_5200_3220_8bed] {
+                let found = pack.program(hash, Stage::Compute)?;
+                let entry = pack.entry((hash, Stage::Compute, USUAL)).ok_or("missing compute pass")?;
+                assert!(Arc::ptr_eq(&found.bindings, &pack.bindings(entry)?));
+                assert_eq!(matches!(found.code.0, Source::Embedded(_)), enabled, "{hash:016x}");
+                if !enabled {
+                    assert!(*found.code == *pack.code(entry), "{hash:016x}");
+                }
+            }
+        }
+        Ok(())
     }
 
     #[test]
