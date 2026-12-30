@@ -48,6 +48,7 @@ mod kind_lookup;
 mod model_check;
 mod model_detail;
 mod lock_retry;
+mod map_instances_eh;
 mod node_lock;
 mod node_wait;
 pub(crate) mod jobs;
@@ -85,6 +86,7 @@ mod tables;
 pub(crate) mod texture_distance;
 mod textures;
 pub mod threads;
+mod title_cap_eh;
 mod title_code;
 mod tree_change;
 mod tree_fade;
@@ -242,6 +244,9 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     // (Two ends of the game Darner's players met, kept from happening.)
     record_guard::install(crate::title::BUILD, base);
     record_room::install(crate::title::BUILD, base);
+    // (Off with `LARP_TITLE_CAP_EH=0`: as many records from the layout on, and the lists of map objects' instances kept as they are for their fires.)
+    title_cap_eh::install(crate::title::BUILD, base);
+    map_instances_eh::install(crate::title::BUILD, base);
     // (And those Tequila's met: pools that run empty, lists that run in a circle, an object that is gone, a repair asked for without end.)
     guards::install(base);
     // SAFETY: by contract.
