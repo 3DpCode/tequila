@@ -211,6 +211,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | `threads` | eight recording threads instead of five |
 | `jobs` | workers look a moment longer for the next job before they sleep (below) |
 | `crit_path_opt` | the lighting's recording job, cut in four, keeps no second contexts from the jobs that need one (`LARP_PC_CRIT_PATH`) |
+| `tick_4da0` | On processors with AVX2, FMA and POPCNT, the direction weight scan reuses the input coordinates and counts negative weights by their sign bits. It checks the whole retail function and the constants it replaces. Set `LARP_TICK_4DA0=0` before launch to keep the original scan. |
 | `ranges`, `tables` | two races between recording threads that a PC's speed brings out |
 | `joinwake`, `update_spin` | the update thread wakes workers before it waits for their jobs, and looks a moment longer before it sleeps (below) |
 | `textures` | streaming of textures names files and levels instead of memory |
@@ -794,6 +795,7 @@ have to stay as they are. Everything else in the log says it in its own.
 | Record pool and map instances against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `cargo test -p tequila-pc --lib engine::title_cap_eh engine::map_instances_eh -- --test-threads=1 --include-ignored --nocapture`: the title's own layout, hiding, moving and fire functions run on private copies; the last one says what the hooks cost |
 | The program made from the exe | the same, `--ignored the_games_exe_becomes` |
 | The saves' files | `TEQUILA_TEST_SAVES=<a copy of a configuration's folder>`, `--ignored the_saves_there_are` |
+| Direction weights | Set `TEQUILA_TEST_PROGRAM` to the retail 1.0.2.1 exe. From `native/`, run `cargo test --locked -p tequila-pc --lib engine::tick_4da0:: -- --include-ignored --nocapture --test-threads=1`. The comparisons and timings use the retail routine and a patched copy with synthetic inputs. |
 | The imports against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `--ignored the_program_asks_for` |
 | The walk for the ray-traced scene against the engine's own code | the same, `--ignored rt_gather::program::the_walk_is` (`TEQUILA_TEST_SCENES=<how many>`): both go over the same made-up scenes, and every call, with its arguments, and every byte they leave must be the same. How long both take: `--release`, `--ignored how_long_the_walk_takes` |
 | Descriptors against the engine's own function | the same, `--ignored the_engine_reads_a_word` |

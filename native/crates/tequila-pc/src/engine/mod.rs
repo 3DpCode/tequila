@@ -108,6 +108,7 @@ mod temporal_mask;
 mod textures;
 pub mod threads;
 mod title_cap_eh;
+mod tick_4da0;
 mod title_code;
 mod tree_change;
 mod title_perf_eh;
@@ -328,6 +329,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     page_transitions::install(base);
     model_check::install(base);
     kind_lookup::install(base);
+    tick_4da0::install(base);
     addon_records::install(base);
     uploads::install(base);
     // SAFETY: still idle. Tree quality checks the original selector before gradient wraps it.
