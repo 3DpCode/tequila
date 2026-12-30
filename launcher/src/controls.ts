@@ -559,6 +559,12 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['default', 'Default (M · RTX 20/30: K)'], ...pairChoices('O', 'N', 'M', 'L', 'K', 'J', 'E', 'D', 'C', 'B', 'A')],
   },
   {
+    key: 'rrWater',
+    label: 'Water in Ray Reconstruction',
+    description: 'Off by default. Tells DLSS Ray Reconstruction where water is instead of the ground below it, which can calm water that flickers at night. GeForce RTX with Ray Reconstruction only. Classic also needs Async Compute on and is untested.',
+    control: 'toggle',
+  },
+  {
     key: 'rrPreset',
     label: 'DLSS Ray Reconstruction Preset',
     description: 'Applies when Ray Reconstruction is on. Auto keeps your in-game choice. With no override, DLSS uses E and requests F for Performance and Ultra Performance where supported.',
@@ -992,6 +998,7 @@ export const rayTracingCoreFields: string[] = [
   'ray_tracing',
   'ray_reconstruction',
   'rrPreset',
+  'rrWater',
   'rr_preset',
   'beer_rr',
   'path_tracing',

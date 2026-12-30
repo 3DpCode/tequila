@@ -569,6 +569,9 @@ function getFieldDimState(key: string): DimState {
       return { disabled: true, offHint: 'Only when Upscaler is set to DLSS or Auto.' }
     }
   }
+  if (key === 'rrWater' && (!isNvidiaGpu() || ['off', 'fsr', 'xess'].includes(up) || !isRayReconstructionOn(settingValue('ray_reconstruction')))) {
+    return { disabled: true, offHint: 'Only with DLSS Ray Reconstruction on a GeForce RTX card.' }
+  }
   if ((key === 'path_tracing' || key === 'standalone_rtao') && config.launch.engine !== 'native') {
     return { disabled: true, offHint: 'Select Native to use this DXR 1.1 feature.' }
   }

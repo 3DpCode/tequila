@@ -1005,6 +1005,10 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         // Preparation reads the same settings.ini (including postfx_strips) as Play.
         child.env("LARP_DATA_DIR", &paths.data_dir);
     }
+    if launch.rr_water {
+        unless_given(&mut child, &debug, "LARP_RR_WATER", "1");
+    }
+
     // Native and Classic use the same pixel translator. Both pack preparation
     // and Play must see the same translation settings for cache invalidation.
     configure_amd_foliage(&mut child, launch.amd_foliage_fix);
@@ -3868,6 +3872,48 @@ mod tests {
             assert_eq!(language(&config).as_deref(), Some("de"), "{engine}");
             config.launch.debug_vars = "LARP_LANGUAGE=fr".into();
             assert_eq!(language(&config).as_deref(), Some("fr"), "{engine}");
+        }
+    }
+
+    #[test]
+    fn water_in_ray_reconstruction_is_asked_for() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        shader_fixture(&root);
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let value = |config: &Config, kind| {
+            let child = prepare_command(config, &root, kind).unwrap();
+            child.get_envs().find(|(key, _)| *key == "LARP_RR_WATER").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        assert_eq!(config.launch.rr_water, false);
+        for (engine, on, sent) in [
+            (config::ENGINE_NATIVE, false, None),
+            (config::ENGINE_NATIVE, true, Some("1")),
+            (config::ENGINE_CLASSIC, false, None),
+            (config::ENGINE_CLASSIC, true, Some("1")),
+        ] {
+            config.launch.engine = engine.into();
+            config.launch.rr_water = on;
+            for kind in [Kind::Play, Kind::Shaders] {
+                config.launch.debug_vars.clear();
+                assert_eq!(value(&config, kind).as_deref(), sent, "{engine} {kind:?} {on}");
+                config.launch.debug_vars = "LARP_RR_WATER=0".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("0"), "the Debug tab has the last word");
+                config.launch.debug_vars = "LARP_RR_WATER=1".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("1"), "the Debug tab has the last word");
+            }
         }
     }
 

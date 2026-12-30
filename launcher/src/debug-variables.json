@@ -1330,7 +1330,7 @@
 {"name": "LARP_RR_RT_BLEND", "in": "classic", "about": "Whether program h is a spatial filter to bypass (LARP_RR_RT_BLEND=0).", "value": "0"},
 {"name": "LARP_RR_SPECULAR_MOTION", "in": "native"},
 {"name": "LARP_RR_TRANSLATION", "in": "classic"},
-{"name": "LARP_RR_WATER", "in": "native+classic", "about": "With LARP_RR_WATER the title's water has guides of its own where it lies in front (super::water)."},
+{"name": "LARP_RR_WATER", "in": "native+classic", "about": "LARP_RR_WATER=1: DLSS Ray Reconstruction is told of the water and not of the ground below it. Off by default in both engines; Classic needs async compute for it.", "value": "1"},
 {"name": "LARP_RTAO_HALF_RES", "in": "native"},
 {"name": "LARP_RTAS_COPY_BARRIER", "in": "classic", "about": "LARP_RTAS_COPY_BARRIER: on under Wine/Proton by default."},
 {"name": "LARP_RT_BARRIER_COALESCE", "in": "classic", "about": "Native 4K FPS Wave 1 runtime GPU queue/barrier/allocator optimizations"},

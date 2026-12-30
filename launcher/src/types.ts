@@ -62,6 +62,8 @@ export interface LaunchOptions {
   dlssPreset: string
   rrPreset: 'default' | 'D' | 'E' | 'F'
   dlssInt8: string
+  /** Water in Ray Reconstruction's inputs. Off by default. */
+  rrWater: boolean
   /** What the DLSS INT8 package generates frames with: `dlss` or `xess`. */
   dlssInt8FgEngine: string
   rt: string

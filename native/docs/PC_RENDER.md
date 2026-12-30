@@ -1883,7 +1883,7 @@ went, and the camera; all of those are the engine's, found by the formats of its
 a few such pictures (`LARP_RR_HOLD_FRAMES`, 8 at the most; 0: none), and those of a menu are only made large evenly. On a card with 10 GiB or more that feature is made
 beside Ray Reconstruction's when there is room (`LARP_RR_PREWARM_SR=0`: not; `LARP_DLSS_KEEP_SR=1` or `0`: it always stays, or never). It can be switched while the game runs. The engine's own filters of mirrored light stay on with it, as in
 Tequila; `LARP_TITLE_DENOISERS=reflections` leaves them out from the start, `0` their histories too. Native captures visible water and the signed reflection distances on the GPU
-(`rr_reflections.rs`). Set `LARP_RR_WATER=0` to omit water or `LARP_RR_GPU_DISTANCE=0` to use the older distance copy (`rr_hit.rs`).
+(`rr_reflections.rs`). Water is left out unless `LARP_RR_WATER=1` asks for it (v1.0.0 had it in by default). Set `LARP_RR_GPU_DISTANCE=0` to use the older distance copy (`rr_hit.rs`).
 `LARP_RR_HIT_DISTANCE=0` disables both distance captures.
 
 Consecutive RR pictures with matching cameras can supply `GBuffer.SpecularMvec`. Set `LARP_RR_SPECULAR_MOTION=0` to disable this guide.

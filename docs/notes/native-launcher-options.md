@@ -32,6 +32,7 @@ arguments, the launcher also sets as variables for Native (`environment` in
 | AMD Foliage Fix (RX 6000) | `LARP_KILLS_GO_ON=all`, unset when off | yes, via the shared shader translator | Play and Prepare Shaders both read the switch. Off preserves the GPU default. A change can rebuild the Native pack. |
 | Finer hair | `LARP_PC_RENDER_HAIR=0`, unset when on | yes | Native only, with DLSS or DLAA. For Play and Prepare Shaders: two programs more in the pack |
 | Shader Preparation | `prepare-shaders` | no | not needed: native prepares itself. Row says so |
+| Water in Ray Reconstruction | `LARP_RR_WATER=1`, unset when off | yes | both, GeForce RTX with Ray Reconstruction. Classic needs async compute too |
 | Ultimate Edition, Vice City pack | `LARP_OWNED` | yes | |
 | DLSS Render Preset | `LARP_DLSS_PRESET` | yes, letters and numbers | |
 | DLSS INT8 | `LARP_DLSS_INT8`, `_DIR` | yes | the package beside `tequila.exe` or the folder named; the library says itself whether the card can |
