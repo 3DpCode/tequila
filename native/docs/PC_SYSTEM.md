@@ -675,6 +675,19 @@ It goes both ways: the game lays rows into a texture (`laid_out`), and takes a l
 where the water of a river goes, for whatever swims in it: 64 by 64 texels at a time. (Until 12-23 it was told that there was no such function, and what
 swims in a river heard of no current.) The four questions it was never seen to ask have no answer yet; the log says which one if it does.
 
+## Cached light-map depth copies
+
+`engine/depth_copy.rs` watches the direct and queued copies on build 1.0.2.1 at `+0x1065252` and `+0x3281907`.
+The game's code still sets the views and finishes the segment. At the graphics dispatch (`+0x3281BBF` or
+`+0x56BB5`), only the matching context on the recording thread can consume the request. The queued path
+also checks the graphics method on the interface. Set `LARP_DEPTH_COPY=0` or `off` before startup to leave all four calls alone.
+
+For two distinct D16 maps of the same size, with one level, one sample and full coverage of every slice,
+Native sends one whole-resource copy through `render/transfer.rs`. Both textures visit COMMON. Matching pending
+transfers to and from the writable depth twin cancel in `render/layouts.rs`. If a twin is already in use, the
+tracker preserves its data and restores the requested layout. Twin allocation and retirement stay with `render/textures.rs`.
+Partial masks, larger destinations, pending pass callbacks and unrecognized views keep the game's shader.
+
 ## Films
 
 `system/movies.rs`. A library that comes with the game plays them. It is the processor's code alone. It is mapped beside the program and gets what it

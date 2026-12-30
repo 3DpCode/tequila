@@ -23,6 +23,7 @@ mod vehicleguard;
 pub mod crowds;
 mod csm_tuning;
 pub mod cutscene_bars;
+mod depth_copy;
 pub mod draw_distance;
 mod early;
 pub mod effects;
@@ -221,6 +222,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         tables::install(base, hooks)?;
         textures::install(base)?;
         buffer_eh::install(base);
+        depth_copy::install(crate::title::BUILD, base)?;
         small::install(base, hooks)?;
         // (It compares the places the next one changes.)
         joinwake::install(crate::title::BUILD, base);
