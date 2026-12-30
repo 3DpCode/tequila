@@ -211,6 +211,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | `threads` | eight recording threads instead of five |
 | `jobs` | workers look a moment longer for the next job before they sleep (below) |
 | `ranges`, `tables` | two races between recording threads that a PC's speed brings out |
+| `joinwake`, `update_spin` | the update thread wakes workers before it waits for their jobs, and looks a moment longer before it sleeps (below) |
 | `textures` | streaming of textures names files and levels instead of memory |
 | `small` | the upscaler there is only on the console; a limit on how far the camera turns in a frame; how far reflected light reaches at the finest quality; the limit on how far apart the light's probes are, which the engine overwrote (after "ultra" every other quality was dark, dotted and slow); the dark edges when aiming |
 | `budget` | room for the back buffers of this output |
@@ -233,6 +234,37 @@ At 2560×1440 the default model factor is about 1.33×, at 3840×1620 it is 1.5�
 
 The model and building factors are applied when a world starts. Disabling that hook with `LARP_DRAW_DISTANCE_AT_START=0` leaves both at the game's values. Model scaling also requires the tree and group distance hooks so that groups and their shadows agree with mesh selection. Pedestrian distances are applied separately when the game loads its data.
 
+### The waits of the update thread
+
+`engine/update_spin.rs`. A tick of the update is a list of systems, one after another, and several of them wait for a graph of jobs the workers run. The
+wait is one function of the title's (`+0x5098940`, called at 15 places and jumped to from two). It reads how much of the graph is left (`+0x48`). If that
+is anything, it sets the word's top bit and sleeps at the graph's event, and whoever does the last job sees the bit and signals the event. That costs the
+same however little was left to do: about 5 microseconds until the update thread goes on, and 2 to 3 for the worker.
+
+So the thread reads that word for up to 30 microseconds first (`LARP_UPDATE_SPIN_US`). If the graph is done meanwhile, nobody sleeps and nobody
+signals. No other place of the title is changed for it: `joinwake.rs` has its hook at the start of the function already, wakes the workers there, and then
+lets the thread look. We only read, and the title's function then runs as it is, as if the thread had come a little later.
+
+A look for nothing takes a processor from others, so each place that waits is judged by itself. After eight looks for nothing in a row only one wait in
+64 is looked at there, until one of those is short again. And with fewer than eight processors there is no look unless it is asked for.
+
+It goes with `LARP_JOIN_WAKE`: a mod that has to do with the engine's code for its jobs turns both off, and `LARP_JOIN_WAKE=report` changes nothing
+unless `LARP_UPDATE_SPIN_US` is set too. The wait for a single job (`+0x5df600`) and the workers' own sleep are not touched.
+
+Measured on an i9-12900K with the title's own function, Windows' events and a busy PC (`--ignored what_a_look_is_worth`), half of the waits within:
+
+| | Sleeps at once | Looks first |
+|---|---:|---:|
+| From the end of the last job until the thread goes on, job of 2 to 28 us | 5.0–6.5 us | 0.2 us |
+| The same, job of 40 / 100 / 400 us | 5.9 / 7.1 / 10.5 us | 6.0 / 7.2 / 10.5 us |
+| A graph of 13 jobs of 3 us on 13 workers, 8 to 24 processors | 19.6–34.6 us | 17.4–30.0 us |
+| A graph of 100 jobs of 10 us, the same | 150–221 us | 147–221 us |
+| 13 jobs of 3 us on 4 processors, nine tenths within | 31–56 us | 43–60 us |
+
+**What it is worth in the game is not known yet**, for nobody has counted how many waits are that short. `LARP_UPDATE_WAITS=1` counts: every ten seconds
+the log says how many waits a frame has, how long they are, how many were over in the look, and the same for each place. With `LARP_UPDATE_SPIN_US=0` the
+lengths are those of the title's own waits, getting up included. It adds a hook at the end of the wait and a thread that writes, so leave it off otherwise.
+
 ### Retail 1.0.2.1 switches
 
 These Native changes are enabled by default. Set a switch to `0` before launch to opt out. A mismatch at a required site leaves the original behavior in place. If a partial installation cannot be undone, startup stops.
@@ -250,6 +282,7 @@ These Native changes are enabled by default. Set a switch to `0` before launch t
 | `LARP_TEXTURES_AT_SPEED` | `soft` or `1`, `fine` or `2`, or `game` for the original driving limit. `0` or `off` restores the previous Sharper Textures behavior. |
 | `LARP_SOUND_FLAGS` | Read two flags of a sound's settings with an instruction every processor has. The original `insertq` (SSE4a) is only on AMD's processors; elsewhere these two places raised an exception for each entry of a sound, every time, as the loader cannot replace them while the game runs. |
 | `LARP_PHONE_EXPOSURE` | Keep exposure adaptation running when the phone opens or closes. Other modifiers retain their reset. |
+| `LARP_UPDATE_SPIN_US` | `30`. How many microseconds the update thread looks at a graph of jobs before it sleeps until it is done, up to 200. `0`: it sleeps at once, as the title has it, and so it does by itself where the frame's threads have fewer than eight processors. |
 | `LARP_BUFFER_DEADLINE` | Count the save buffer allowance in unpaused milliseconds. The original 100 frames at 30 FPS allow about 3.33 seconds at any frame rate. |
 | `LARP_TREE_CHANGE` | Keep the distant picture behind a tree that loads in view during its 12-frame transition. Standalone trees, walls, houses and props in model batches use their individual CPU fades. Trees with a radius over 8 m keep their mesh up to 40 m farther to close the gap before the picture appears. Set `0` or `off` to disable all three changes. The existing `LARP_TREE_FADE` and `LARP_TREE_FAR_FADE` controls remain independent. |
 | `LARP_BVH_LARGE_POOL` | Use the 1,024-entry moving-object pool on cards with at least 10 GiB of dedicated memory. Smaller cards and unknown capacities keep the original allocation. |
@@ -667,6 +700,7 @@ have to stay as they are. Everything else in the log says it in its own.
 | The imports against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `--ignored the_program_asks_for` |
 | The walk for the ray-traced scene against the engine's own code | the same, `--ignored rt_gather::program::the_walk_is` (`TEQUILA_TEST_SCENES=<how many>`): both go over the same made-up scenes, and every call, with its arguments, and every byte they leave must be the same. How long both take: `--release`, `--ignored how_long_the_walk_takes` |
 | Descriptors against the engine's own function | the same, `--ignored the_engine_reads_a_word` |
+| The update thread's wait, run as it is in the exe | the same, `--ignored the_wait_is_the_programs` |
 | Every file of the game's | `TEQUILA_TEST_GAME=<its folder>`, `--ignored the_games_own_files` |
 | Textures kept by earlier versions | also `TEQUILA_TEST_UNPACKED=<cache>/dstorage`, `--ignored earlier_versions_kept` |
 | What is in the program | `cargo tree -p tequila-game`: no `larp-gpu`, `larp-hle`, `larp-shader` |

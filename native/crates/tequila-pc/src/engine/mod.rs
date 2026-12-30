@@ -97,6 +97,7 @@ mod tree_quality;
 mod tree_reflections;
 pub(crate) mod ultra;
 mod uploads;
+mod update_spin;
 mod vehicle_lod_distances;
 mod vehfree;
 mod vehlock;
