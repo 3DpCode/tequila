@@ -1193,6 +1193,38 @@ how long ago their state was made and how often a list had it set. (The first di
 measured with 300 of the game's programs that came from disk. What takes long now and then is the driver putting another version of a program in place, one it
 compiled behind our back while the game ran.)
 
+**Wait by wait.** The sums above say what of ours took long, not whether the frame waited for it. `LARP_PC_HITCH_CHAIN=1` goes through a long frame from its
+picture backwards (`render/hitch_chain.rs`): while the thread that showed it was at work the time is that thread's, and where it waited the walk goes on
+with the thread that ended the wait, at the moment it did, until the frame's beginning. The pieces have no gap, so they add up to the frame. Each long
+frame of the world, six in five seconds at the most, has three lines:
+
+```
+the long frame <n>, wait by wait: <ms> ms, usual <ms>; <ms> ms <thread> "<name>" at work (<k> of <n> looks: <where> < <who called> ...), ..., unexplained <ms> ms: ...
+the long frame <n> from its beginning: at <ms> for <ms> ms <thread> <what it was at>; ...
+a usual frame beside it, <m>, wait by wait: ...
+```
+
+What the usual frame does not have is what made the other one long. The numbers of the threads are those of `LARP_PC_RENDER_LOOKS=1`, which can be on as
+well.
+
+* `at work`: the thread ran, by its cycles, and no work of ours with a name was going on: the engine's code. A thread that waits by turning on the spot is
+  at work too. Where it was then is known if it was looked at: once a frame is late the eight threads that work most are, every four milliseconds, a
+  hundred milliseconds long at the most. What held it up earlier only `LARP_PC_RENDER_LOOKS=1` sees.
+* A name of ours (`compiling programs`, ...): such work took a millisecond or longer. `but stood still in it`: the thread did not run meanwhile, so it stood
+  in Windows or in the driver.
+* `waited for the card`: whether the card had much to do or got its lists late this does not say. `while lists still went there`: other lists were handed
+  over during the wait, it may have been for those, and it counts as unexplained.
+* `was woken and did not run yet`: the wait was over, and Windows gave the thread no processor.
+* `unexplained`: nobody was seen to end a wait (Windows itself, the driver, a file that was read), its time ran out, or the thread did not run and no wait
+  of it is known: it may have had no processor. The time is never given to anything else.
+
+The waits are seen by ours in the place of Windows' functions in two tables of imports, the game's program's and our library's: waits for events,
+semaphores, mutexes and addresses, sleeps, timers and what ends them, and of the game also critical sections, slim locks and `std::mutex`. Those of the
+driver, of Direct3D and of mods have tables of their own and are not seen. A wait is noted from 20 us on, in 512 KB of memory each thread gets for that.
+Noting one takes 0.4 us, and a wake some 20 ns more than before (`hitch_chain::tests::what_it_costs`, 12-29). Without the switch no function is replaced and
+no thread started: what is left is one look at a value for each frame and each time lists are handed over or the card is waited for, 1 to 2 ns. What it
+does to a frame in the game has not been measured. From EngineHook.
+
 Nothing slow happens under a lock that every draw needs: textures of the engine's are made outside the book's lock and only entered under it (two threads
 may make the same one at once; the first in stays), and each of the engine's shared tables has a lock of its own while it is written (`engine/tables.rs`).
 
@@ -1434,6 +1466,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_LATE_FRAMES=<ms>` | the data of every frame is copied so much later (to find work that does not wait for it) |
 | `LARP_PC_BUSY_THREADS=0` | no line of which threads are busy ("Busy threads") |
 | `LARP_PC_RENDER_LOOKS=1` | while a long frame goes on, the log gets the stacks of all threads ("Long frames") |
+| `LARP_PC_HITCH_CHAIN=1` | the log says of a long frame which thread held it up, wait by wait back from its picture ("Long frames", "Wait by wait") |
 | `LARP_PC_RENDER_WATCH=<width>x<height>x<format>` | logs every call, in every frame, that writes a texture of this size and format of the card's |
 
 ## Its neighbours

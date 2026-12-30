@@ -202,3 +202,4 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+- **EngineHook** `dfd0ad8` (GPL-3.0-or-later, `crates/enginehook-telemetry/src/hitch/{chain,ring,run,imports}.rs`, `stall/capture.rs`): the walk from a long frame's picture back through its waits to the thread that held it up, the notes each thread keeps for it, the title's waits, locks and wakes seen at its import table, and the looks at the busy threads of a late frame, in the native version (`native/crates/tequila-pc/src/render/hitch_chain.rs`, opt-in `LARP_PC_HITCH_CHAIN=1`).
