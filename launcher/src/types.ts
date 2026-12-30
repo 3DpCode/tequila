@@ -390,6 +390,8 @@ export interface MfgStatus {
   path: string | null
   /** NVIDIA Streamline is there, without which a start does not use the file. */
   streamline: boolean
+  /** Intel's XeSS FG pair is installed and discoverable for XeMFG standalone. */
+  xessPair: boolean
 }
 
 export interface SetupCheck {
