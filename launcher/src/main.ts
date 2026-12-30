@@ -5450,6 +5450,12 @@ async function replaceSettings(command: 'apply_ps5_pro_preset' | 'apply_ps5_pro_
         ? 'PS5 Pro Preset applied (previous settings backed up to settings-old.ini)'
         : 'Previous settings.ini restored')
   })
+  // The launcher's own switch goes with the file: PS5 Pro RT turns it on, the other presets off.
+  const steady = values.steady_indirect_light === 'on'
+  if (done && config.launch.steadyLight !== steady) {
+    config.launch.steadyLight = steady
+    await saveConfig().catch(() => undefined)
+  }
   presetBusy = false
   updateChrome()
   refreshSettingsViewPreservingFocus()
