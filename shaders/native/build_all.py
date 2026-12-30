@@ -47,7 +47,7 @@ PROFILES = {"compute": "cs_6_6", "pixel": "ps_6_6", "quad-mask-pixel": "ps_6_6",
 # Programs changed since BASE outside native_overrides and pt (all of those are new).
 CHANGED = {"clean_pair", "estimate_gather", "estimate_gather_more", "estimate_place", "fog_even", "guides", "neural", "plain",
            "programs/0e90505eff274aa4", "programs/117143a278e9a631",
-           "programs/34fb51b8a0312e82", "programs/7c649c422f6208e4.pixel", "programs/rays_corners4", "raw_distance", "raw_energy",
+           "programs/34fb51b8a0312e82", "programs/34fb51b8a0312e82_leaves", "programs/34fb51b8a0312e82_short", "programs/7c649c422f6208e4.pixel", "programs/rays_corners4", "raw_distance", "raw_energy",
            "rays_corners_vector", "rays_instances_vector", "rays_positions_vector", "rays_triangles_vector",
            "rr_objects_take", "rr_objects_ask", "rr_objects_pair", "rr_objects_reset", "rr_objects_keep",
            "screen_corner", "screen_pane", "screen_texel", "screen_ui_alpha", "screen_ui_pane"}
@@ -369,7 +369,7 @@ def check():
                 warnings.append(f"{path}: the same bytes as the pixel program, so it has no coverage mask")
 
     # The base commit is absent from shallow clones.
-    diff = subprocess.run(["git", "diff", "--name-only", "--diff-filter=d", BASE, "--", "*.dxil"],
+    diff = subprocess.run(["git", "diff", "--name-only", "--diff-filter=d", BASE, "--", SHADERS + "/*.dxil"],
                           cwd=ROOT, capture_output=True, text=True)
     listed = {program.dxil for program in all_programs if changed(program)}
     if diff.returncode:
