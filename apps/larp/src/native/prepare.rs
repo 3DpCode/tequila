@@ -49,18 +49,7 @@ const LOOK: Duration = Duration::from_millis(200);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const IDLE_PRIORITY_CLASS: u32 = 0x40;
 
-/// Whether `LARP_STEADY_INDIRECT_LIGHT` asks for the pack's own indirect-light shader (`0` or `off`),
-/// matching `tequila_pc::render::renewed::light_stays`.
-fn steady_light_key() -> &'static str {
-    let off = std::env::var("LARP_STEADY_INDIRECT_LIGHT")
-        .is_ok_and(|v| {
-            let s = v.trim();
-            s == "0" || s.eq_ignore_ascii_case("off")
-        });
-    if off { "steady=0" } else { "steady=1" }
-}
-
-/// Whether `LARP_STEADY_LEAVES` asks for the steady light's build for leaves, as
+/// Whether `LARP_STEADY_LEAVES` asks for the build that steadies the light on leaves, as
 /// `tequila_pc::render::renewed::leaves_asked` reads it.
 fn steady_leaves_asked(said: Option<&str>) -> bool {
     said.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "on" | "true" | "yes"))
@@ -78,7 +67,7 @@ fn name_with(card: &str, folder: &Path, leaves: bool) -> String {
         let time = is.as_ref().and_then(|m| m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_nanos());
         format!("{} {time}", is.map_or(0, |m| m.len()))
     };
-    let mut of = [card, &folder.to_string_lossy(), &file("render.pack"), &file("render.pipelines"), &file("D3D12/D3D12Core.dll"), steady_light_key()].join("\n");
+    let mut of = [card, &folder.to_string_lossy(), &file("render.pack"), &file("render.pipelines"), &file("D3D12/D3D12Core.dll")].join("\n");
     if leaves {
         of.push_str("\nleaves=1");
     }
@@ -526,7 +515,7 @@ mod tests {
             let is = std::fs::metadata(at.0.join(name)).ok();
             format!("{} 0", is.map_or(0, |m| m.len()))
         };
-        let before = ["card", &at.0.to_string_lossy(), &file("render.pack"), &file("render.pipelines"), &file("D3D12/D3D12Core.dll"), steady_light_key()].join("\n");
+        let before = ["card", &at.0.to_string_lossy(), &file("render.pack"), &file("render.pipelines"), &file("D3D12/D3D12Core.dll")].join("\n");
         assert_eq!(off, blake3::hash(before.as_bytes()).to_hex().to_string());
     }
 

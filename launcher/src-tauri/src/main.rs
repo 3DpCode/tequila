@@ -99,11 +99,6 @@ fn bootstrap(state: State<'_, Launcher>) -> Bootstrap {
             {
                 eprintln!("launcher: the controller combination could not be saved: {error:#}");
             }
-            if config.follow_steady_light().unwrap_or(false)
-                && let Err(error) = config.save(&state.base)
-            {
-                eprintln!("launcher: Steady Indirect Light could not be saved: {error:#}");
-            }
             // (Left as it is where the settings cannot be written: the game still gets the variable.)
             let moved = config::data_dir(&config.paths.data_dir)
                 .and_then(|dir| settings::take_over_rr_force(&dir, &mut config.launch));
@@ -191,18 +186,6 @@ fn sync_pad_menu(state: State<'_, Launcher>) -> Reply<Option<(bool, String)>> {
     }
     reply(config.save(&state.base))?;
     Ok(Some((config.launch.pad_menu, config.launch.pad_menu_chord)))
-}
-
-/// Steady Indirect Light as it is now, after the game's menu may have changed it, or nothing new.
-#[tauri::command(async)]
-fn sync_steady_light(state: State<'_, Launcher>) -> Reply<Option<bool>> {
-    let _lock = state.settings_io.lock().unwrap();
-    let mut config = reply(Config::load(&state.base))?;
-    if !reply(config.follow_steady_light())? {
-        return Ok(None);
-    }
-    reply(config.save(&state.base))?;
-    Ok(Some(config.launch.steady_light))
 }
 
 #[tauri::command]
@@ -1122,7 +1105,6 @@ fn main() {
             read_debug_vars,
             save_config,
             sync_pad_menu,
-            sync_steady_light,
             load_settings,
             save_settings,
             export_settings,

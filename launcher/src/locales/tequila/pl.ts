@@ -652,8 +652,6 @@ export default {
   "Don't show this again": "Nie pokazuj ponownie",
   "Play anyway": "Graj mimo to",
   "Force on and play": "Wymuś i graj",
-  "Steady Indirect Light": "Stabilne światło pośrednie",
-  "Keeps light reflected from walls and floors steady, so soft spots do not flash with DLSS or while the camera turns. Turn it off if trees flicker, or if light or shade trails behind vehicles (applies on next launch).": "Utrzymuje stabilne światło odbite od ścian i podłóg, aby miękkie plamy nie migały z DLSS ani przy obrocie kamery. Wyłącz, jeśli drzewa migoczą albo światło lub cień ciągnie się za pojazdami (zmiana po ponownym uruchomieniu gry).",
   "Far RT Reflections": "Dalekie odbicia RT",
   "Includes cars and pedestrians in ray-traced reflections from farther away (reduces reflection pop-in on wet roads, uses more CPU; applies on next launch).": "Uwzględnia samochody i pieszych w odbiciach ray tracing z większej odległości (ogranicza nagłe pojawianie się odbić na mokrej drodze, zwiększa użycie CPU; zmiana po ponownym uruchomieniu gry).",
   "Only with the native engine.": "Tylko z silnikiem natywnym.",
