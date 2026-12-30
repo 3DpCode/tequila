@@ -115,6 +115,7 @@ mod watchdog_table;
 mod water_order;
 mod weather;
 mod weathers;
+mod wide_clear;
 pub mod wide;
 pub mod wide_interface;
 
@@ -243,6 +244,8 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         tree_change::install(crate::title::BUILD, base)?;
     }
     cutscene_bars::install(base);
+    // (What a frame without projected decals need not do, on unless `LARP_WIDE_CLEAR=0`.)
+    wide_clear::install(base);
     // SAFETY: by contract.
     unsafe { exit_game::install(base) };
     csm_tuning::install(crate::title::BUILD, base);
