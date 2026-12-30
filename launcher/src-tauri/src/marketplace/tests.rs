@@ -1113,7 +1113,7 @@ fn the_page_gets_the_names_it_reads() {
     let bench = Bench::new();
     bench.add(&server.at("/a.json"));
     let json = serde_json::to_value(bench.browse(BrowseQuery::default())).unwrap();
-    assert_eq!(keys(&json), "categories hasMore mods sources tags total");
+    assert_eq!(keys(&json), "categories hasDownloads hasMore mods sources tags total");
     let item = "adult author categories downloads fileSizeBytes key license pageUrl pictureOnPage pictures rating summary tags title updatedAt version";
     assert_eq!(keys(&json["mods"][0]), item);
     assert_eq!(
@@ -1365,4 +1365,40 @@ fn the_real_regional_source_is_read() {
     assert!(read.count > 100);
     assert!(index.mods.iter().all(|own| own.files.iter().all(|file| file.sha256.is_some())));
     assert!(index.mods.iter().all(|own| own.files.iter().all(|file| matches!(file.delivery, Delivery::Page { .. }))));
+}
+
+#[test]
+fn the_most_downloaded_come_first_and_uncounted_ones_last() {
+    let server = Server::start(&[
+        ("/a.json", json(r#"{"mods":[{"id":1,"title":"None","updated_at":"2026-12-05"},{"id":2,"title":"Few","downloads":3},{"id":3,"title":"Many","downloads":40}]}"#)),
+        ("/b.json", json(r#"{"mods":[{"id":1,"title":"Zero","downloads":0}]}"#)),
+    ]);
+    let query = || BrowseQuery { sort: Sort::Downloads, ..BrowseQuery::default() };
+    let bench = Bench::new();
+    bench.add(&server.at("/b.json"));
+    assert!(!bench.browse(query()).has_downloads, "zeros alone say nothing");
+    bench.add(&server.at("/a.json"));
+    assert!(bench.browse(query()).has_downloads);
+    assert_eq!(bench.titles(query()), ["Many", "Few", "Zero", "None"]);
+}
+
+#[test]
+fn old_names_of_the_regional_source_give_way_and_chosen_ones_stay() {
+    let server = Server::start(&[("/r.json", json(TWO)), ("/other.json", json(TWO))]);
+    let long = concat!("Vre+ / G", "TA VI 中文玩家社区").to_string();
+    for (name, renamed) in [("Vre+", true), (long.as_str(), true), ("Vre+ / My 中文玩家社区", false), ("My mods", false)] {
+        let bench = Bench::new();
+        let own = in_language(&bench, &server, true);
+        let mut wanted = Wanted { url: server.at("/r.json"), name: name.into(), format: None };
+        let id = own.views().unwrap()[0].config.id.clone();
+        assert_eq!(own.views().unwrap()[0].config.name, sources::REGIONAL_NAME);
+        own.edit(&http_for(&wanted.url).unwrap(), &id, &wanted).unwrap();
+        // Another source of that name is the player's.
+        wanted.url = server.at("/other.json");
+        own.add(&http_for(&wanted.url).unwrap(), &wanted).unwrap();
+        assert_eq!(own.rename_regional().unwrap(), renamed);
+        assert!(!own.rename_regional().unwrap(), "once");
+        let names: Vec<String> = own.views().unwrap().into_iter().map(|own| own.config.name).collect();
+        assert_eq!(names, [if renamed { sources::REGIONAL_NAME } else { name }, name]);
+    }
 }

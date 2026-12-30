@@ -138,6 +138,7 @@ import './tequila-ui.css'
 import './mods/mods.css'
 import { createModsPage } from './mods/mods'
 import './marketplace/marketplace.css'
+import { watchIme } from './ime'
 import { createMarketPage } from './marketplace/marketplace'
 import './trophies/trophies.css'
 import './picker/picker.css'
@@ -4842,7 +4843,13 @@ const trophiesPage = createTrophiesPage({
  * Main View Renderer
  * ============================================================================ */
 
+const ime = watchIme(document)
+
 function renderPane(): void {
+  ime.whenIdle(drawPane)
+}
+
+function drawPane(): void {
   const canvas = el('canvas')
   const pane = el('pane')
   if (!canvas || !pane) return

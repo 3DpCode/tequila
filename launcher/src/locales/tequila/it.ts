@@ -503,6 +503,7 @@ export default {
   "Search mods": "Cerca mod",
   "Sort by": "Ordina per",
   "Newest": "Più recenti",
+  "Most downloaded": "Più scaricati",
   "Sources": "Fonti",
   "All sources": "Tutte le fonti",
   "All categories": "Tutte le categorie",

@@ -503,6 +503,7 @@ export default {
   "Search mods": "البحث عن تعديلات",
   "Sort by": "الترتيب حسب",
   "Newest": "الأحدث",
+  "Most downloaded": "الأكثر تنزيلاً",
   "Sources": "المصادر",
   "All sources": "كل المصادر",
   "All categories": "كل الفئات",

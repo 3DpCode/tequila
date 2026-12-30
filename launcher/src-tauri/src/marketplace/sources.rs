@@ -56,6 +56,21 @@ const REGIONAL_PRESET: &[u8] = &[
     0xcd, 0xa2, 0x9e, 0x54, 0x7a, 0xeb, 0xdd, 0xb4, 0x66,
 ];
 
+/// What it calls itself.
+pub const REGIONAL_NAME: &str = "Vre+中文社区QQ群 978436895";
+
+/// Of the title between the two parts of its longer old name.
+const REGIONAL_TITLE: &str = "ea3b5e4dcab3c1d8";
+
+/// Whether `name` is one it had by itself before: "Vre+", or that with the players' community it called itself.
+fn was_regional_name(name: &str) -> bool {
+    name == "Vre+"
+        || name
+            .strip_prefix("Vre+ / ")
+            .and_then(|rest| rest.strip_suffix(" 中文玩家社区"))
+            .is_some_and(|title| short_hash(title) == REGIONAL_TITLE)
+}
+
 pub fn regional_source_url() -> String {
     decode_preset(REGIONAL_PRESET).unwrap_or_default()
 }
@@ -145,7 +160,7 @@ impl Sources {
             if !saved.sources.iter().any(|source| self.is_regional(source)) {
                 saved.sources.push(SourceConfig {
                     id: short_hash(&format!("{url} {}", now())),
-                    name: "Vre+".into(),
+                    name: REGIONAL_NAME.into(),
                     url: url.to_string(),
                     enabled: true,
                     format: Format::Catalog,
@@ -156,6 +171,21 @@ impl Sources {
             }
             Ok(())
         })
+    }
+
+    /// The regional source's old names give way to the new one, whoever added it; one the player chose stays. Whether there was one.
+    pub fn rename_regional(&self) -> Result<bool> {
+        let old = |source: &SourceConfig| self.is_regional(source) && was_regional_name(&source.name);
+        if !read(&self.path)?.sources.iter().any(old) {
+            return Ok(false);
+        }
+        self.change(|sources| {
+            for source in sources.iter_mut().filter(|source| old(source)) {
+                source.name = REGIONAL_NAME.into();
+            }
+            Ok(())
+        })?;
+        Ok(true)
     }
 
     pub fn get(&self, id: &str) -> Result<SourceConfig> {

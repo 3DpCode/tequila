@@ -503,6 +503,7 @@ export default {
   "Search mods": "Mod ara",
   "Sort by": "Sıralama",
   "Newest": "En yeni",
+  "Most downloaded": "En çok indirilen",
   "Sources": "Kaynaklar",
   "All sources": "Tüm kaynaklar",
   "All categories": "Tüm kategoriler",

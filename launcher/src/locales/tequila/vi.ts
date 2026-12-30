@@ -549,6 +549,7 @@ export default {
   "Search mods": "Tìm mod",
   "Sort by": "Sắp xếp theo",
   "Newest": "Mới nhất",
+  "Most downloaded": "Tải nhiều nhất",
   "Sources": "Nguồn",
   "All sources": "Tất cả nguồn",
   "All categories": "Tất cả danh mục",
