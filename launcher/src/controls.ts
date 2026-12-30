@@ -99,6 +99,7 @@ export const nativeNotes: Record<string, string> = {
 /** Options only the native engine reads: greyed out while the classic one is chosen. */
 export const nativeOnlyFields: string[] = [
   'steadyLight',
+  'fineHair',
   'rtFarObjects',
   'rdna2ShadowFix',
   'fsrFgMotion',
@@ -545,6 +546,12 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['0', 'Auto'], ...pairChoices('5', '6', '7', '8')],
   },
   {
+    key: 'fineHair',
+    label: 'Finer hair',
+    description: 'On by default. Thinner hair strands and less blur on hair close up, with DLSS or DLAA in Native. No effect with FSR or XeSS. Changing it remakes two shaders at the next start; hair may shimmer more in motion.',
+    control: 'toggle',
+  },
+  {
     key: 'dlssPreset',
     label: 'DLSS Super Resolution Preset',
     description: 'Applies when Ray Reconstruction is off. Default requests M, or K on RTX 20/30 cards and DLSS runtimes older than 310.4.',
@@ -942,6 +949,7 @@ export const upscalingCoreFields: string[] = [
   'upscaler_sharpener',
   'dlssPreset',
   'dlss_preset',
+  'fineHair',
   'dlssInt8',
   'dlssInt8FgEngine',
   'fsr4_int8',

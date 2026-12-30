@@ -30,6 +30,7 @@ arguments, the launcher also sets as variables for Native (`environment` in
 | LOD fade variants | `LARP_QUAD_PREWARM` | no | not needed: pipelines are made before play. Row says so |
 | Rain streak barrier fix | `LARP_RAIN_BARRIERS` | no | not needed: a switch of the classic renderer. Row says so |
 | AMD Foliage Fix (RX 6000) | `LARP_KILLS_GO_ON=all`, unset when off | yes, via the shared shader translator | Play and Prepare Shaders both read the switch. Off preserves the GPU default. A change can rebuild the Native pack. |
+| Finer hair | `LARP_PC_RENDER_HAIR=0`, unset when on | yes | Native only, with DLSS or DLAA. For Play and Prepare Shaders: two programs more in the pack |
 | Shader Preparation | `prepare-shaders` | no | not needed: native prepares itself. Row says so |
 | Ultimate Edition, Vice City pack | `LARP_OWNED` | yes | |
 | DLSS Render Preset | `LARP_DLSS_PRESET` | yes, letters and numbers | |

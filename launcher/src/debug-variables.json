@@ -948,7 +948,7 @@
 {"name": "LARP_PC_RENDER_EVERY", "in": "native"},
 {"name": "LARP_PC_RENDER_EXACT_WAITS", "in": "native", "about": "Whether the engine's waits are given on as they are said (LARP_PC_RENDER_EXACT_WAITS=0: for each it is waited for everything).", "value": "0"},
 {"name": "LARP_PC_RENDER_GPU_UPLOAD", "in": "classic", "about": "Which of the ways is measured the environment says: nothing for memory both reach, and for a card without it LARP_PC_RENDER_GPU_UPLOAD=0 LARP_CVV=0 with LARP_PC_RENDER_SHARED=1 or =bus.", "value": "0"},
-{"name": "LARP_PC_RENDER_HAIR", "in": "native", "about": "Experimental finer hair and less close-up blur with DLSS or DLAA. Off by default. Set to 1 before preparing shaders and playing. Remove to restore normal hair.", "value": "1"},
+{"name": "LARP_PC_RENDER_HAIR", "in": "native", "about": "LARP_PC_RENDER_HAIR=0: the game's usual hair in place of the finer one with DLSS or DLAA. On by default; the launcher's Finer hair switch does the same.", "value": "0"},
 {"name": "LARP_PC_RENDER_HAND_ALL", "in": "native", "about": "LARP_PC_RENDER_HAND_ALL=1: every copy is made that the title's barriers alone would ask for.", "value": "1"},
 {"name": "LARP_PC_RENDER_HOME_SCOPE", "in": "native"},
 {"name": "LARP_PC_RENDER_IDLE_TARGETS", "in": "native", "about": "LARP_PC_RENDER_IDLE_TARGETS=1: opt-in release of idle 4K targets (off by default because persistent-descriptor sampling is not tracked on the CPU).", "value": "1"},

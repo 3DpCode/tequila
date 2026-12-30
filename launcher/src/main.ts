@@ -561,6 +561,9 @@ function getFieldDimState(key: string): DimState {
   if (key === 'frame_warp_reach' && settingValue('frame_warp') !== 'on') {
     return { disabled: true, offHint: 'Turn on Frame Warp to adjust its reach.' }
   }
+  if (key === 'fineHair' && (!isNvidiaGpu() || ['off', 'fsr', 'xess'].includes(up))) {
+    return { disabled: true, offHint: 'Only with DLSS or DLAA on a GeForce RTX card.' }
+  }
   if (key === 'dlssPreset' || key === 'rrPreset' || key === 'ray_reconstruction' || key === 'dlssInt8') {
     if (up === 'off' || up === 'fsr' || up === 'xess') {
       return { disabled: true, offHint: 'Only when Upscaler is set to DLSS or Auto.' }

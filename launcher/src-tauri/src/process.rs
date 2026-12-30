@@ -1008,6 +1008,10 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     // Native and Classic use the same pixel translator. Both pack preparation
     // and Play must see the same translation settings for cache invalidation.
     configure_amd_foliage(&mut child, launch.amd_foliage_fix);
+    // On by itself. The pack holds two more programs for it, so preparation has to hear of "off" as well.
+    if native::chosen(config) && !launch.fine_hair {
+        unless_given(&mut child, &debug, "LARP_PC_RENDER_HAIR", "0");
+    }
     if kind == Kind::Shaders && native::chosen(config) {
         child
             .env("LARP_ENGINE", &launch.engine)
@@ -3875,6 +3879,48 @@ mod tests {
             let name = row["name"].as_str().unwrap();
             let read = debug_vars(&format!("{name}=1"));
             assert!(read.problems.is_empty(), "{name}: the list is old, run scripts/debug-variables.py");
+        }
+    }
+
+    #[test]
+    fn finer_hair_is_the_same_for_preparation_and_play() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        shader_fixture(&root);
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let value = |config: &Config, kind| {
+            let child = prepare_command(config, &root, kind).unwrap();
+            child.get_envs().find(|(key, _)| *key == "LARP_PC_RENDER_HAIR").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        assert_eq!(config.launch.fine_hair, true);
+        for (engine, on, sent) in [
+            (config::ENGINE_NATIVE, false, Some("0")),
+            (config::ENGINE_NATIVE, true, None),
+            (config::ENGINE_CLASSIC, false, None),
+            (config::ENGINE_CLASSIC, true, None),
+        ] {
+            config.launch.engine = engine.into();
+            config.launch.fine_hair = on;
+            for kind in [Kind::Play, Kind::Shaders] {
+                config.launch.debug_vars.clear();
+                assert_eq!(value(&config, kind).as_deref(), sent, "{engine} {kind:?} {on}");
+                config.launch.debug_vars = "LARP_PC_RENDER_HAIR=0".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("0"), "the Debug tab has the last word");
+                config.launch.debug_vars = "LARP_PC_RENDER_HAIR=1".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("1"), "the Debug tab has the last word");
+            }
         }
     }
 

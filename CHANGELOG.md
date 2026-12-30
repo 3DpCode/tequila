@@ -31,6 +31,7 @@
 - **FSR Native AA draws at the full size (native version, `Ememas07#83`):** at 1920x1080 it drew 1072 lines, and with the Series S profile two thirds. It draws the whole output now, as DLAA does, on Series S up to 2560x1440. That costs more GPU time and VRAM than before. (By **zadyma**.)
 - **AMD Foliage Fix also works in Native (`Ememas07#83`):** the launcher's switch against dark, jagged outlines around trees was for Classic only. Changing it can prepare the shaders once more. Tried on RX 6000 only. (By **zadyma**.)
 - **AMD Anti-Lag 2 stays as you set it (native version, off by default, `Ememas07#83`):** the choice in F10 was forgotten when the game closed. (By **zadyma**.)
+- **Finer hair is on with DLSS and DLAA (native version):** thinner strands and less blur close up. It was a Debug tab experiment. FPS cost and shimmer in motion have not been measured. Launcher → Upscaling → Finer hair turns it off; a change makes two shaders anew at the next start.
 
 ### CPU Performance
 - **Less card and processor work in many places (native version):** shaders for vehicles, people, foliage, water, fog, hair, shadows and reflections skip work without effect and start their reads earlier, and several loops of the game's jobs take fewer cycles. The Debug tab lists a switch for each of those loops (`LARP_TICK_…=0`). (By **thefrizzynero**.)

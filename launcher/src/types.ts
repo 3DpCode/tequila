@@ -52,6 +52,8 @@ export interface LaunchOptions {
   quadPrewarm: boolean
   rainBarriers: string | null
   amdFoliageFix: boolean
+  /** Native with DLSS or DLAA. On by default. */
+  fineHair: boolean
   rdna2ShadowFix: boolean
   fsrFgMotion: boolean
   waterSparkles: boolean
