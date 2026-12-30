@@ -30,6 +30,7 @@ import tempfile
 sys.dont_write_bytecode = True
 
 from build_ada_lighting import restore_mad
+from build_gbuffer import place_texcoord9
 from build_wave21 import surface_barycentrics
 
 
@@ -50,7 +51,8 @@ CHANGED = {"clean_pair", "estimate_gather", "estimate_gather_more", "estimate_pl
            "programs/34fb51b8a0312e82", "programs/34fb51b8a0312e82_leaves", "programs/34fb51b8a0312e82_short", "programs/7c649c422f6208e4.pixel", "programs/rays_corners4", "raw_distance", "raw_energy",
            "rays_corners_vector", "rays_instances_vector", "rays_positions_vector", "rays_triangles_vector",
            "rr_objects_take", "rr_objects_ask", "rr_objects_pair", "rr_objects_reset", "rr_objects_keep",
-           "screen_corner", "screen_pane", "screen_texel", "screen_ui_alpha", "screen_ui_pane"}
+           "screen_corner", "screen_pane", "screen_texel", "screen_ui_alpha", "screen_ui_pane",
+           "programs/34fb51b8a0312e82_leaves", "programs/34fb51b8a0312e82_short"}
 
 # Edits of the `dxc -dumpbin` listing before native/tools/meshes/asm.cpp assembles and signs it.
 MAD = (restore_mad,)
@@ -70,6 +72,7 @@ POST = {
     "b36c288fccc767b0.quad-mask-pixel": MAD,
     "b8ca32a6899b87fb.pixel": (restore_mad, surface_barycentrics),
     "b8ca32a6899b87fb.quad-mask-pixel": (restore_mad, surface_barycentrics),
+    "cf43bdbfc75c9296.mesh": (place_texcoord9,),
     "d4f7cbbbf181e452.pixel": MAD,
     "d4f7cbbbf181e452.quad-mask-pixel": MAD,
 }
@@ -300,6 +303,8 @@ of `dxc -dumpbin`, and `native/tools/meshes/asm.cpp` assembles, validates and si
 
 - `restore_mad` (`build_ada_lighting.py`): `-Gis` also marks explicit `mad`s precise. This lets them fuse again.
 - `surface_barycentrics` (`build_wave21.py`): restores the declared `SV_Barycentrics` mask.
+- `place_texcoord9` (`build_gbuffer.py`): puts `TEXCOORD9` beside `TEXCOORD3`, where the pixel program has it. dxc takes
+  the first free place.
 
 ## The step before dxc
 
