@@ -1313,14 +1313,9 @@ pub(crate) fn first_look(confirms: bool, held: bool) -> Look {
     look
 }
 
-/// Whether "Exit Game" is wanted: unless `LARP_EXIT_GAME=0`.
+/// Whether "Exit Game" is wanted: unless `LARP_EXIT_GAME=0` or `NativeQuit.asi` is installed.
 pub(crate) fn exit_wanted() -> bool {
-    exit_on(std::env::var("LARP_EXIT_GAME").ok().as_deref())
-}
-
-/// (As the engine reads its switches, so that both Exit Game rows go together.)
-fn exit_on(value: Option<&str>) -> bool {
-    !value.is_some_and(|value| matches!(value.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false"))
+    crate::engine::exit_game::wanted()
 }
 
 /// Whether the entries before Settings were asked for with `LARP_PAUSE_ENTRIES`.
@@ -1555,8 +1550,11 @@ mod tests {
 
     #[test]
     fn exit_game_is_there_unless_switched_off() {
+        let exit_on = |v| crate::engine::exit_game::exit_wanted_for(v, false);
         assert_eq!([Some("0"), Some("0 "), Some(" OFF"), Some("false")].map(exit_on), [false; 4]);
         assert_eq!([None, Some(""), Some("1"), Some("on")].map(exit_on), [true; 4]);
+        assert!(!crate::engine::exit_game::exit_wanted_for(None, true));
+        assert!(crate::engine::exit_game::exit_wanted_for(Some("1"), true));
         assert!(wanted_labels(false, true, false).is_empty());
     }
 
