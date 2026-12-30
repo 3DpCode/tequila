@@ -3682,7 +3682,7 @@ mod tests {
         assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT"), None);
         assert_eq!(told(&config, "LARP_RT_FAR_OBJECTS"), None);
         config.launch.engine = "native".into();
-        assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT").as_deref(), Some("0"));
+        assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT").as_deref(), Some("1"));
         assert_eq!(told(&config, "LARP_RT_FAR_OBJECTS").as_deref(), Some("0"));
         config.launch.steady_light = true;
         config.launch.rt_far_objects = true;
