@@ -375,6 +375,12 @@ somebody waits for such a buffer; after that nothing is held until there was les
 `LARP_PC_TURN_SMOOTH=1` counts finer levels and copies too, with the same end to waiting. `=0` only counts new ones, and lets them wait for as many
 frames as it takes. In the log's line of the files' textures "waits for room" is 0 as a rule; "times too much waited for a later frame" says how often
 something was let go.
+Nor does the copy queue have any (`eh_repairs.rs`, after EngineHook). A texture that gets finer copies the levels it has out of the older one, and that
+may have been filled a moment ago: a list ends where its next job needs what the same list fills, and between two calls of `ExecuteCommandLists` on one
+queue the card finishes and flushes everything. Jobs are put in an order that needs the fewest lists; those of one handle keep theirs. Other projects
+saw AMD's copy engine hang at barriers there (not seen here). On an RTX 4080 a list of 64 such textures takes the copy queue 0.09 ms instead of 0.20;
+the frame's own queues have none of these barriers, so this is no frame rate. A list more costs `pc-files` some 0.05 ms.
+`LARP_PC_EH_REPAIRS=0`: one list, with a barrier in front of every such texture.
 
 **Work that is done only once** must not find a texture that is still on its way. The engine copies tiles of a map out of a texture it has just
 loaded, once, and lets go of it; on the console the bytes are there by then. A tile copied from nothing stays empty (a patch of the sea was

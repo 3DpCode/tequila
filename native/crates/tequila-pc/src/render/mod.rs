@@ -49,6 +49,7 @@ mod dlss_resets;
 pub(crate) mod neural;
 mod neural_direct;
 mod dlssg;
+mod eh_repairs;
 mod guard;
 mod nvidia_files;
 mod device;

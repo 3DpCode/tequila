@@ -8,9 +8,14 @@ use super::super::handles::{Content, Kind, Range};
 use super::super::testgpu::Gpu;
 use super::*;
 
-/// (The budgets alone: however long the software device takes, nothing is let go for having waited.)
+/// (The budgets alone: however long the software device takes, nothing is let go for having waited. An upgrade goes into its first view's own list.)
 fn card_for(gpu: &Gpu, smooth: bool, budget: Duration) -> Arc<Card> {
+    card_apart(gpu, smooth, budget, false)
+}
+
+fn card_apart(gpu: &Gpu, smooth: bool, budget: Duration, apart: bool) -> Arc<Card> {
     Card::with(&gpu.device, Options {
+        apart,
         turn_smooth: smooth, held_most: None, new_budget: Some(budget), in_world_override: Some(true),
         queue: true, opt2: true, skip_empty: true, batch: true, stutter_guard: true,
         ..Options::new()
@@ -221,6 +226,38 @@ fn deadline_stops_inside_a_list_and_refunds_only_the_unrecorded_mips() {
     for t in textures {
         check_image(&card, &t);
     }
+}
+
+/// With lists apart an upgrade is in the list after its first view's. A list the budget ends must not let the next one overtake what went back.
+#[test]
+fn a_list_cut_short_keeps_the_lists_after_it_behind_what_went_back() {
+    let Some(gpu) = upload_test_gpu() else { return };
+    for frame_begins in [false, true] {
+        let card = card_apart(&gpu, true, if frame_begins { Duration::from_secs(60) } else { Duration::from_nanos(1) }, true);
+        let textures = pairs(&card, 3);
+        let (mut worker, mut order) = (Worker::default(), Vec::new());
+        if frame_begins {
+            let list = card.next(&mut worker.pace);
+            assert_eq!(list.len(), 6);
+            card.begins();
+            worker.upload(&card, list, &mut |_| panic!("unrecorded upload published"));
+            assert_eq!((card.counts.made.load(Relaxed), worker.pace.spent, lock(&card.pending).jobs.len()), (0, 0, 6));
+            drain_frame(&mut worker, &card, &mut order);
+        } else {
+            for n in 0..6 {
+                card.begins();
+                drain_frame(&mut worker, &card, &mut order);
+                assert_eq!((order.len(), lock(&card.pending).jobs.len()), (n + 1, 5 - n));
+                assert_eq!(worker.pace.spent, if order[n].1 { 64 * 64 * 4 } else { 0 });
+            }
+        }
+        assert_eq!(order, [(1, false), (2, false), (3, false), (1, true), (2, true), (3, true)]);
+        assert!(worker.idle(&card));
+        for t in textures {
+            check_image(&card, &t);
+        }
+    }
+    assert!(gpu.complaints().is_empty());
 }
 
 #[test]

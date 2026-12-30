@@ -24,6 +24,7 @@ use windows::core::Interface;
 
 use super::card;
 use super::decode::{self, family, members, pc_format, typeless};
+use super::eh_repairs;
 use super::fast::Sum;
 use super::files_tiles::{self as tiles, Key, Read, Rows};
 use super::limit::{self, Pressure};
@@ -128,6 +129,8 @@ struct Options {
     trim: bool,
     /// Rollback `LARP_PC_DEFRAG_PACE_OPT`: moves share a frame's budget, and compaction does not chase heaps that come straight back.
     pace: bool,
+    /// Rollback `LARP_PC_EH_REPAIRS`: a list that needs what an earlier copy wrote is another one, and none has a barrier ([`eh_repairs`]).
+    apart: bool,
     /// `LARP_PC_FILES_CARD_HEAP_MIB=16`: heaps of 16 MiB for the files' textures in place of 32, an experiment.
     normal_heap: u64,
     /// `LARP_PC_FILES_CARD_HEAP_TRACE=1`: the log has the first places dealt out of those heaps and given back.
@@ -224,6 +227,7 @@ impl Options {
             allocation_size: on("LARP_PC_FILES_CARD_ALLOCATION_SIZE"),
             trim: on("LARP_PC_FILES_CARD_TRIM"),
             pace: on("LARP_PC_DEFRAG_PACE_OPT"),
+            apart: eh_repairs::on(),
             normal_heap: normal_heap(std::env::var("LARP_PC_FILES_CARD_HEAP_MIB").ok().as_deref()),
             heap_trace: std::env::var("LARP_PC_FILES_CARD_HEAP_TRACE").as_deref() == Ok("1"),
             new_budget: parse_new_budget(std::env::var("LARP_PC_FILE_NEW_MS").ok().as_deref()),
@@ -835,6 +839,12 @@ impl Job {
 
     fn bytes(&self) -> u64 {
         self.uploads.iter().map(|u| u.bytes).sum()
+    }
+
+    fn copies(&self) -> eh_repairs::Copies {
+        let at = |t: &Arc<Tex>| Arc::as_ptr(t) as usize;
+        let from = self.kept.as_ref().filter(|(_, parts)| !parts.is_empty()).map(|(old, _)| at(old));
+        eh_repairs::Copies { handle: self.handle, from, into: at(&self.into), fills: !self.cache_hit() }
     }
 }
 
@@ -1912,6 +1922,9 @@ impl Card {
         let extra = if pace.smooth { pace.room().min(8) } else { 8 };
         while room > 0 && jobs.len() - was < extra && jobs.len() < limit {
             let fits = |next: &mut Job| {
+                if self.options.apart && !eh_repairs::follows(jobs.iter().map(Job::copies), next.copies()) {
+                    return false;
+                }
                 let bytes = next.bytes();
                 let hit = next.cache_hit();
                 let finer = next.kept.is_some();
@@ -2160,18 +2173,20 @@ fn fill(card: &Card, list: &ID3D12GraphicsCommandList7, jobs: &mut Vec<Job>, fro
         // SAFETY: the list names textures and buffers the jobs and `held` hold, which are kept until it has run.
         unsafe {
             if let Some((Some(old), parts)) = kept {
-                // (The older one may have been filled a moment ago, in this list.)
-                let b = [D3D12_GLOBAL_BARRIER {
-                    SyncBefore: D3D12_BARRIER_SYNC_COPY,
-                    SyncAfter: D3D12_BARRIER_SYNC_COPY,
-                    AccessBefore: D3D12_BARRIER_ACCESS_COPY_DEST,
-                    AccessAfter: D3D12_BARRIER_ACCESS_COPY_SOURCE,
-                }];
-                list.Barrier(&[D3D12_BARRIER_GROUP {
-                    Type: D3D12_BARRIER_TYPE_GLOBAL,
-                    NumBarriers: 1,
-                    Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: b.as_ptr() },
-                }]);
+                // (The older one may have been filled a moment ago: in this list only without `apart`.)
+                if !card.options.apart {
+                    let b = [D3D12_GLOBAL_BARRIER {
+                        SyncBefore: D3D12_BARRIER_SYNC_COPY,
+                        SyncAfter: D3D12_BARRIER_SYNC_COPY,
+                        AccessBefore: D3D12_BARRIER_ACCESS_COPY_DEST,
+                        AccessAfter: D3D12_BARRIER_ACCESS_COPY_SOURCE,
+                    }];
+                    list.Barrier(&[D3D12_BARRIER_GROUP {
+                        Type: D3D12_BARRIER_TYPE_GLOBAL,
+                        NumBarriers: 1,
+                        Anonymous: D3D12_BARRIER_GROUP_0 { pGlobalBarriers: b.as_ptr() },
+                    }]);
+                }
                 for &(from, to) in parts {
                     list.CopyTextureRegion(&of_part(&into.resource, to), 0, 0, 0, &of_part(&old.resource, from), None);
                 }
@@ -2514,18 +2529,36 @@ impl Worker {
     }
 
     fn upload(&mut self, card: &Card, jobs: Vec<Job>, done: &mut dyn FnMut(Done)) {
-        let boundary = |jobs: &[Job]| jobs.iter().enumerate().filter(|(_, j)| !j.cache_hit()).nth(UPLOADS_PER_LIST).map(|(i, _)| i);
-        if !card.options.stutter_guard || jobs.len() <= UPLOADS_PER_LIST {
-            return self.upload_list(card, jobs, done, true);
-        }
+        let jobs = if card.options.apart { eh_repairs::gathered(jobs, Job::copies) } else { jobs };
+        let full = |jobs: &[Job]| jobs.iter().enumerate().filter(|(_, j)| !j.cache_hit()).nth(UPLOADS_PER_LIST).map(|(i, _)| i);
+        let boundary = |jobs: &[Job]| {
+            let full = if card.options.stutter_guard && jobs.len() > UPLOADS_PER_LIST { full(jobs) } else { None };
+            if !card.options.apart {
+                return full;
+            }
+            eh_repairs::cut(jobs[..full.unwrap_or(jobs.len())].iter().map(Job::copies)).or(full)
+        };
         let Some(mut take) = boundary(&jobs) else {
-            return self.upload_list(card, jobs, done, true);
+            self.upload_list(card, jobs, done, true);
+            return;
         };
         // Split only after selection. Preserve the frame's byte charge and every dependency,
         // including a cache hit on a producer in an earlier list. Don't top up ahead of the tail.
         let mut remaining = jobs.into_iter();
         loop {
-            self.upload_list(card, remaining.by_ref().take(take).collect(), done, false);
+            let back = self.upload_list(card, remaining.by_ref().take(take).collect(), done, false);
+            if back > 0 {
+                // The frame's budget ended inside that list. What comes after it may need what went back: it goes back too, behind that.
+                let mut pending = lock(&card.pending);
+                for (i, job) in remaining.enumerate() {
+                    if job.kept.is_some() {
+                        self.pace.spent = self.pace.spent.saturating_sub(job.bytes());
+                    }
+                    let at = (back + i).min(pending.jobs.len());
+                    pending.jobs.insert(at, job);
+                }
+                return;
+            }
             // SAFETY: query only. Publish completed copies without waiting for the GPU.
             self.land(card, unsafe { card.fence.GetCompletedValue() }, done);
             if let Some(next) = boundary(remaining.as_slice()) {
@@ -2537,7 +2570,9 @@ impl Worker {
         }
     }
 
-    fn upload_list(&mut self, card: &Card, mut jobs: Vec<Job>, done: &mut dyn FnMut(Done), top_up: bool) {
+    /// Gives back how many of the jobs, its last ones, are in front of all that is pending again: the frame's budget ended before them.
+    fn upload_list(&mut self, card: &Card, mut jobs: Vec<Job>, done: &mut dyn FnMut(Done), top_up: bool) -> usize {
+        let mut back = 0;
         let mut held = Vec::new();
         let mut copied = false;
         let recorded = if card.options.skip_empty && jobs.iter().all(Job::cache_hit) {
@@ -2548,6 +2583,7 @@ impl Worker {
             self.record(card, |list, pace| {
                 let first = jobs.len();
                 copied = fill(card, list, &mut jobs, 0, &mut held, pace);
+                back = first - jobs.len();
                 if top_up && card.options.batch && copied && jobs.len() == first {
                     card.top_up(pace, &mut jobs);
                     if jobs.len() > first {
@@ -2586,6 +2622,7 @@ impl Worker {
                 jobs.into_iter().for_each(|j| done(Done::finished(j)));
             }
         }
+        back
     }
 
     fn collect(card: &Card) {
@@ -4055,6 +4092,53 @@ mod tests {
         assert_eq!(upgrades.len(), 1, "urgent lists close immediately");
         assert_eq!(card.next(&mut worker.pace)[0].handle, 7);
         assert_eq!(gpu.complaints(), Vec::<String>::new());
+    }
+
+    /// A texture that gets finer four times before the card has begun with any of it, each time with the levels of the one before: the bytes are the same
+    /// in one list with barriers and in a list for each step without, and only a job that needs what its list fills goes into another one.
+    #[test]
+    fn levels_filled_a_moment_ago_come_through_with_barriers_and_without() {
+        for gpu in [Gpu::get(), upload_test_gpu()].iter().flatten() {
+            for apart in [false, true] {
+                let options = Options { apart, queue: true, skip_empty: true, new_budget: None, ..Options::new() };
+                let card = Card::with(&gpu.device, options).unwrap();
+                let mut worker = Worker::default();
+                let key = described(3, 256, 256, 1, 9, 98);
+                let layout = tiles::layout(&key).unwrap();
+                let (tiled, painted) = painted(&layout, 23);
+                let read = Read { bytes: &tiled, offset: 0, image: &layout, shift: 0 };
+                let job = |handle, first: u32, old: Option<&Arc<Tex>>| {
+                    let into = Tex::new(&card, &key, &layout, first);
+                    let through = if old.is_some() { first + 1 } else { layout.desc.mips };
+                    let uploads = vec![card.lay(&into, &read, &read.pieces((first, through)).0).unwrap().0];
+                    let kept = old.map(|old| (old.clone(), (through..layout.desc.mips).map(|level| Card::common(old, &into, level, 0).unwrap()).collect()));
+                    Job { handle, into, uploads, kept, since: Instant::now() }
+                };
+                let mut textures: Vec<Arc<Tex>> = Vec::new();
+                for first in (0..5).rev() {
+                    let job = job(1, first, textures.last());
+                    textures.push(job.into.clone());
+                    card.send(job);
+                }
+                card.send(job(2, 0, None));
+                // (What needs nothing of the others goes with the first.)
+                assert_eq!(settle(&card, &mut worker), if apart { [1, 2, 1, 1, 1, 1] } else { [1, 1, 1, 1, 1, 2] });
+                assert_eq!(card.counts.lists.load(Relaxed), if apart { 5 } else { 1 });
+                for (tex, first) in textures.iter().zip((0..5).rev()) {
+                    for level in first..layout.desc.mips {
+                        assert!(card.read(tex, &layout, level).unwrap() == painted[&(level, 0)], "level {level} of the one from {first} on, apart: {apart}");
+                    }
+                }
+                // Nor does one that arrives while its older texture's list is recorded go along with it.
+                let older = job(1, 1, Some(&textures[2]));
+                card.send(job(1, 0, Some(&older.into)));
+                card.send(job(3, 0, Some(&textures[3])));
+                let mut jobs = vec![older];
+                card.top_up(&mut Pace::default(), &mut jobs);
+                assert_eq!(jobs.len(), if apart { 1 } else { 3 });
+                assert_eq!(gpu.complaints(), Vec::<String>::new());
+            }
+        }
     }
 
     /// Of what is under way only that lands which the fence has reached, in order; a list takes along just as many jobs as it has room for.
