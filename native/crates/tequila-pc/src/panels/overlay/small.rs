@@ -206,7 +206,7 @@ pub(super) struct Pen {
 }
 
 /// `LARP_PC_OVERLAY_OPT` is not 0.
-fn keeps() -> bool {
+pub(super) fn keeps() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| !std::env::var("LARP_PC_OVERLAY_OPT").is_ok_and(|v| v.trim() == "0"))
 }
