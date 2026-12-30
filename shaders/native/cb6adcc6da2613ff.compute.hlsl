@@ -70,6 +70,18 @@ float3 project(float3 p) {
     return product(q.xyz, 1.0f / q.w);
 }
 
+// Where a step looks hangs on its number alone, yet a read in each turn made every
+// turn wait for the card. After EngineHook's `sun_march`, four steps read together
+// and wait once. What the steps behind a hit have read is not looked at.
+//
+// The steps' places are the sums they were: the same additions in the same order,
+// the first of them in the loop too. DXC would make t + inv + inv into t + 2 * inv,
+// which rounds otherwise, and `precise` would spread to all that t is made from. A
+// mad by a one that no compiler can know (n * (n + 1) is even) does neither.
+static const int STEPS_AHEAD = 4;
+// A shorter walk ends before the reads in front pay for themselves.
+static const int STEPS_WORTH = 12;
+
 // A miss still supplies the position used for the distance. Only a confirmed
 // hit needs motion, previous depth, normals and history. The watchdog aborts
 // before any output, including the unresolved-ray counter.
@@ -90,23 +102,46 @@ bool march(float3 pos, float3 dir, float z, uint ray, out float3 sampleAt, out b
     float fraction = 1, behind = 0;
     hit = false;
     if (steps > 1) {
-        float t = product(jitter(ray), inv) + inv;
+        float t = product(jitter(ray), inv);
         float previous = 0;
-        [loop] for (int i = 0; i < steps - 1; ++i) {
-            const float3 p = mad(step, t, start);
-            const float gap = p.z - depth.SampleLevel(nearest, p.xy, 0).x;
-            if (gap < 0 && behind == 0) behind = t;
-            if (abs(tolerance + gap) < tolerance) {
-                const float r = 1.0f / max(0.0001f, previous - gap);
-                const float blend = saturate(-gap * r);
-                fraction = product(blend, -inv) + t;
+        const uint n = trace[2].z;
+        const float one = asfloat(0x3f800000u | ((n * (n + 1u)) & 1u));
+        const int count = min(steps - 1, 4097);
+        const bool wide = steps >= STEPS_WORTH;
+        [loop] for (int i = 0; i < count; i += wide ? STEPS_AHEAD : 1) {
+            // A step that is not read lies far in front of everything.
+            float4 at, gap = 1;
+            at.x = mad(inv, one, t);
+            at.y = mad(inv, one, at.x);
+            at.z = mad(inv, one, at.y);
+            at.w = mad(inv, one, at.z);
+            const float4 z = mad(step.z, at, start.z);
+            [branch] if (wide) {
+                gap.x = depth.SampleLevel(nearest, mad(step.xy, at.x, start.xy), 0).x;
+                gap.y = depth.SampleLevel(nearest, mad(step.xy, at.y, start.xy), 0).x;
+                gap.z = depth.SampleLevel(nearest, mad(step.xy, at.z, start.xy), 0).x;
+                gap.w = depth.SampleLevel(nearest, mad(step.xy, at.w, start.xy), 0).x;
+                gap = z - gap;
+            } else gap.x = z.x - depth.SampleLevel(nearest, mad(step.xy, at.x, start.xy), 0).x;
+            const bool4 inside = i + int4(0, 1, 2, 3) < count;
+            const bool4 near = and(abs(tolerance + gap) < tolerance, inside);
+            const bool4 below = and(gap < 0, inside);
+            // The first step behind a surface, unless one before it hits.
+            if (behind == 0)
+                behind = below.x ? at.x : near.x ? 0 : below.y ? at.y : near.y ? 0 : below.z ? at.z : near.z ? 0 : below.w ? at.w : 0;
+            if (any(near)) {
+                const float2 g = near.x ? float2(previous, gap.x) : near.y ? gap.xy : near.z ? gap.yz : gap.zw;
+                const float r = 1.0f / max(0.0001f, g.x - g.y);
+                const float blend = saturate(-g.y * r);
+                fraction = product(blend, -inv) + (near.x ? at.x : near.y ? at.y : near.z ? at.z : at.w);
                 hit = true;
                 break;
             }
-            if (i == 4096) { sampleAt = 0; return false; }
-            previous = gap;
-            t += inv;
+            previous = wide ? gap.w : gap.x;
+            t = wide ? at.w : at.x;
         }
+        // The watchdog stops a walk that has more steps than it allows.
+        if (!hit && steps > 4097) { sampleAt = 0; return false; }
     }
     sampleAt = mad(step, saturate(fraction), start);
     if (hit) {
