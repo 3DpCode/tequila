@@ -557,13 +557,17 @@ At frame end, at most once every 50 ms, `residency.rs` asks `D3DKMTQueryStatisti
 The 5% allowance for fragmentation is a heuristic from LarpSandwich Native. Free space accounts for our whole request, including what must
 come back to the card, or DXGI usage if higher. This estimate never raises the player's limit.
 
-The file worker checks upload bursts against the tighter target. With less than 960 MiB free (640 MiB below 7 GiB, 1,536 MiB from 10 to
-under 14 GiB), or at least 8 MiB demoted, it uses the existing tight policy for unused mips, heap reclamation and compaction. The automatic
-boost to the number of mip upgrades per frame also steps aside. The governor releases this pressure after 750 ms with an extra 256 MiB free
-and fewer than 8 MiB demoted. Below 400 MiB free or with 32 MiB demoted it also releases idle buffer and ray heaps early, until at least
-750 MiB are free and demotions fall below 32 MiB. The existing DXGI checks remain in force. Texture detail, Ray Reconstruction and the
-budget used by `LocalRoom` remain under their existing controls.
+The file worker checks upload bursts with 960 MiB in reserve, 640 MiB below 7 GiB and 1,536 MiB from 10 to under 14 GiB.
+On that last group the governor uses 1,024 MiB for cache pressure. This keeps the early check for scene changes without forcing
+the cache to give up every unused mip as soon as free space falls below the 1,536 MiB frame generation reserve.
 
+Below the cache reserve the governor tightens unused mip retention, heap reclamation and compaction, and suspends the automatic
+boost to mip upgrades. At least 8 MiB demoted also triggers this policy while free space is below the reserve plus 256 MiB.
+After 750 ms at or above that margin the governor releases pressure even if Windows still reports demotions. Independently,
+idle buffer and ray heaps are released early below 400 MiB free or with at least 32 MiB demoted, until at least 750 MiB are
+free and demotions fall below 32 MiB. The DXGI checks, texture detail, Ray Reconstruction and `LocalRoom` budget are unchanged.
+
+Set `LARP_MEMORY_GOVERNOR_FIX=0` before launch to restore the original cache reserves and count demotions at any free space.
 Set `LARP_MEMORY_GOVERNOR=0` or `off` before launch to disable both kernel queries and the additional pressure rules. Wine, unified memory,
 multi-node devices and unavailable or inconsistent counters retain the existing DXGI policy. A failed kernel call backs off for 30 seconds.
 
@@ -1334,6 +1338,11 @@ Where a limit of the frame rate holds the pictures, a tick begins as much later 
 (`LARP_TICK_HOLD_CAP=0`: not, and the driver may take the ticks there but with XeMFG, as with `LARP_PC_TICKHOLD_TRANSITIONS=0`). `LARP_TICK_HOLD_...` are Tequila's switches for trying. Where presents stand however late the ticks begin, the hold gives up for half a minute, twice as
 long each time. On a loading screen or in the front end that says nothing of the world, so there it ends as the world comes and makes no later one longer
 (`LARP_TICK_HOLD_LOADING=0`: it does not; after COROQ 1.5.1).
+
+In automatic mode, sustained tick holds near 15 real frames per second during focused gameplay hand DLSS pacing to the driver
+for the rest of the session. This covers 2x and unlocked RTX 40 modes paced like 2x, including 3x and 4x with a frame limit
+above 30. XeMFG keeps its own pacing. Set `LARP_PC_REFLEX_FG_FIX=0` before launch to use driver pacing from the start for
+Streamline frame generation in automatic mode, including XeMFG.
 
 When another application holds the old window buffers during a queue or frame generation change, `screen.rs` retires them after the queues settle.
 A resize gives overlays a chance to release their references. If DXGI still cannot attach a new chain to the window, `screen_over.rs` presents the
