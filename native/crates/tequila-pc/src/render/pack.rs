@@ -705,6 +705,7 @@ impl Pack {
                 }
                 if self.builtins.enabled && stage == Stage::Compute && !theirs::wanted(hash)
                     && let Some(new) = super::renewed::of(hash, stage, &usual)
+                        .or_else(|| super::renewed::leaves::of(hash, stage, &usual, self.position((hash, stage, TITLES)).is_some()))
                 {
                     return Code(Source::Renewed(new));
                 }
