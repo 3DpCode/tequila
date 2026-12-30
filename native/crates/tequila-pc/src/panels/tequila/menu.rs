@@ -388,6 +388,8 @@ fn text(o: &Shown, pick: Pick) -> String {
     }
     match pick {
         Some(i) if o.def.key == "depth_of_field" && o.def.choices[i].text == "cutscenes" => "Cutscenes only".into(),
+        // A render scale between the steps, from the launcher's slider.
+        None if target == Target::UpscalerScale && o.usual.parse::<f32>().is_ok() => format!("custom ({:.0}%)", o.usual.parse().unwrap_or(1.0_f32) * 100.0),
         None if o.def.key == "aim_vignette" => "Follow dark edges".into(),
         None if matches!(target, Target::Warmth | Target::Darkening | Target::NrColorTone | Target::NrPasses | Target::SharperTextures | Target::Ours(Ours::AudioVolume | Ours::AudioDevice)) => o.usual.clone(),
         None if target == Target::FirstPersonFov => "Game default".into(),
