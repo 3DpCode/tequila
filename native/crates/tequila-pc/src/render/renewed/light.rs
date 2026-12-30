@@ -379,7 +379,7 @@ fn packed_light() -> Vec<u8> {
     let pack = super::super::pack::Pack::open(&super::super::pack::tests::real()).unwrap();
     let code = pack.program(LIGHT, super::Stage::Compute).unwrap().code;
     let old = if *code == *ours() { pack.alternate(LIGHT, super::Stage::Compute, &code).unwrap() } else { code };
-    assert!(super::of(LIGHT, super::Stage::Compute, &old) == Some(ours()));
+    assert!(super::of_with(LIGHT, super::Stage::Compute, &old, false) == Some(ours()));
     old.to_vec()
 }
 
@@ -695,7 +695,7 @@ fn left_behind(gpu: &Gpu, code: &[u8], group: u32, speed: f32, step: f32, times:
 #[test]
 fn probe_specular_history_ignores_previous_ray_pixels() {
     let Some(gpu) = card() else { return };
-    for (name, code) in [("steady", ours()), ("leaves", super::LIGHT_LEAVES)] {
+    for (name, code) in [("steady", ours()), ("short", super::LIGHT_SHORT), ("leaves", super::LIGHT_LEAVES)] {
         let mut wall = Wall::new(&gpu, code, 4, 0.0);
         let pixels = (SIZE[0] * SIZE[1]) as usize;
         // Frame 0: establish valid normal/meta/history state at level 1.0.

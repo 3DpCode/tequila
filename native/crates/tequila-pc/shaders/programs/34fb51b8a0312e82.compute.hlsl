@@ -29,8 +29,8 @@
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.dxil
 // Steadier leaves (LARP_STEADY_LEAVES=1; see STEADY_LEAVES below):
 // Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D STEADY_LEAVES=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82_leaves.dxil
-// Short-history variant for LARP_PC_RENDER_SWAP, without the steady floor, search or hold:
-// Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D SHORT_HISTORY=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82.compute.dxil
+// Short-history variant used with Max Ray Tracing when Steady Indirect Light is off (probe_weights without the long GI hold):
+// Build: dxc -T cs_6_6 -E main -HV 2021 -O3 -Qstrip_reflect -Qstrip_debug -Gis -D SHORT_HISTORY=1 34fb51b8a0312e82.compute.hlsl -Fo 34fb51b8a0312e82_short.dxil
 
 #ifndef SHORT_HISTORY
 #define SHORT_HISTORY 0

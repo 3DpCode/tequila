@@ -99,6 +99,7 @@ export const nativeNotes: Record<string, string> = {
 
 /** Options only the native engine reads: greyed out while the classic one is chosen. */
 export const nativeOnlyFields: string[] = [
+  'steadyLight',
   'rtFarObjects',
   'rdna2ShadowFix',
   'fsrFgMotion',
@@ -474,6 +475,12 @@ export const launchFields: LaunchFieldMeta[] = [
     key: 'vsync',
     label: 'VSync',
     description: 'Locks presents to your display refresh (sync interval 1) to eliminate screen tearing, including with DLSS Frame Generation when supported by your driver.',
+    control: 'toggle',
+  },
+  {
+    key: 'steadyLight',
+    label: 'Steady Indirect Light',
+    description: 'Keeps light reflected from walls and floors steady, so soft spots do not flash with DLSS or while the camera turns. Turn it off if trees flicker, or if light or shade trails behind vehicles (applies on next launch).',
     control: 'toggle',
   },
   {
@@ -976,6 +983,7 @@ export const rayTracingCoreFields: string[] = [
   'path_tracing',
   'standalone_rtao',
   'full_reflections',
+  'steadyLight',
   'rtFarObjects',
   'distant_rt_shadows',
 ]

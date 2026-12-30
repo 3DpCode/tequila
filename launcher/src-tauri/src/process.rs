@@ -667,6 +667,7 @@ const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_VSYNC",
     "LARP_ASYNC_COMPUTE",
     "LARP_WEATHER_FIX",
+    "LARP_STEADY_INDIRECT_LIGHT",
     "LARP_RT_FAR_OBJECTS",
     "LARP_SHADOW_FIX",
     "LARP_PAD_MENU_CHORD",
@@ -978,7 +979,8 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if kind == Kind::Shaders && native::chosen(config) {
         child
             .env("LARP_ENGINE", &launch.engine)
-            .env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme));
+            .env("LARP_OVERLAY_THEME", overlay_theme_env(&config.theme))
+            .env("LARP_STEADY_INDIRECT_LIGHT", if launch.steady_light { "1" } else { "0" });
         if launch.water_sparkles {
             child.env("LARP_ASYNC_COMPUTE", "0");
         }
@@ -1322,6 +1324,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     // For the native version alone: the classic one would take a variable it does not know for another set of pipelines.
     if native::chosen(config) {
         child
+            .env("LARP_STEADY_INDIRECT_LIGHT", if launch.steady_light { "1" } else { "0" })
             .env("LARP_RT_FAR_OBJECTS", if launch.rt_far_objects { "1" } else { "0" });
         if launch.fsr_fg_motion {
             child.env("LARP_FSR_FG_MOTION", "1");
@@ -3526,7 +3529,7 @@ mod tests {
     }
 
     #[test]
-    fn far_objects_are_told_to_the_native_version_alone() {
+    fn steady_light_is_told_to_the_native_version_alone() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("launcher");
         let game = temp.path().join("game");
@@ -3549,13 +3552,20 @@ mod tests {
         };
 
         config.launch.engine = "classic".into();
+        assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT"), None);
         assert_eq!(told(&config, "LARP_RT_FAR_OBJECTS"), None);
         config.launch.engine = "native".into();
+        assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT").as_deref(), Some("0"));
         assert_eq!(told(&config, "LARP_RT_FAR_OBJECTS").as_deref(), Some("0"));
+        config.launch.steady_light = true;
         config.launch.rt_far_objects = true;
+        assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT").as_deref(), Some("1"));
         assert_eq!(told(&config, "LARP_RT_FAR_OBJECTS").as_deref(), Some("1"));
+        config.launch.steady_light = false;
         config.launch.rt_far_objects = false;
+        assert_eq!(told(&config, "LARP_STEADY_INDIRECT_LIGHT").as_deref(), Some("0"));
         assert_eq!(told(&config, "LARP_RT_FAR_OBJECTS").as_deref(), Some("0"));
+        assert!(is_managed_larp_env("LARP_STEADY_INDIRECT_LIGHT"));
         assert!(is_managed_larp_env("LARP_RT_FAR_OBJECTS"));
     }
 

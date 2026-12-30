@@ -133,7 +133,7 @@ pub(super) fn page_of_key(key: &str) -> Option<usize> {
         | "hw_rt_compact" | "full_reflections" | "reflection_estimate" | "light_estimate"
         | "mirror_light" | "water_light" | "neutral_probe" | "fog_cap" | "shadow_lift"
         | "rt_directional_shadows" | "rt_local_shadows" | "rt_lod_light_shadows"
-        | "rt_dynamic_shadows" => RAY_TRACING_PAGE,
+        | "rt_dynamic_shadows" | "steady_indirect_light" => RAY_TRACING_PAGE,
 
         // 4. HDR & FX
         "hdr" | "dolby_vision" | "hdr_peak_brightness" | "hdr_peak_nits" | "hdr_black_level" | "hdr_brightness"
@@ -218,6 +218,7 @@ const RAY_TRACING_ORDER: &[&str] = &[
     "hw_rt_compact", "full_reflections", "reflection_estimate", "light_estimate",
     "mirror_light", "water_light", "neutral_probe", "fog_cap", "shadow_lift",
     "rt_directional_shadows", "rt_local_shadows", "rt_lod_light_shadows", "rt_dynamic_shadows",
+    "steady_indirect_light",
 ];
 const HDR_FX_ORDER: &[&str] = &[
     "hdr", "dolby_vision", "hdr_peak_brightness", "hdr_peak_nits", "hdr_black_level", "hdr_brightness",

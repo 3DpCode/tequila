@@ -215,6 +215,8 @@ pub enum Ours {
     PauseBars,
     /// The title's bars above and below its scenes.
     CutsceneBars,
+    /// Light from walls and floors is kept from more frames, and steadier (`render::renewed`): 0 the title's own way, 1 on.
+    SteadyLight,
     /// Threads that compile pipelines before play (0: all but two).
     PreloadWorkers,
     /// The light of the finished picture on a screen in HDR, times this.
@@ -379,7 +381,7 @@ impl Ours {
     /// What it is if nothing is chosen.
     pub const fn usual(self) -> &'static str {
         match self {
-            Self::DolbyVision => "off",
+            Self::DolbyVision | Self::SteadyLight => "off",
             Ours::PadFirstPerson | Ours::AntiLag2 => "off",
             Ours::Adapter => "Windows' choice",
             Ours::DarkTitle => "auto",
@@ -2322,6 +2324,15 @@ pub const SETTINGS: &[Setting] = &[
         SWITCH,
         When::Now,
         Some("LARP_CUTSCENE_BARS"),
+    ),
+    ours(
+        "steady_indirect_light",
+        "Steady indirect light",
+        "Keeps light reflected from walls and floors steady, so soft spots and dots do not flash with DLSS or while the camera turns. Turn it off if trees flicker, or if light or shade trails behind vehicles.",
+        Ours::SteadyLight,
+        SWITCH,
+        When::Start("the program for it is chosen before the pipelines are made"),
+        Some("LARP_STEADY_INDIRECT_LIGHT"),
     ),
     ours(
         "preload_workers",

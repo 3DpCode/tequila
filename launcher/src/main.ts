@@ -3284,6 +3284,17 @@ function syncPadMenu(): Promise<void> {
   return configQueue
 }
 
+/** The same for Steady Indirect Light, which the game's menu has too. */
+function syncSteadyLight(): Promise<void> {
+  configQueue = configQueue.then(async () => {
+    const chosen = await invoke<boolean | null>('sync_steady_light')
+    if (chosen === null) return
+    config.launch.steadyLight = chosen
+    if (tab === 'Settings') refreshSettingsViewPreservingFocus()
+  }).catch(error => setNotice(error, true))
+  return configQueue
+}
+
 /** A capture of the menu's combination from a controller is under way. */
 let padCapturing = false
 let padCaptureFailed = false
@@ -7507,6 +7518,7 @@ function wireEvents(): void {
   window.addEventListener('focus', () => {
     void refreshSettings()
     void syncPadMenu()
+    void syncSteadyLight()
     void refreshMfgStatus()
     void refreshDevModeTip()
     void lookForGame()
