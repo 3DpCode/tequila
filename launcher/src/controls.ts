@@ -219,7 +219,7 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'amdFoliageFix',
-    label: 'AMD Foliage Fix',
+    label: 'AMD Foliage Fix (RX 6000)',
     description: 'Reduces dark, jagged outlines around trees on AMD GPUs in Classic and Native. Tested on RX6000 series, support for 7000 and 9000 series is experimental. Changing this setting can rebuild shaders, turn it off if the driver crashes.',
     control: 'toggle',
   },
