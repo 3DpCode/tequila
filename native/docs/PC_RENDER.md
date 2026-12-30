@@ -540,6 +540,10 @@ budget used by `LocalRoom` remain under their existing controls.
 Set `LARP_MEMORY_GOVERNOR=0` or `off` before launch to disable both kernel queries and the additional pressure rules. Wine, unified memory,
 multi-node devices and unavailable or inconsistent counters retain the existing DXGI policy. A failed kernel call backs off for 30 seconds.
 
+The usage tiers of `pressure.rs` (`LARP_VRAM_GUARD=0`: none) are another matter, and count towards "trimmed under pressure" in the log as well. By the share of
+the budget in use they cut the unused mips to 48 MiB (tier 2, from 85 % on) and 16 MiB (tier 3, from 92 % on). Cards of 10 GiB and more keep to the limits
+above in tier 2: 85 % of 14 GiB leave 2 GiB free, and cut there the cache was emptied and filled in turns while neither DXGI nor the governor saw pressure.
+
 ## Views
 
 `views.rs`. The engine names a view by its number in one heap of its own; slot `n` of the card's heap is view `n`, written when the engine writes
