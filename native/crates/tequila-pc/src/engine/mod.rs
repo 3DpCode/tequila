@@ -128,6 +128,7 @@ mod update_profile;
 mod uploads;
 mod update_spin;
 mod vehicle_lod_distances;
+mod vehcontacts;
 mod vehfree;
 mod vehlock;
 pub mod view_angle;
@@ -319,6 +320,8 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     vehlock::install();
     // (Two loops of the engine's jobs in fewer cycles, on unless `LARP_TICK_4DCD=0`.)
     tick_4dcd::install(base);
+    // SAFETY: by contract.
+    unsafe { vehcontacts::install(crate::title::BUILD, base) };
     node_lock::install(crate::title::BUILD, base);
     node_wait::install(crate::title::BUILD, base);
     lock_retry::install(crate::title::BUILD, base);
