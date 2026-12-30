@@ -32,6 +32,9 @@ use super::space::{Space, Wants};
 use crate::d3d::err;
 use crate::title::get;
 
+#[path = "textures/spare.rs"]
+mod spare;
+
 pub(crate) const TARGET: u32 = 1;
 pub(crate) const DEPTH: u32 = 2;
 pub(crate) const UNORDERED: u32 = 4;
@@ -763,6 +766,8 @@ struct Cards {
     share_casts: bool,
     sizes: AllocationSizes,
     copies: Option<Copies>,
+    /// `LARP_PC_TARGET_SPARE=0`: none.
+    spares: Option<spare::Spares>,
 }
 
 /// A texture of the title's in a format and with flags of the card's.
@@ -1303,8 +1308,9 @@ impl Textures {
         let device: ID3D12Device10 = device.cast().map_err(err("the device is no ID3D12Device10"))?;
         let share_casts = on("LARP_PC_TEXTURES_CASTS");
         let copies = if on("LARP_PC_TEX_HITCH_OPT") { Copies::new(device.clone(), share_casts) } else { None };
+        let spares = if spare::Spares::wanted() { spare::Spares::new(&device) } else { None };
         Ok(Textures {
-            cards: Cards { stand_in, one_queue: false, device, share_casts, sizes: AllocationSizes::default(), copies },
+            cards: Cards { stand_in, one_queue: false, device, share_casts, sizes: AllocationSizes::default(), copies, spares },
             opt2: on("LARP_PC_TEXTURES_OPT2"),
             trackers: None,
             live: RwLock::new(Live { by_object: Map::default(), index: on("LARP_PC_TEXTURES_INDEX").then(Index::default) }),
@@ -1436,26 +1442,34 @@ impl Textures {
         let desc = |format: u32, flags: u32| description(&title, format, flags);
         // (Not the twins of depth, which are neither.)
         let near = |flags: u32| self.cards.one_queue && flags & (TARGET | DEPTH) != 0;
+        let clear = |format, flags, list: &[DXGI_FORMAT]| value.and_then(|v| clear_format(format, flags, list).map(|fmt| D3D12_CLEAR_VALUE { Format: fmt, Anonymous: v }));
+        let layout = |flags: u32| if near(flags) { D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON } else { D3D12_BARRIER_LAYOUT_COMMON };
         let create = |format, flags, list: &[DXGI_FORMAT]| {
-            let cv = value.and_then(|v| clear_format(format, flags, list).map(|fmt| D3D12_CLEAR_VALUE { Format: fmt, Anonymous: v }));
-            let layout = if near(flags) { D3D12_BARRIER_LAYOUT_DIRECT_QUEUE_COMMON } else { D3D12_BARRIER_LAYOUT_COMMON };
-            committed(&self.cards.device, &desc(format, flags), layout, list, cv.as_ref(), false)
+            committed(&self.cards.device, &desc(format, flags), layout(flags), list, clear(format, flags, list).as_ref(), false)
         };
         let copies = self.cards.copies.as_ref().filter(|_| flags == 0 && title.samples == 1);
         let original = desc(format, flags);
+        let spares = self.cards.spares.as_ref().filter(|_| flags & (TARGET | DEPTH | UNORDERED) != 0);
+        let spares = spares.map(|s| (s, spare::Recipe::new(original, layout(flags), list.clone(), clear(format, flags, &list))));
+        let ready = match (copies, &spares) {
+            (Some(copies), _) => copies.take(&original).map(|ready| (ready.resource, ready.bytes)),
+            (_, Some((spares, recipe))) => spares.take(recipe),
+            _ => None,
+        };
         let mut used = format;
         let mut prepared_bytes = None;
-        let mut made = match copies.and_then(|copies| copies.take(&original)) {
-            Some(ready) => {
+        let mut made = match ready {
+            Some((resource, bytes)) => {
                 // The producer received the size of this exact description on
                 // this device. Even a cache hit would take a read lock and hash it.
-                prepared_bytes = self.opt2.then_some(ready.bytes);
-                Ok(Some(ready.resource))
+                prepared_bytes = self.opt2.then_some(bytes);
+                Ok(Some(resource))
             }
             None => card::again(|| create(format, flags, &list), || self.give_back()),
         };
         // Never predict a cast list that was refused. The ordinary fallback below stays synchronous.
-        let refill = copies.filter(|_| matches!(made, Ok(Some(_))));
+        let as_asked = matches!(made, Ok(Some(_)));
+        let refill = copies.filter(|_| as_asked);
         if !matches!(made, Ok(Some(_))) && !casts.is_empty() {
             // Typeless shows as all of its family; only what other families read is lost.
             casts = Cow::Borrowed(&[]);
@@ -1470,6 +1484,10 @@ impl Textures {
         let own_bytes = prepared_bytes.unwrap_or_else(|| self.size(&title, used, flags));
         if let Some(copies) = refill {
             copies.request(original, own_bytes);
+        }
+        // (What the engine makes while it starts is one of a kind, or all of the kind at once.)
+        if let Some((spares, recipe)) = spares.filter(|_| as_asked && self.frame.load(Relaxed) >= REST_START) {
+            spares.ask(recipe, own_bytes);
         }
         let planes = if matches!(used, 19 | 44) { 2 } else { 1 };
         // (24-bit depth is copied to and from nothing else; the console has none.)
@@ -1545,6 +1563,9 @@ impl Textures {
     fn give_back(&self) {
         if let Some(copies) = &self.cards.copies {
             copies.release();
+        }
+        if let Some(spares) = &self.cards.spares {
+            spares.release();
         }
         if let Some(drops) = &self.drops {
             drops.drain();
@@ -2640,9 +2661,10 @@ impl Textures {
             in_place += usize::from(t.in_place.is_some());
             (n + 1, all + t.bytes())
         });
-        let ahead = self.cards.copies.as_ref().map_or_else(String::new, |copies| {
+        let mut ahead = self.cards.copies.as_ref().map_or_else(String::new, |copies| {
             format!("; {} copy destinations prepared, {} used", copies.made.load(Relaxed), copies.hits.load(Relaxed))
         });
+        ahead.extend(self.cards.spares.as_ref().map(spare::Spares::line));
         let leaving: u64 = self.idle.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(_, t)| t.bytes).sum();
         let held: Vec<_> = self.held.lock().unwrap_or_else(|e| e.into_inner()).iter().filter_map(|h| h.tex.upgrade()).collect();
         let held_bytes: u64 = held.iter().map(|t| t.bytes()).sum();
@@ -2712,7 +2734,7 @@ mod tests {
         pub(super) static MEANWHILE: std::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { std::cell::RefCell::new(None) };
     }
 
-    fn words(dimension: u32, width: u32, height: u32, depth: u32, mips: u32, format: u32, samples: u32, flags: u32) -> [u32; 14] {
+    pub(super) fn words(dimension: u32, width: u32, height: u32, depth: u32, mips: u32, format: u32, samples: u32, flags: u32) -> [u32; 14] {
         [dimension, 0, 0, 0, width, 0, height, depth | mips << 16, format, samples, 0, 0, flags, 0]
     }
 
@@ -2998,7 +3020,7 @@ mod tests {
     }
 
     /// Observe the actual COM destruction, including the resources behind depth planes.
-    fn watch_release(resource: &ID3D12Resource, send: &Sender<ThreadId>) {
+    pub(super) fn watch_release(resource: &ID3D12Resource, send: &Sender<ThreadId>) {
         unsafe extern "system" fn released(data: *mut std::ffi::c_void) {
             // SAFETY: the one-shot callback owns the registered sender.
             let send = unsafe { Box::from_raw(data.cast::<Sender<ThreadId>>()) };

@@ -301,6 +301,36 @@ The log's line `textures:` has how many depth textures have twins, their MiB (`t
 was given up and is held yet. `LARP_PC_LAZY_DEPTH_TWINS=0` makes the twins with their texture, as before; `LARP_PC_IDLE_TEX_EVICT=0` lets nothing go
 for want of memory.
 
+### Targets made ahead
+
+The title has a set of shadow maps for its lamps, in a handful of sizes from 128 to 1024 texels with one, three or six slices, and first draws into one
+when a lamp comes near: some 240 of them in a benchmark's flight through the city, and none is given up on the way. Its texture was made then, by the
+thread that records. That takes a tenth of a millisecond as a rule, but in 77 benchmark logs 76 of 19,573 textures made after the start took 5 ms and
+more, 87 at the most. They were 1,338 ms together, 55 of them with 981 ms for lamps, and most came alone.
+
+So one or two *unused* textures of each such description lie ready (`textures/spare.rs`). Whoever needs one takes it, and the thread `pc-target-spares`
+makes up for it; a stall of Windows' is that thread's then. Nothing was ever recorded with them: they are what would have been made, with the same
+description, castable formats and clear value to the bit, in the same layout, and empty. Nothing that was given up comes back as one, so there is no rule
+about what is in them, and one that is not wanted can go without a word to the card. One that was taken is a texture like any other and waits for its
+frames in the end. A taker never waits: if none fits or somebody has the lock, it makes its texture itself, as before.
+
+* **What comes again**: a square depth texture of up to 1024 texels after the first, anything else the card writes after the second. Nothing counts in
+  the first 600 frames, in which the game makes what it has for good.
+* **How many**: two of up to 1 MiB, one of a larger one, and none that would take more than a third of the limit. The limit is 24 MiB, 6 on a card that
+  gives us 10 GiB or less, 2 when memory is short, and nothing when it is short with no room left or was refused (`limit::copies_full`).
+* **How long**: a minute after the last request, or five seconds when another one needs the place. All go at once before memory that was refused is asked
+  for again.
+
+The twins of depth textures are not among them. A flight makes some twenty, and none took 5 ms in the 36 logs that tell of them.
+`LARP_PC_TARGET_SPARE=0`: every target is made when it is needed. The line `textures:` says how many were made ahead, how many of them were used and what lies ready; a slow one that
+was made ahead has `ahead=true` in its own line and is not in `making the engine's textures`.
+
+In a test program that makes the lamps' sizes in clusters (RTX 4080, three runs of 4,520 textures each way, on a PC that was busy with other work, which
+made each of them slower than in play), nine of ten came from the reserve. The recording thread waited 5.9 s in place of 48.7 for all of them, and 287
+in place of 2,657 took 5 ms and more, most of them those the reserve did not have. What lay ready for all seven sizes was 13 MiB. More than two of a
+size gained little (94 % from the reserve with three, 95 % with four). In the game it is not measured. The logs have about two slow lamps
+in three runs, so expect a single long frame less now and then, and the same rate (`textures/spare_tests.rs`, `what_a_lamp_costs`).
+
 ### What the processor reads
 
 The game's code reads a few textures the card draws (the exposure, what lies under the crosshair, a map's tiles, the water's heights). Those it lays out in
@@ -1547,6 +1577,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_PRELOAD_ALL=1` | as many pipelines as there is memory for are made ahead, and stay; what is left when play begins goes on one by one |
 | `LARP_PC_PRELOAD_LIMIT=<n>` | the same for `n` altogether (`auto`: as without it) |
 | `LARP_PC_PRELOAD_WAIT=0` | the game begins at once. Without it, it begins when what is made ahead is there, at most 75 seconds later, behind the window with "Play now" |
+| `LARP_PC_TARGET_SPARE=0` | no texture the card draws into is made ahead: the recording threads make each when they need it ("Targets made ahead") |
 | `LARP_PC_RENDER_PIPELINES=<n>` | so many pipeline states stay at the most, whatever memory the PC has (few of them: a test of taking away and making again) |
 | `LARP_CARD_BUDGET_MB=<n>` | the game takes no more of the card's memory than this (4096, 6144, 8192, 10240, 12288) |
 | `LARP_RRB=1` | textures of the files that the card has no room for lie in the PC's memory |
