@@ -42,6 +42,7 @@ mod driver_profile;
 pub(crate) mod startup_profiles;
 pub(crate) mod created;
 pub mod desc;
+mod detile_eh;
 pub(crate) mod dlss;
 mod dlss_inputs;
 mod dlss_resets;
