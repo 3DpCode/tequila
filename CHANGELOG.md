@@ -16,6 +16,7 @@
 - **Less processor work per draw (native version, #398, #399, #404):** looks up a draw's bindings directly in the place of a binary search, hashes short keys in place, and compares buffers with AVX-512 on processors that have it (`LARP_PC_AVX512=0` goes back to AVX2). The picture is the same. (By **Sebastiannnnnnnnnnnnnnnn**.)
 
 ### Map, Input, Mods & Launcher
+- **Idle power saver notices the mouse on maps and menus (#71):** with Native's paused-game saver enabled, cursor movement, wheel turns and DualSense touchpad map movement count as activity. F9 and F10 say when the resulting 5 FPS is intentional. (By **Kole**.)
 - **Exit Game asks the game's own "QUIT GAME?" (native version, `Ememas07#69`):** the Exit Game row in the pause menu opens the game's own question instead of Tequila's, and the second Exit row under Game is hidden while it does. Where the game's question cannot be opened, or a yes to it would not end the game, Tequila asks as before and the row under Game stays. `LARP_EXIT_GAME=0` still leaves the menu as the console has it. (By **albiiced**.)
 - **VISE packages stay whole (#427):** the Mod Manager installs a `packages/<id>/` folder with a `vise.mod.json` as it is, for Classic and Native, in the place of spreading its scripts and plugins over the shared folders. (By **albiiced**.)
 - **No second copy of VISE Runner (#428):** where VISE Runner is in the library, a mod that brings its own copies of those files is installed without them, and the Mod Manager says how many it left out. (By **albiiced**.)
