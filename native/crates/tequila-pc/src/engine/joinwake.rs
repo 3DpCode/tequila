@@ -316,6 +316,12 @@ pub(super) fn unmodified_events(base: usize) -> bool {
         && super::image::matches(base, WAIT_THUNK, &WAIT_THUNK_BYTES)
 }
 
+/// Includes the flag store and SetEvent call at +0x4da42a7, before the
+/// futex takes over the entire function, and the final retry's destination.
+pub(super) fn retail_worker_calls(base: usize) -> bool {
+    unmodified_events(base) && super::image::matches(base, POOL_POP, &POOL_POP_BYTES)
+}
+
 unsafe extern "C" fn wait_entered(regs: *mut Regs) {
     if !ACTIVE.load(Relaxed) {
         return;

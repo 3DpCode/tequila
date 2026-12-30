@@ -45,6 +45,7 @@ pub mod hud_width;
 mod image;
 mod indirect_mesh;
 mod interior_bounds;
+mod job_wake;
 mod jobpool;
 mod joinwake;
 mod kind_lookup;
@@ -222,10 +223,14 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         small::install(base, hooks)?;
         // (It compares the places the next one changes.)
         joinwake::install(crate::title::BUILD, base);
+        let look_before_wait = job_wake::requested(base);
         jobs::install(base)?;
         // (An optional fix: where something else changed this place first, the code is left as it is.)
         if let Err(error) = requests::install(base) {
             tracing::warn!(%error, "the engine: skipping the emptied-request guard");
+        }
+        if look_before_wait {
+            job_wake::install(base);
         }
         object_room::install(base)?;
         distance_start = draw_distance::install(base, hooks)?;

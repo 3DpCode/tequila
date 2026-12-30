@@ -584,6 +584,18 @@ passed on, a little lower where there are few processors. What the engine's arit
 nothing. The process asks for waits as short as a millisecond, for its own pixels, and for full speed behind other windows. With `record_side` the
 engine's threads that record and send the drawing are as important as those of its jobs.
 
+`engine/job_wake.rs` helps with short handoffs after a worker has cleared its awake flag and retried its local queue.
+With at least 16 processors available to frame threads, pool 0 can watch that flag before entering the normal address wait.
+The producer can claim the worker while it is still running and skip the Windows wake. The first empty retry in each
+world frame and retries more than 200 µs apart get no extra polling. Each later look lasts at most the previous interval,
+within a shared time budget for that worker in that frame. Workers 0 through 7 get 200, 200, 100, 100, 50, 30, 20 and
+10 µs respectively. The clock is sampled every 16 pauses. Ready work in the linked pool goes straight to the usual recheck.
+
+Set `LARP_JOB_WAKE=0` or `off` to restore the original retry and keep Native's normal queue polling and futex.
+The extra look also stays off for kernel events (`LARP_JOB_FUTEX=0`), shared efficiency cores, explicit
+`LARP_PC_JOB_LOOK` or `LARP_PC_JOB_ADAPTIVE` settings, `LARP_PC_JOB_OPT=0`, `LARP_PC_FUTEX_OPT=0` and
+`LARP_SYSDEP_LINKED_RECHECK=0`.
+
 `system/naps.rs`. The engine's sleeps and waits of one or two milliseconds go by a timer of each thread's own (`LARP_SHORT_SLEEP_HIRES=0`: by Windows'),
 so do the mixer's of up to ten (`LARP_AUDIO_PACER_HIRES=0`). While a save loads, the main thread's sleeps between two looks are set to 800 microseconds
 (`LARP_LOAD_POLL_US`), and at the hand-over of each tick of the loading screen the main thread and the render thread wake each other
