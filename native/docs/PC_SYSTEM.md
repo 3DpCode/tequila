@@ -217,6 +217,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | `joinwake`, `update_spin` | the update thread wakes workers before it waits for their jobs, and looks a moment longer before it sleeps (below) |
 | `textures` | streaming of textures names files and levels instead of memory |
 | `small` | the upscaler there is only on the console; a limit on how far the camera turns in a frame; how far reflected light reaches at the finest quality; the limit on how far apart the light's probes are, which the engine overwrote (after "ultra" every other quality was dark, dotted and slow); the dark edges when aiming |
+| `tick_world` | Finish short runs of 32-byte records with the sort key held in registers. While combining child bounds, request the cache line for a box four places ahead. Set `LARP_TICK_WORLD=0` to leave both functions unchanged. |
 | `budget` | room for the back buffers of this output |
 | `rain_range` | the ground's fog jumped in the rain |
 | `first_person`, `view_angle`, `crowds`, `effects` | what the player's settings ask for |
@@ -796,6 +797,7 @@ have to stay as they are. Everything else in the log says it in its own.
 | The trainer's places against the exe | the same, `--ignored every_place_is_the_programs` |
 | Record pool and map instances against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `cargo test -p tequila-pc --lib engine::title_cap_eh engine::map_instances_eh -- --test-threads=1 --include-ignored --nocapture`: the title's own layout, hiding, moving and fire functions run on private copies; the last one says what the hooks cost |
 | The program made from the exe | the same, `--ignored the_games_exe_becomes` |
+| World sort and child bounds | With `TEQUILA_TEST_PROGRAM=<exe>`, run `cargo test --release --locked -p tequila-pc --lib engine::tick_world -- --test-threads=1 --include-ignored --nocapture`. Compares isolated calls with the original code and times both on the same inputs. The join still waits for both graphs when required. |
 | The saves' files | `TEQUILA_TEST_SAVES=<a copy of a configuration's folder>`, `--ignored the_saves_there_are` |
 | Direction weights | Set `TEQUILA_TEST_PROGRAM` to the retail 1.0.2.1 exe. From `native/`, run `cargo test --locked -p tequila-pc --lib engine::tick_4da0:: -- --include-ignored --nocapture --test-threads=1`. The comparisons and timings use the retail routine and a patched copy with synthetic inputs. |
 | The imports against the exe | `TEQUILA_TEST_PROGRAM=<exe>`, `--ignored the_program_asks_for` |
