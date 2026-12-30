@@ -199,6 +199,9 @@ pub(super) fn invalidate_look_cache() {
 pub(super) fn look() {
     static CACHE: OnceLock<bool> = OnceLock::new();
     let cache = *CACHE.get_or_init(|| super::dlss_inputs::says("LARP_PC_CARD_POLL_CACHE"));
+    if cache && super::budget_news::came(adapter) {
+        invalidate_look_cache();
+    }
     // Apply changes to the player's limit and run the pressure and RR policies every frame, even on a cache hit.
     let now = Instant::now();
     let memory = LOOK_CACHE.poll(now, cache, || memory_of(DXGI_MEMORY_SEGMENT_GROUP_LOCAL)).map(limited);
@@ -361,8 +364,8 @@ fn state(gone: Option<windows::core::Error>, memory: impl FnOnce() -> Option<[u6
     memory().map_or("the card does not say what memory it has".into(), |[used, room]| format!("the card's device is there and has {} of {} MiB", used >> 20, room >> 20))
 }
 
-/// What this process has of one kind of memory, and what Windows gives it.
-fn memory_of(kind: DXGI_MEMORY_SEGMENT_GROUP) -> Option<[u64; 2]> {
+/// The card as Windows knows it, once there is one.
+fn adapter() -> Option<&'static IDXGIAdapter3> {
     static ADAPTER: OnceLock<Option<IDXGIAdapter3>> = OnceLock::new();
     let device = &get()?.device;
     // SAFETY: plain creations and questions.
@@ -370,9 +373,14 @@ fn memory_of(kind: DXGI_MEMORY_SEGMENT_GROUP) -> Option<[u64; 2]> {
         let factory: IDXGIFactory4 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)).ok()?;
         factory.EnumAdapterByLuid(device.GetAdapterLuid()).ok()
     });
+    adapter.as_ref()
+}
+
+/// What this process has of one kind of memory, and what Windows gives it.
+fn memory_of(kind: DXGI_MEMORY_SEGMENT_GROUP) -> Option<[u64; 2]> {
     let mut said = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
-    // SAFETY: as above.
-    unsafe { adapter.as_ref()?.QueryVideoMemoryInfo(0, kind, &mut said) }.ok()?;
+    // SAFETY: a plain question.
+    unsafe { adapter()?.QueryVideoMemoryInfo(0, kind, &mut said) }.ok()?;
     Some([said.CurrentUsage, said.Budget])
 }
 
@@ -676,6 +684,28 @@ mod tests {
         assert_eq!(second, Some([2, 8]));
         assert_eq!(cache.poll(now, true, || Some([3, 8])), Some([3, 8]));
         assert_eq!(cache.poll(now, true, || panic!("already refreshed")), Some([3, 8]));
+    }
+
+    /// Another program takes 3 GiB a moment after a frame has asked. With the news the next frame knows; without, the one 50 ms later does.
+    #[test]
+    fn news_of_the_room_reaches_the_next_frame_and_costs_one_question() {
+        let start = Instant::now();
+        let run = |news: bool| {
+            let (cache, mut asked, mut knew) = (LookCache::default(), 0, None);
+            for ms in (0..100u64).step_by(10) {
+                if news && ms == 10 {
+                    cache.invalidate();
+                }
+                let room = if ms == 0 { 8 } else { 5 };
+                let said = cache.poll(start + Duration::from_millis(ms), true, || { asked += 1; Some([4, room]) });
+                if said == Some([4, 5]) {
+                    knew.get_or_insert(ms);
+                }
+            }
+            (knew, asked)
+        };
+        assert_eq!(run(true), (Some(10), 3)); // at 0, 10 and 60 ms
+        assert_eq!(run(false), (Some(50), 2)); // at 0 and 50 ms
     }
 
     #[test]

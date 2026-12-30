@@ -24,6 +24,7 @@ mod ahead;
 mod asked;
 pub mod bindings;
 mod broken;
+mod budget_news;
 pub(crate) mod buffers;
 pub(crate) mod busy;
 mod cached;
