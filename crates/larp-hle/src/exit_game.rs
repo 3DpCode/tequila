@@ -100,33 +100,9 @@ unsafe fn put(base: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn has_native_quit_plugin(root: &std::path::Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(root.join("plugins")) else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("NativeQuit.asi"))
-            && entry.path().is_file()
-    })
-}
-
 fn native_quit_installed() -> bool {
-    let mut roots = Vec::with_capacity(3);
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            roots.push(dir.to_path_buf());
-            if let Some(parent) = dir.parent() {
-                roots.push(parent.to_path_buf());
-            }
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        roots.push(cwd);
-    }
-    roots.iter().any(|root| has_native_quit_plugin(root))
+    // SAFETY: querying a loaded module by its basename does not alter process state.
+    !unsafe { windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(windows_sys::w!("NativeQuit.asi")) }.is_null()
 }
 
 fn wanted_for(value: Option<&str>, has_native_quit: bool) -> bool {
@@ -176,7 +152,7 @@ unsafe fn install_if_with_reason(wanted: bool, skipped_for_native_quit: bool, bl
     if !wanted {
         if skipped_for_native_quit {
             return tracing::info!(
-                "pause menu: no Exit Game (NativeQuit.asi detected; set LARP_EXIT_GAME=1 to force)"
+                "pause menu: no Exit Game (NativeQuit.asi loaded; set LARP_EXIT_GAME=1 to force)"
             );
         }
         return tracing::info!("pause menu: no Exit Game (LARP_EXIT_GAME=0)");
@@ -310,14 +286,15 @@ mod tests {
         assert!(wanted_for(Some("1"), true));
         assert!(wanted_for(Some("true"), true));
 
+        // A plugin file on disk alone must not hide the game's built-in row.
         let tmp = std::env::temp_dir().join(format!("larp_hle_nq_test_{}", std::process::id()));
         let plugins = tmp.join("plugins");
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&plugins).unwrap();
-        assert!(!has_native_quit_plugin(&tmp));
-        std::fs::write(plugins.join("NativeQuit.asi"), b"").unwrap();
-        assert!(has_native_quit_plugin(&tmp));
+        std::fs::write(plugins.join("NativeQuit.asi"), b"not a loaded module").unwrap();
+        assert!(!native_quit_installed());
         let _ = std::fs::remove_dir_all(&tmp);
+
     }
 
     #[test]
