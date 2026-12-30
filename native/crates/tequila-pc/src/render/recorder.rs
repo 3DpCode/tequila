@@ -4,6 +4,7 @@
 //! context ([`super::engine`]), compares it with what its list has, and sets what differs. The engine's bits say only which of its tables
 //! changed; everything else is read again each time, so nothing can be forgotten because a bit was missed.
 //! `LARP_PC_RECORDER_STATE_DEDUP=0` replays the list's setters for every draw and dispatch, including root arguments.
+//! `LARP_PC_GBUFFER_FAST=0` puts a draw's own table together without asking memory for what it names first ([`super::gbuffer_fast`]).
 //! `LARP_PC_RECORD_OPT=0` uses the general descriptor walk for transient tables and searches each entry's overlap copies separately.
 //! `LARP_PC_RECORDER_OPT=0` restores the general transient word walk, indirect address queries and locked padding diagnostics.
 //! `LARP_PC_RECORDER_V2=0` restores the original flag, target, table and root argument walks.
@@ -1164,6 +1165,8 @@ pub(crate) struct Recorder {
     word_copies: Vec<(u32, u32)>,
     run_copies: Vec<(u32, overlap::Instead)>,
     stamps: u64,
+    /// What a table names is asked of memory ahead ([`super::gbuffer_fast`]).
+    gbuffer_fast: bool,
     fixed: Fixed,
     vertices: [D3D12_VERTEX_BUFFER_VIEW; 16],
     vertex_count: usize,
@@ -1373,6 +1376,7 @@ impl Recorder {
             word_copies: Vec::new(),
             run_copies: Vec::new(),
             stamps: 0,
+            gbuffer_fast: super::gbuffer_fast::on(),
             fixed: Fixed::default(),
             transfers: 0,
             vertices: Default::default(),
@@ -3392,6 +3396,16 @@ impl Recorder {
                     c.record = 0;
                     c.known = false;
                 }
+            }
+            if self.gbuffer_fast {
+                super::gbuffer_fast::gather(&r.engine, &r.views, self.ctx, pipe, layout, |entry, record| {
+                    if let Some(c) = t.cells.get_mut(entry as usize) {
+                        c.record = record;
+                        c.known = false;
+                    }
+                });
+                self.tally.tables += 1;
+                return;
             }
             let (counts, mut lines) = layout.lines();
             let persistent = if r.prefetch_views { self.views_base.unwrap_or_else(|| get(r.engine.views)) } else { 0 };

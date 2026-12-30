@@ -1223,6 +1223,23 @@ impl Views {
         self.places.of(place)
     }
 
+    /// The view of a persistent place is looked at soon ([`super::gbuffer_fast`]): has the processor fetch what [`Self::bytes`], [`Self::word`],
+    /// [`Self::shift`] and [`Self::is_coming`] read, and what a copy of it is made from (`shown`: it is no view of constants, which need neither).
+    #[inline]
+    pub(super) fn soon(&self, place: u32, shown: bool) {
+        use super::gbuffer_fast::soon;
+        let slot = self.of(place);
+        let at = slot as usize;
+        soon(self.va_of.as_ptr().wrapping_add(at));
+        soon(self.short_of.as_ptr().wrapping_add(at));
+        if shown {
+            soon(self.shift_of.as_ptr().wrapping_add(at));
+            soon(self.waits.as_ptr().wrapping_add(at));
+            // (A handle is no more than a number to us. NVIDIA's is the descriptor's address; where a driver's is not, this asks in vain.)
+            soon(self.plain.at(slot).ptr as *const u64);
+        }
+    }
+
     /// Nerr beef-71 19a856a (GPL-3.0-or-later). A ready table may borrow its
     /// descriptor. Resolve that slot once and honour the same upload wait as slot_of.
     #[inline]

@@ -2743,6 +2743,9 @@ fn rows_whose_address_nobody_has_stay_with_the_card() {
 #[path = "device_tests.rs"]
 mod device;
 
+#[path = "gbuffer_fast_tests.rs"]
+mod gbuffer_fast;
+
 #[path = "hooks_tests.rs"]
 mod hooks;
 
