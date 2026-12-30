@@ -613,6 +613,14 @@ it took. `LARP_PC_NO_DROP_ONCE=0` lets the budget apply to every draw in the wor
 The recorders of the engine's threads share no counts: each has its own and hands them in when a list ends. Adding to a shared one from eight threads
 at each draw cost a third of the frame.
 
+Indirect draws and mesh dispatches already use the title's buffer and offset in `Recorder::indirect`. They need no staging copy or extra
+transition. Only compute dispatches that need splitting or pairing use the private arguments in `parts.rs`.
+
+At the per-instance mesh call (`+0x6b7d6`), `engine/indirect_mesh.rs` can pass a final CPU count to the same recorder through `draw_mesh`.
+It reads a record only if the phase waited for the batch's owner and the address names a whole record in that batch's CPU array.
+Only `(x, 1, 1)` with `1 <= x <= 65535` becomes a direct dispatch. Empty records still reach the recorder for pending state and barriers.
+GPU-culled batches, rings, tessellation and any uncertain counts keep the original indirect path.
+
 Corner cases that are the console's: rectangles are three corners (`Rectangles`), fans and quads use the engine's own index buffers, a part of
 each quad of pixels is drawn by the program's own form for it (stage `Quad`).
 
@@ -1443,6 +1451,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 
 | switch | |
 |---|---|
+| `LARP_INDIRECT_MESH=0` | Leave the per-instance mesh call untouched at startup. `off` also restores indirect execution for all batches. |
 | `LARP_PC_RENDER_PACK=<file>` | the finished programs, with the list of the engine's pipelines beside them (`.pipelines`); without it `render.pack` beside the program |
 | `LARP_PC_RENDER_COMPILE=<threads>` | compiles every pipeline that is not kept yet, and ends; the title does not run |
 | `LARP_PC_RENDER_PREPARE=0` | the start does not look whether pipelines are missing, and compiles none before play |

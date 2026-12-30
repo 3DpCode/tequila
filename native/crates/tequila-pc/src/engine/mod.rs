@@ -42,6 +42,7 @@ mod hand_over;
 mod hotspots;
 pub mod hud_width;
 mod image;
+mod indirect_mesh;
 mod interior_bounds;
 mod jobpool;
 mod joinwake;
@@ -199,6 +200,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         packed_bvh::install(crate::title::BUILD, base);
         pt_plants::install(crate::title::BUILD, base);
         ray_scene::install(crate::title::BUILD, base);
+        indirect_mesh::install(base);
         far_objects::install(crate::title::BUILD, base);
         steady_reflections::install(crate::title::BUILD, base);
         phone_exposure::install(crate::title::BUILD, base)?;
