@@ -52,6 +52,8 @@ static ROWS: [AtomicUsize; MAX_ACTIONS] = [const { AtomicUsize::new(0) }; MAX_AC
 static ROW_COUNT: AtomicUsize = AtomicUsize::new(0);
 static LABEL: AtomicUsize = AtomicUsize::new(0);
 static LAST_ASKED: Mutex<Option<Instant>> = Mutex::new(None);
+/// The row's actions when Tequila asked instead: the press's other action is not to open Settings behind the question.
+static ASKED_ROW: [AtomicUsize; MAX_ACTIONS] = [const { AtomicUsize::new(0) }; MAX_ACTIONS];
 
 /// Hooks the buttons and hides the game's own "Exit" row, which the game asks about before a page of the menu shows ours.
 ///
@@ -114,9 +116,16 @@ pub(super) fn arm(scene: &Scene) {
 /// The page that was read is gone.
 pub(super) fn disarm() {
     ROW_COUNT.store(0, Release);
-    for slot in &ROWS {
+    for slot in ROWS.iter().chain(&ASKED_ROW) {
         slot.store(0, Release);
     }
+}
+
+/// Whether `button` is the other action of the press Tequila just asked about.
+fn same_press_as_asked(button: usize) -> bool {
+    button != 0
+        && ASKED_ROW.iter().any(|slot| slot.load(Acquire) == button)
+        && LAST_ASKED.lock().is_ok_and(|last| last.is_some_and(|t| t.elapsed() < SAME_PRESS))
 }
 
 /// Our row cannot ask the game's question: the game's own row has to stay reachable.
@@ -147,7 +156,10 @@ fn is_ours(base: usize, button: usize, actions: &[usize], label: usize) -> bool 
 
 /// Whether a press on our row is to be left to the game, whose hooked button then asks.
 pub(super) fn takes_the_press() -> bool {
-    let base = BASE.load(Acquire);
+    takes(BASE.load(Acquire))
+}
+
+fn takes(base: usize) -> bool {
     let (actions, count) = live_actions();
     let label = LABEL.load(Acquire);
     let live = &actions[..count];
@@ -205,8 +217,23 @@ unsafe extern "system" fn activated(button: usize, context: usize, inputs: usize
     // SAFETY: the detour's copy of the title's function.
     let original = unsafe { std::mem::transmute::<usize, Activate>(ORIGINAL.load(Acquire)) };
     let base = BASE.load(Acquire);
+    // SAFETY: the function's bytes were compared before the hook went in.
+    let transition = unsafe { std::mem::transmute::<usize, Transition>(base + TRANSITION) };
+    // SAFETY: the game is calling us about this button, with these arguments.
+    unsafe { confirmed(base, [button, context, inputs, fourth], transition, original, crate::panels::leave::open) }
+}
+
+/// [`activated`] with the game's functions, and `instead` to ask Tequila's question.
+///
+/// # Safety
+/// As [`ask`], for any button of the game's.
+unsafe fn confirmed(base: usize, [button, context, inputs, fourth]: [usize; 4], transition: Transition, original: Activate, instead: impl FnOnce()) -> usize {
     let (actions, count) = live_actions();
     let label = LABEL.load(Acquire);
+    if inputs as u32 & CONFIRM != 0 && same_press_as_asked(button) {
+        tracing::info!(button = format_args!("{button:#x}"), "pause menu entries: native_exit ignoring the row's other action after Tequila asked");
+        return 1;
+    }
     if inputs as u32 & CONFIRM == 0 || REFUSED.load(Acquire) || !is_ours(base, button, &actions[..count], label) {
         // SAFETY: with what it was called with.
         return unsafe { original(button, context, inputs, fourth) };
@@ -225,15 +252,16 @@ unsafe extern "system" fn activated(button: usize, context: usize, inputs: usize
         *last = Some(now);
     }
     tracing::info!(button = format_args!("{button:#x}"), page = format_args!("{page:#x}"), "pause menu entries: native_exit asking QUIT GAME?");
-    // SAFETY: the function's bytes were compared before the hook went in.
-    let transition = unsafe { std::mem::transmute::<usize, Transition>(base + TRANSITION) };
-    // SAFETY: the game is calling us about this button.
+    // SAFETY: by contract.
     unsafe {
         ask(button, context, inputs, fourth, transition, original, || {
             tracing::warn!("pause menu entries: the game has no QUIT GAME? here; Tequila asks instead");
             REFUSED.store(true, Release);
             give_up();
-            crate::panels::leave::open();
+            for (slot, action) in ASKED_ROW.iter().zip(actions.into_iter().take(count).chain(std::iter::repeat(0))) {
+                slot.store(action, Release);
+            }
+            instead();
         })
     }
 }
@@ -253,6 +281,17 @@ mod tests {
         // SAFETY: `ask` hands over a name of its own.
         ASKED.set(Some((unsafe { name.read() }, page, inputs)));
         ANSWER.get()
+    }
+
+    /// What our row does is one for all.
+    static ALONE: Mutex<()> = Mutex::new(());
+
+    fn alone() -> std::sync::MutexGuard<'static, ()> {
+        let guard = ALONE.lock().unwrap_or_else(|e| e.into_inner());
+        disarm();
+        REFUSED.store(false, Release);
+        *LAST_ASKED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        guard
     }
 
     /// What the button would do while it runs.
@@ -303,6 +342,47 @@ mod tests {
         assert_eq!(button[NAME / 8], 0x7878);
     }
 
+    /// The row is a copy of Settings', with two actions that the game runs one after the other on one press.
+    #[test]
+    fn once_refused_the_rows_second_action_does_not_open_settings() {
+        let _alone = alone();
+        let base = 0x10_0000;
+        let mut label = [0u64; 64];
+        label[0] = (base + TEXT_WIDGET) as u64;
+        label[0x198 / 8] = u64::from(EXIT_LABEL);
+        let mut buttons = [[0u64; 16]; 2];
+        for button in &mut buttons {
+            button[0] = (base + BUTTON_ACTION) as u64;
+            button[PAGE / 8] = 0x1111;
+            button[NAME / 8] = 0x7878;
+        }
+        let [first, second] = buttons.each_mut().map(|button| button.as_mut_ptr() as usize);
+        LABEL.store(label.as_ptr() as usize, Release);
+        ROWS[0].store(first, Release);
+        ROWS[1].store(second, Release);
+        ROW_COUNT.store(2, Release);
+        let asked = Cell::new(0);
+        // SAFETY: the test's own memory and functions.
+        let run = |button, inputs| unsafe { confirmed(base, [button, 2, inputs, 4], transition, original, || asked.set(asked.get() + 1)) };
+        assert!(takes(base));
+
+        ANSWER.set(NOT_TAKEN);
+        RAN.set(None);
+        assert_eq!(run(first, 8), 1);
+        assert_eq!((asked.get(), RAN.get()), (1, None), "Tequila asks");
+        assert_eq!(run(second, 8), 1);
+        assert_eq!((asked.get(), RAN.get()), (1, None), "Settings open behind the question");
+
+        assert!(!takes(base), "the next press is Tequila's from the start");
+        run(second, 0);
+        assert!(RAN.get().is_some(), "what is no press stays the game's");
+        disarm();
+        RAN.set(None);
+        run(second, 8);
+        assert!(RAN.get().is_some(), "on another page the memory may be any button's");
+        REFUSED.store(false, Release);
+    }
+
     #[test]
     fn the_numbers_are_those_of_their_names() {
         let hash = |text: &str| {
@@ -338,6 +418,7 @@ mod tests {
 
     #[test]
     fn nothing_is_left_to_the_game_before_a_page_was_read() {
+        let _alone = alone();
         assert!(!takes_the_press());
     }
 }
