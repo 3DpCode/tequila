@@ -1037,6 +1037,47 @@ the 32-list threshold on the last job of a wave and when the renderer predicts t
 What this brought: the frames of a still camera follow each other within 0.1 ms (2.3 to 2.8 ms before), and computing beside the graphics works
 (50 frames a second at the beach against 47 without, with five recording threads instead of eight).
 
+### Calls that take long
+
+`ExecuteCommandLists` takes some 40 us. In 77 runs of the benchmark (RTX 4080, 12-28 to 12-30) `handing lists over` was in 47 of 399 long frames with 461 ms
+together, 54.7 ms at the most. The guess was that a heap is brought to the card in the first call behind its making. It is not:
+
+| First call behind (RTX 4080, driver 621.14, on a busy PC: some ten other programs had the card too, so go by the middle) | Middle | Longest |
+|---|---|---|
+| nothing new | 0.07 to 0.13 ms | 10.6 ms |
+| 16 heaps of 1 MiB, or one of 32 MiB for textures, used in the lists or not | 0.07 to 0.09 ms | 31.1 ms, one of 600 |
+| 510 textures, as the world's first frame makes them, with noughts in them or not | 0.05 to 0.11 ms | 2.4 ms |
+| 600 heaps another queue has just shown in a buffer | 0.09 ms | 0.24 ms |
+| anything, while two threads make and drop heaps and textures | 0.07 to 0.12 ms | 15.0 ms |
+| **200 compute pipelines no list had before** | **0.99 ms** | **57.0 ms** |
+| the same list again | 0.11 ms | 0.40 ms |
+| **200 graphics pipelines no list had before** (smaller programs) | **0.33 ms** | **41.0 ms** |
+| the same list again | 0.11 ms | 1.7 ms |
+
+`CreateHeap` and `CreateCommittedResource` come back when the memory is there, so it is they that take long (up to 0.47 s for 16 heaps here). There is
+nothing of that to do ahead of a call, and nothing is.
+
+The logs of those runs fit that. The frames with much of it (all calls of a frame together) are of three kinds, but for two of 22 and 35 ms:
+
+* **The world's first frame**, in 76 runs of 77: 12.7 to 34.4 ms go into handing lists over, 18.7 in the middle. In the second or so around it 800 to 1,430
+  pipelines are drawn with for the first time (`pipelines: <n> objects` before and after). Players' logs have up to 94 ms in such a frame.
+* **The first seconds in the city**: 24 to 56 ms in ten frames, each with 140 to 1,250 new pipelines in the one to three seconds around it. (Heaps are made
+  then too, up to 1.3 GiB in that time. The logs alone do not tell the two apart, the table does.)
+* **In the middle of a flight**: four of 27 to 31 ms with 8 to 18 new pipelines, and around three of them no heap for buffers was made at all. Not explained.
+  "A present that takes long" below looks the same: 13 to 41 ms in the driver's kernel part, whoever calls.
+
+So what is worth trying is to hand pipelines over once before a frame needs them. NVIDIA's driver leaves out what it sees is empty: a list with
+`SetPipelineState` and `Dispatch(0, 0, 0)` for each changed nothing (0.79 ms). `ExecuteIndirect` with a count of nought in a buffer of the card's does it, on
+another queue: the first call behind it took 0.14 ms for the 200 compute pipelines and 0.15 for the graphics ones, 0.31 at the most, and the time went to the
+call that warmed (1.0 and 0.5 ms). A queue that worked meanwhile was not held up (0.17 ms against 0.16). **That is not built.** It belongs where a start asks
+for the pipelines of earlier runs (`start.rs`, behind `programs.ahead(&before, 0)`). Each state has to be set with `Made::set`, for two threads that set a new
+one at once have brought the driver down. Nobody has tried it in the game, or on a card of another maker.
+
+`submit_warm_eh.rs` notes what was made since the call before and meanwhile. A call of 5 ms or more has a line (the first 64): the lists and the queue, how
+much of it went before the driver had them, for how much of the time the thread was running, and how much memory was new. The line `lists:` counts all of
+them, and how many had any. A look costs 0.6 us a call at the most (the unoptimised test build), and there are some 27 calls a frame. Copies that go ahead
+of a frame's end count too now: they were in no sum. `LARP_PC_SUBMIT_WARM=0`: nobody looks, and those copies are not counted.
+
 ## Present
 
 `present.rs` knows when a frame ends, `screen.rs` shows it. When the engine calls its queue's present, on the thread that feeds the queues, one small list
@@ -1514,6 +1555,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_DRIVER_THREADS=0`, `1` | By default the driver's `D3D Background` threads stay on all slower cores (E-cores) of an Intel that has two kinds of cores and at least four slower ones; elsewhere Windows schedules them. `0` leaves them to Windows everywhere. Set `1` to restore pinning to the two highest-numbered logical processors available to the process when at least twelve are allowed (`driver.rs`). |
 | `LARP_FRAME_GENERATOR=xess` (the option `frame_generator`) | Intel makes the pictures between the engine's (`xefg.rs`): `libxess_fg.dll` and `libxell.dll` from `LARP_XESS_PATH` or the folder `xess` beside the program. The window's buffers are Intel's then, which shows the pictures at even steps itself; Reflex and Frame Warp rest, Intel's latency library is at work in their place. One picture to a frame, up to three on Intel's cards. Switched while the game runs |
 | `LARP_PRESENT_UNLOCKED=0` | the thread that shows generated pictures keeps the window's lock during a present ("Long frames") |
+| `LARP_PC_SUBMIT_WARM=0` | calls that hand lists over are not looked at: no line for one of 5 ms or more, and copies that go ahead of a frame's end are in no sum ("Calls that take long"). Nothing is warmed either way |
 | `LARP_CARD_BUSY=driver` | NVIDIA's driver is asked once a second how busy the card is, whether anybody sees it or not; otherwise the figure is our own clock's (`work.rs`) |
 | `LARP_FRAME_GENERATION_EVEN=0` | the first generated picture of a frame is shown at once; otherwise it waits, half a step at the most, until a step has passed since the last picture (`generate.rs`, `Pace`) |
 | `LARP_FRAME_GENERATION_OVERLAP=0` | with AMD's generator, what is left of a frame's pictures is not kept for its time when the engine's next frame is here: the engine's own is shown at once ("Present") |
