@@ -170,6 +170,7 @@ fn fallback<T>(why: String, bytes: u64, make: impl FnOnce() -> Result<T, String>
 }
 
 /// A heap for buffers in memory of the card's that the processor writes in place: `desc` is one of Windows' own kind.
+#[cfg(test)]
 pub(super) fn heap(device: &ID3D12Device, desc: &D3D12_HEAP_DESC) -> Result<ID3D12Heap, String> {
     heap_with_location(device, desc).map(|(heap, _)| heap)
 }
@@ -210,6 +211,7 @@ pub(super) fn committed(device: &ID3D12Device, desc: &D3D12_RESOURCE_DESC) -> Re
         resource.ok_or_else(|| "no mapped buffer".to_string())
     };
     if let Some(local) = windows_upload(device, || create(D3D12_HEAP_TYPE_GPU_UPLOAD, D3D12_RESOURCE_STATE_COMMON)) {
+        let local = local.inspect(|table| super::residency_priority::keep(device, table, desc.Width));
         return local.or_else(|why| fallback(format!("GPU_UPLOAD {why}"), desc.Width, || create(D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ)));
     }
 
@@ -221,7 +223,10 @@ pub(super) fn committed(device: &ID3D12Device, desc: &D3D12_RESOURCE_DESC) -> Re
         Alignment: alignment,
         Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
     };
-    let backing = heap(device, &heap_desc)?;
+    let (backing, local) = heap_with_location(device, &heap_desc)?;
+    if local {
+        super::residency_priority::keep(device, &backing, heap_desc.SizeInBytes);
+    }
     let mut resource = None;
     // SAFETY: the placed buffer holds the heap for the lifetime of the resource.
     unsafe { device.CreatePlacedResource(&backing, 0, desc, D3D12_RESOURCE_STATE_COMMON, None, &mut resource) }

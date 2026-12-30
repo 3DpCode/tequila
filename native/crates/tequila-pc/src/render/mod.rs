@@ -143,6 +143,7 @@ pub(crate) mod antilag;
 pub(crate) mod reflex;
 pub(crate) mod records;
 mod renewed;
+mod residency_priority;
 pub(crate) mod resources;
 mod sampler_places;
 pub(crate) mod samplers;

@@ -189,6 +189,9 @@ six frames after the last one went (frames that count, see below). It is card me
   for rays in a heap of ours went first, and the light then read them from there, at 3 frames a second. So those come above everything, the
   engine's buffers beside the drawn textures (`card::stays`), and the textures of the files are the first to go. Every five seconds the
   log says what lies on the card and beside it.
+  Direct3D makes a buffer of `GPU_UPLOAD` one step below the textures of the files (0x77ffffff, they have 0x78000000), so the shifts and strides of
+  raw views and the places of structures for rays, 48 MiB, would go before all of them. They come beside the engine's buffers too
+  (`residency_priority.rs`); pieces of uploads, which a copy reads once, do not. `LARP_PC_RESIDENCY_PRIO=0`: all as Direct3D made them.
 * **The old pictures go before the new ones come.** After a change of some settings the engine gives up 2 GB of pictures and makes as much in one
   frame. A texture that is given up otherwise waits for six frames to pass; both sets were more than the card had, and who went through such
   settings quickly had one more with each, until there was no memory at all. The engine puts the new ones into the memory of the old ones: so when it
