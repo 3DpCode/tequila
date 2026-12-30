@@ -216,6 +216,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | `ranges`, `tables` | two races between recording threads that a PC's speed brings out |
 | `joinwake`, `update_spin` | the update thread wakes workers before it waits for their jobs, and looks a moment longer before it sleeps (below) |
 | `textures` | streaming of textures names files and levels instead of memory |
+| `tick_96f50` | When a visibility worker updates an object, it asks the CPU to fetch the flags three records ahead in the same batch. Visibility tests, object writes and atomic updates keep their original order. Set `LARP_TICK_96F50=0` before launch to use the original loop. |
 | `small` | the upscaler there is only on the console; a limit on how far the camera turns in a frame; how far reflected light reaches at the finest quality; the limit on how far apart the light's probes are, which the engine overwrote (after "ultra" every other quality was dark, dotted and slow); the dark edges when aiming |
 | `tick_world` | Finish short runs of 32-byte records with the sort key held in registers. While combining child bounds, request the cache line for a box four places ahead. Set `LARP_TICK_WORLD=0` to leave both functions unchanged. |
 | `budget` | room for the back buffers of this output |

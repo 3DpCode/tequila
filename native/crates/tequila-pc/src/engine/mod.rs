@@ -107,6 +107,7 @@ mod tables;
 pub(crate) mod texture_distance;
 mod temporal_mask;
 mod textures;
+mod tick_96f50;
 pub mod threads;
 mod title_cap_eh;
 mod tick_4da0;
@@ -228,6 +229,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         ray_scene::install(crate::title::BUILD, base);
         indirect_mesh::install(base);
         far_objects::install(crate::title::BUILD, base);
+        tick_96f50::install(crate::title::BUILD, base);
         steady_reflections::install(crate::title::BUILD, base);
         streamed_geom_eh::install(crate::title::BUILD, base)?;
         phone_exposure::install(crate::title::BUILD, base)?;
