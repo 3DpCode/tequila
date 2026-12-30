@@ -19,6 +19,7 @@ pub mod color_filter;
 mod command_pages;
 mod crashguard;
 mod crit_path_opt;
+mod drawn_steps;
 mod vehicleguard;
 mod junctionguard;
 pub mod crowds;
@@ -238,6 +239,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         steady_reflections::install(crate::title::BUILD, base);
         photo_mode::install(crate::title::BUILD, base);
         streamed_geom_eh::install(crate::title::BUILD, base)?;
+        drawn_steps::install(base);
         phone_exposure::install(crate::title::BUILD, base)?;
         pipeline_eh::install(crate::title::BUILD, base)?;
         ranges::install(base, hooks)?;
