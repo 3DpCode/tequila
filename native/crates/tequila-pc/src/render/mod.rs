@@ -38,6 +38,7 @@ mod cpubound;
 mod crash;
 pub(crate) mod cvv;
 mod driver;
+mod driver_cache_eh;
 mod driver_profile;
 pub(crate) mod startup_profiles;
 pub(crate) mod created;
@@ -195,7 +196,9 @@ pub use start::{Places, install};
 
 /// Makes the device this renderer draws with. An error says what the PC's cards lack. Call once, before anything else asks for a device.
 pub fn card() -> Result<(), String> {
-    card::make().map_err(|e| format!("PC renderer: {e}"))
+    let made = card::make().map_err(|e| format!("PC renderer: {e}"));
+    driver_cache_eh::settled();
+    made
 }
 
 /// The player's card: so many-th of [`cards`], from 1 (none: Windows' choice). Before [`card`].
