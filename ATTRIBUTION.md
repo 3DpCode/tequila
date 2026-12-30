@@ -166,6 +166,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
   - **schema-naps** (`Ememas07/tequila` #24): keeping Steam Input virtual controllers active in Native mode.
   - **Kole**: updated vector geometry for `Caps`, `Tab`, `Ctrl`, and `Alt` PC keyboard prompt glyphs.
   - **Darner** by **TrustNo1**: per-frame pipeline wait budget (`LARP_PIPELINE_WAIT_MS`) and opt-in graphics pipeline residency (`LARP_KEEP_GRAPHICS_PIPELINES`) design adapted for Native.
+  - **EngineHook** (`dfd0ad8`, `crates/enginehook-adapter/src/pipeline_deferred` and `crates/enginehook-d3d12/src/pipeline/prepare/deferred.rs`): the finding that a draw the game makes once must never be left out while its pipeline is made (black walls, roads and cars until the game ends), and the rule that it waits, applied to that budget in `native/crates/tequila-pc/src/render/no_drop_once.rs`.
   - **Upstream `recompdev/tequila` contributors** (#272, #275–#277, #290, #292, #304, #312–#344, #347, #351, #352): **recompdev**, **thefrizzynero**, **dd-drs**, **MagdalenaBaie**, **otormund**, **alejandroxv**, **BadmanMassive**, **Shorty**, **Dugurinho**, **Sebastiannnnnnnnnnnnnnnn**, **sikrohytv125**, **ALei2310**, **napfkuchen1**, **JSa25**, and **Marc Mas**.
   - **zadyma** (`Ememas07/tequila` #32) contributed Native AMD Anti-Lag 2 support, expanded Radeon RT shadow support, the FSR frame generation motion fix and the optional water sparkle workaround.
   - **Hank** supplied the XeMFG frame pacing reports that exposed the focus and frame limit issues.

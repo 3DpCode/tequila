@@ -537,9 +537,50 @@ sides such a change costs the card 2.6 us, with the use named 0.5 us, whatever e
 
 `recorder.rs`: one for each context of the engine. It opens a list at the first command, compares the context with what the list has, and sets
 what differs. A draw waits for a pipeline that is not made yet, up to a minute (`LARP_PC_RENDER_WAIT=0` leaves it out instead): the engine draws
-many things once and keeps the result, and a draw that is left out is missing for good. Where the driver has been at one pipeline for more than half a
+many things once and keeps the result, and a draw that is left out is missing for good. Only what is drawn again with each frame waits no longer than
+the frame's budget (below). Where the driver has been at one pipeline for more than half a
 minute, no draw waits for that one any more: it may never be done with it, and every frame would wait for it again. What cannot be drawn is counted
 by reason, and the first of each reason is logged.
+
+### Draws that are never left out
+
+In the world, draws wait for pipelines no longer than 8 ms a frame altogether (`LARP_PIPELINE_WAIT_MS`), and what is not there then is left out until
+it is. That is right for what comes again with the next frame and wrong for everything the engine draws once. It never looks whether that was drawn.
+EngineHook 3.1 left such draws out, the tables of the lights among them, and walls, roads and cars stayed black until the game ended.
+
+So `no_drop_once.rs` says which draws may be left out: those of the scene's geometry, known by the picture's own targets and its own depth
+(`D32_FLOAT_S8X24_UINT`, tested). All others wait for their pipeline as they did before there was a budget, also those nobody knows. It is only looked
+at when a pipeline is not there.
+
+| may be left out | targets |
+|---|---|
+| what things are made of; decals on it; mirrors | `RGBA8_SRGB`, 3 `RGBA8`, `RGBA8` or `RG16F`, `RGBA8` |
+| the same for foliage, far trees and terrain | `RGBA8_SRGB`, `RGBA8`, `RG16F` |
+| which thing a pixel shows | `RGBA8`, `RG8` |
+| depth of glass and hair ahead of them, without writing depth | `R32F`, 2 `R8` |
+| glass, hair, smoke, sparks, lights' volumes, without writing depth | `RGBA16F` or `R11G11B10F` alone |
+
+| always waits | what it would leave behind |
+|---|---|
+| `PS_IntegrateEnvBRDF` and its two siblings, `PS_AreaLightIlluminance`, `PS_IridescenceSpectralIntegration`, `PS_AnisotropicPhaseFunction` | the tables all light is read from: black surfaces until the game ends |
+| `PS_BakeDecorations`, `PS_DecorationBlend` | a character without skin or clothes until it is loaded again |
+| `PS_VirtualTextureWrite`, `PS_TrailMapPropGrassFlatten_UAV` | a page of the ground, a trail in the grass until it is made anew |
+| `PS_STUDIOSHOT_...`, `PS_StudioPedTextured_Eight` | a portrait, taken once |
+| shadow maps of the sun and of lamps, all with depth alone | a kept cascade without what should cast into it |
+| `PS_PuddleDetect`, `PS_FlowDirection`, `PS_RainCollision`, `PS_OctaOrtho` | maps many frames work on. Nobody knows whether each draws the same part again |
+| light by tiles, weathering, filters, the map, the interface | black tiles, a frame without its picture |
+
+How it was found: the names of the title's programs (`larp-archive`), its 103,887 graphics pipelines, the 3,277 that drives through the map drew with, and
+79 lists of a whole frame's draws. In none of the 79 are the tables, the bakes, the pages and the portraits, which a drive has drawn with all the
+same: they are made now and then or once. Materials, foliage and glass are in all of them. 15,845 of the 103,887 may be left out, 1,312 of the 3,277
+(forms for quads counted apart). The logs of players and of flights with 0.8.3-rc2 name the first 16 draws a run left out. All of those are of these
+kinds but seven, of particles that start on a body (`PS_VfxVBuffer`). Nobody knows whether those come again, so they wait now.
+
+What this does not cover: the engine draws a portrait's materials with the scene's own pipelines, into targets of the same kind. A pipeline does not tell
+them apart. The context does (`at::PIPELINE_WAIT` is 1 then), and only the recorder knows it.
+
+The line `pipelines:` of the log has how many draws waited past the budget because of this, and the first 16 are told with their programs and how long
+it took. `LARP_PC_NO_DROP_ONCE=0` lets the budget apply to every draw in the world again, `LARP_PIPELINE_WAIT_MS=0` to none.
 
 The recorders of the engine's threads share no counts: each has its own and hands them in when a list ends. Adding to a shared one from eight threads
 at each draw cost a third of the frame.
@@ -1367,6 +1408,8 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_REST=<n>` | on so many threads what was left after "Play now" is compiled beside the game; `0` or unset: only when it is wanted, or at the next start |
 | `LARP_PC_STALE_CACHE_REPAIR=0` | the game does not look whether Windows lost finished pipelines, and none are gone through again because of it |
 | `LARP_PC_RENDER_KEEP=0` | compiled pipelines are neither kept nor used from disk |
+| `LARP_PIPELINE_WAIT_MS=<ms>` | in the world, draws that come again with each frame wait so long a frame for pipelines, all together (8); `0`: every draw waits until its pipeline is there |
+| `LARP_PC_NO_DROP_ONCE=0` | draws the engine may make only once are left out as well when that time is over ("Draws that are never left out") |
 | `LARP_PC_STARTUP_PRELOAD=0` | only what lists name is made ahead (`drawn.bin`, `often.bin`), as before `preload.rs` |
 | `LARP_PC_PRELOAD_ALL=1` | as many pipelines as there is memory for are made ahead, and stay; what is left when play begins goes on one by one |
 | `LARP_PC_PRELOAD_LIMIT=<n>` | the same for `n` altogether (`auto`: as without it) |
