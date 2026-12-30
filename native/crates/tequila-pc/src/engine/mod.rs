@@ -92,6 +92,7 @@ mod steady_reflections;
 mod streamed_geom_eh;
 mod tables;
 pub(crate) mod texture_distance;
+mod temporal_mask;
 mod textures;
 pub mod threads;
 mod title_cap_eh;
@@ -316,6 +317,8 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         gradient::install(crate::title::BUILD, base)?;
         fade_in::install(crate::title::BUILD, base)?;
     }
+    // (From EngineHook: Focus mode where the game's own upscaler draws less than it shows.)
+    temporal_mask::install(base);
     Ok(())
 }
 
