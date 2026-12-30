@@ -1,6 +1,7 @@
 // The Marketplace page: the player adds sources, looks through their mods,
 // installs them and keeps them up to date. There is no source here and none is
-// suggested. The Rust side is src-tauri/src/marketplace.rs.
+// suggested, but for one the Rust side puts in once where the launcher is in
+// Chinese. The Rust side is src-tauri/src/marketplace.rs.
 //
 // All browsing goes through what the launcher keeps of the sources, so it asks
 // no site and is instant; reading a source again happens beside it. The grid
@@ -38,6 +39,8 @@ export interface MarketHost {
 export interface MarketPage {
   render(): string
   opened(): void
+  /** The launcher is in another language now. */
+  languageChanged(): void
   /** Another tab was chosen. */
   left(): void
   /** Another tequila.exe was chosen. */
@@ -1052,6 +1055,23 @@ export function createMarketPage(host: MarketHost): MarketPage {
     }
   })
 
+  let telling: Promise<unknown> = Promise.resolve()
+
+  /** Says which language the launcher is in, one after the other and before anything is read. Whether the sources may be others now. */
+  function tellLanguage(): Promise<boolean> {
+    const told = telling.then(() => invoke<boolean>('marketplace_use_language', { language: getLanguage() }))
+    telling = told.catch(() => undefined)
+    // (What is wrong with the sources is said where they are read.)
+    return told.catch(() => false)
+  }
+
+  async function readAll(): Promise<void> {
+    // (The Mods page may have switched or removed some.)
+    await Promise.all([browse(), readInstalled()])
+    redraw()
+    await syncAll(sources().filter(own => own.stale))
+  }
+
   /** Another choice of what is shown starts at its beginning. */
   function show(): Promise<void> {
     page = 1
@@ -1062,23 +1082,30 @@ export function createMarketPage(host: MarketHost): MarketPage {
     render,
     updates: () => updates.size,
     opened() {
-      void (async () => {
-        // (The Mods page may have switched or removed some.)
-        await Promise.all([browse(), readInstalled()])
+      void tellLanguage().then(readAll)
+    },
+    languageChanged() {
+      void tellLanguage().then(async changed => {
+        if (!changed) return
+        closePanel()
+        updates.clear()
+        if (host.visible()) await readAll()
+        else await browse()
+        await checkUpdates(false)
         redraw()
-        await syncAll(sources().filter(own => own.stale))
-      })()
+      }).catch(() => undefined)
     },
     left: closePanel,
     reset() {
       updates.clear()
       answers.clear()
-      void readInstalled().then(async () => {
+      void tellLanguage().then(readInstalled).then(async () => {
         await checkUpdates(false).catch(() => undefined)
         redraw()
       })
     },
     async start() {
+      await tellLanguage()
       await readInstalled()
       await checkUpdates(false)
       redraw()

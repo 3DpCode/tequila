@@ -103,6 +103,9 @@ pub struct SourceConfig {
     /// Where its first list is, which may be another address.
     pub endpoint: String,
     pub added_at: u64,
+    /// Put in by the launcher, and there only in the language it is for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub regional: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
