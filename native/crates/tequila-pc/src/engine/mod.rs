@@ -17,6 +17,7 @@ mod bvh_pool;
 pub mod color_filter;
 mod command_pages;
 mod crashguard;
+mod drawn_steps;
 mod vehicleguard;
 pub mod crowds;
 mod csm_tuning;
@@ -188,6 +189,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         ray_scene::install(crate::title::BUILD, base);
         far_objects::install(crate::title::BUILD, base);
         steady_reflections::install(crate::title::BUILD, base);
+        drawn_steps::install(base);
         phone_exposure::install(crate::title::BUILD, base)?;
         ranges::install(base, hooks)?;
         tables::install(base, hooks)?;
