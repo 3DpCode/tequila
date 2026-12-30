@@ -170,6 +170,7 @@ const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0x191e_caed_66ee_a3b1, stage: Stage::Compute, expected_binds: "6866917a4b866c6d", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/191ecaed66eea3b1.compute.dxil") },
     BuiltinNative { hash: 0x3711_fdad_4565_38a1, stage: Stage::Pixel, expected_binds: "29de5d2dc6a5a9cc", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3711fdad456538a1.pixel.dxil") },
     BuiltinNative { hash: 0x3711_fdad_4565_38a1, stage: Stage::Quad, expected_binds: "2b5a498b7e774c44", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3711fdad456538a1.quad-mask-pixel.dxil") },
+    BuiltinNative { hash: 0x34d8_8edf_583f_3778, stage: Stage::Compute, expected_binds: "931d05f20b129aa3", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/34d88edf583f3778.compute.dxil") },
     BuiltinNative { hash: 0x422b_8982_321f_5205, stage: Stage::Compute, expected_binds: "1de968086fdc61b2", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/422b8982321f5205.compute.dxil") },
     BuiltinNative { hash: 0x488b_335d_556e_f168, stage: Stage::Pixel, expected_binds: "da0336e6bc753d99", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/488b335d556ef168.pixel.dxil") },
     BuiltinNative { hash: 0x488b_335d_556e_f168, stage: Stage::Quad, expected_binds: "8b0a24977a5f5db1", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/488b335d556ef168.quad-mask-pixel.dxil") },
@@ -1010,6 +1011,24 @@ pub(crate) mod tests {
         let original = pack.program(hash, Stage::Compute).unwrap();
         assert_ne!(&*original.code, code);
         assert_eq!(fixed.bindings, original.bindings);
+    }
+
+    #[test]
+    #[ignore = "needs the pack of the game's programs"]
+    fn fog_step_search_uses_the_same_bindings_and_can_revert() -> Result<(), String> {
+        let mut pack = Pack::open(&real())?;
+        let hash = 0x34d8_8edf_583f_3778;
+        let code = include_bytes!("../../shaders/native_overrides/34d88edf583f3778.compute.dxil");
+        pack.builtins = Builtins::new(BUILTIN_NATIVE, None, true);
+        let native = pack.program(hash, Stage::Compute)?;
+        assert_eq!(&*native.code, code);
+        for (setting, nvidia) in [(Some("0"), true), (None, false)] {
+            pack.builtins = Builtins::new(BUILTIN_NATIVE, setting, nvidia);
+            let original = pack.program(hash, Stage::Compute)?;
+            assert!(matches!(original.code.0, Source::Mapped { .. }));
+            assert_eq!(native.bindings, original.bindings);
+        }
+        Ok(())
     }
 
     /// The sky's blocks (issue #91): a pack of 0.7.1 is still played with after the update, until the new one is made.
