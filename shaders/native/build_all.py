@@ -58,6 +58,8 @@ CHANGED = {"clean_pair", "estimate_gather", "estimate_gather_more", "estimate_pl
 MAD = (restore_mad,)
 POST = {
     "3e6992c064c72c10.mesh": MAD,
+    "3ec62ecabb36f1d2.pixel": MAD,
+    "3ec62ecabb36f1d2.quad-mask-pixel": MAD,
     "41b1fbed3ee9b8ff.mesh": MAD,
     "48e74d16cbfa45e3.quad-mask-pixel": MAD,
     "4ee6e34d8e008c63.mesh": MAD,
@@ -331,6 +333,14 @@ applies the same edits in a temporary copy before running Windows SDK 10.0.26100
 Both `d4f7cbbbf181e452` entries use `road_normals.hlsli` to compute fine gradients before the layer branches
 and compensate for up to two levels of negative sampler bias on the four normal maps. Set
 `LARP_PC_ROAD_NORMALS=0` before launch to use the pack's road shaders.
+
+## Layered surfaces
+
+`3ec62ecabb36f1d2`, `ee41ebc3eb3fbbdc` and `f95c2dcd205a0f5f` leave out work the title multiplies by zero: a second layer
+that is not painted, the weather's maps where its record holds them at zero, and the room behind glass that lets nothing
+through. They share `gbuffer_layers.hlsli`. Where the title's order of a sum or product is the driver's to choose, the
+sources take the one NVIDIA's driver takes for the pack's programs, so the bits stay the same there. They run on NVIDIA
+alone. Set `LARP_PC_LAYERED_GBUFFER=0` before launch to use the pack's shaders for the three.
 
 ## Known gaps
 
