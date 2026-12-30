@@ -2347,7 +2347,7 @@ pub const SETTINGS: &[Setting] = &[
     ours(
         "steady_indirect_light",
         "Steady indirect light",
-        "Keeps light reflected from walls and floors steady, so soft spots and dots do not flash with DLSS or while the camera turns. Turn it off if trees flicker, or if light or shade trails behind vehicles.",
+        "Keeps light reflected from walls and floors steady, so soft spots and dots do not flash with DLSS or while the camera turns. Turn it off if light or shade trails behind vehicles.",
         Ours::SteadyLight,
         SWITCH,
         When::Start("the program for it is chosen before the pipelines are made"),

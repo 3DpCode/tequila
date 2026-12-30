@@ -488,7 +488,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'steadyLight',
     label: 'Steady Indirect Light',
-    description: 'Keeps light reflected from walls and floors steady, so soft spots do not flash with DLSS or while the camera turns. Turn it off if trees flicker, or if light or shade trails behind vehicles (applies on next launch).',
+    description: 'Keeps light reflected from walls and floors steady, so soft spots do not flash with DLSS or while the camera turns. Turn it off if light or shade trails behind vehicles (applies on next launch).',
     control: 'toggle',
   },
   {
