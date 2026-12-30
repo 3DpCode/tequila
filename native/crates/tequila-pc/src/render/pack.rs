@@ -282,6 +282,10 @@ const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0xe5a6_ec76_5799_0b89, stage: Stage::Quad, expected_binds: "7e298cd268871ac2", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/e5a6ec7657990b89.quad-mask-pixel.dxil") },
     BuiltinNative { hash: 0xe819_d0b3_1c21_3166, stage: Stage::Pixel, expected_binds: "5ffd2b5aba98ac49", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/e819d0b31c213166.pixel.dxil") },
     BuiltinNative { hash: 0xe819_d0b3_1c21_3166, stage: Stage::Quad, expected_binds: "c5e2251f43c92423", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/e819d0b31c213166.quad-mask-pixel.dxil") },
+    BuiltinNative { hash: 0x3d00_2bca_5106_9e01, stage: Stage::Compute, expected_binds: "036f5dd5ba8fcfed", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3d002bca51069e01.compute.dxil") },
+    BuiltinNative { hash: 0xf753_697c_1c03_772b, stage: Stage::Compute, expected_binds: "036f5dd5ba8fcfed", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/f753697c1c03772b.compute.dxil") },
+    BuiltinNative { hash: 0x3811_b073_4e38_9cd6, stage: Stage::Compute, expected_binds: "f192136b6dfca147", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3811b0734e389cd6.compute.dxil") },
+    BuiltinNative { hash: 0x773e_5dd5_d74e_ba77, stage: Stage::Compute, expected_binds: "1aeb09ba17c3cef1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/773e5dd5d74eba77.compute.dxil") },
 ];
 
 struct BuiltinNative {
