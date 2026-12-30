@@ -188,26 +188,37 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID, uint3 dtid : SV
 
         int2 gpos = base + int2(lx, ly);
         uint h0 = hash_u32(uint(gpos.x) * 1973u ^ uint(gpos.y) * 9277u ^ 17u);
-        uint start = h0 % 81u;
+        // Pixel k of the 81 around this one, row by row; each step goes `stride` on, and round again. Three are read at a time.
+        uint k = h0 % 81u;
         uint stride = 11u + 3u * ((h0 >> 8) & 15u);
+        uint corner = wy * 32u + wx;
 
-        for (uint step = 0u; step < 81u && cnt < group_size; ++step) {
-            uint k = (start + step * stride) % 81u;
-            if (k == 40u)
-                continue;
-            int dy = int(k / 9u) - 4;
-            int dx = int(k % 9u) - 4;
-            uint nx = uint(int(lx) + dx);
-            uint ny = uint(int(ly) + dy);
-            float2 yrn = tile_yr[ny * 32u + nx];
-            if (yrn.y < 0.0 || abs(yrn.y - r0) > max_rough_diff)
-                continue;
-            if (dot(unpack_n10(tile_n[ny * 32u + nx]), n0) < NORMAL_DOT_MIN)
-                continue;
-            float w1n = 1.0 / (1.0 + s1 * yrn.x);
-            sum_wy += w1n * yrn.x;
-            sum_w1 += w1n;
-            cnt += 1u;
+        for (uint step = 0u; step < 81u && cnt < group_size; step += 3u) {
+            float2 yrs[3];
+            uint ns[3];
+            bool own[3];
+            [unroll]
+            for (uint i = 0u; i < 3u; ++i) {
+                // (k + 23 * (k / 9), as a row of the tile has 32. The product is k / 9 for every k below 81.)
+                uint there = corner + k + 23u * ((k * 57u) >> 9u);
+                yrs[i] = tile_yr[there];
+                ns[i] = tile_n[there];
+                own[i] = k == 40u;
+                k += stride;
+                if (k >= 81u) k -= 81u;
+            }
+            [unroll]
+            for (uint j = 0u; j < 3u; ++j) {
+                float2 yrn = yrs[j];
+                bool alike = !own[j] & (yrn.y >= 0.0) & (abs(yrn.y - r0) <= max_rough_diff)
+                    & (dot(unpack_n10(ns[j]), n0) >= NORMAL_DOT_MIN);
+                if (alike & (cnt < group_size)) {
+                    float w1n = 1.0 / (1.0 + s1 * yrn.x);
+                    sum_wy += w1n * yrn.x;
+                    sum_w1 += w1n;
+                    cnt += 1u;
+                }
+            }
         }
         float a = sum_wy / sum_w1;
         w2_tile[wy * 24u + wx] = 1.0 / (1.0 + s2 * a);
@@ -237,22 +248,27 @@ void main(uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID, uint3 dtid : SV
     float y0 = yr0.x;
     float r0 = yr0.y;
     int3 n0 = unpack_n10(tile_n[ly * 32u + lx]);
-    int wr = 4;
     float sum_w2 = 0.0;
     float cnt_w2 = 0.0;
-    for (int dy = -wr; dy <= wr; ++dy) {
-        for (int dx = -wr; dx <= wr; ++dx) {
-            float w2n = w2_tile[(uint(int(wy) + dy)) * 24u + (uint(int(wx) + dx))];
-            if (w2n <= 0.0)
-                continue;
-            uint nx = uint(int(lx) + dx);
-            uint ny = uint(int(ly) + dy);
-            if (abs(tile_yr[ny * 32u + nx].y - r0) > max_rough_diff)
-                continue;
-            if (dot(unpack_n10(tile_n[ny * 32u + nx]), n0) < NORMAL_DOT_MIN)
-                continue;
-            sum_w2 += w2n;
-            cnt_w2 += 1.0;
+    // A row of the nine by nine at a time, without a branch for each. (All 81 at once take half as long again.)
+    [loop]
+    for (uint row = 0u; row < 9u; ++row) {
+        uint w2_at = (gtid.y + row) * 24u + gtid.x;
+        uint tile_at = (gtid.y + 4u + row) * 32u + gtid.x + 4u;
+        float w2s[9];
+        float rs[9];
+        uint ns[9];
+        [unroll]
+        for (uint i = 0u; i < 9u; ++i) {
+            w2s[i] = w2_tile[w2_at + i];
+            rs[i] = tile_yr[tile_at + i].y;
+            ns[i] = tile_n[tile_at + i];
+        }
+        [unroll]
+        for (uint j = 0u; j < 9u; ++j) {
+            bool alike = !(w2s[j] <= 0.0) & (abs(rs[j] - r0) <= max_rough_diff) & (dot(unpack_n10(ns[j]), n0) >= NORMAL_DOT_MIN);
+            sum_w2 += alike ? w2s[j] : 0.0;
+            cnt_w2 += alike ? 1.0 : 0.0;
         }
     }
     // A small or thin thing (a door handle, a hinge, a screw) has too few pixels alike for Ray Reconstruction to gather what one raw ray each leaves
