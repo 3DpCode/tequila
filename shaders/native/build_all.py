@@ -61,13 +61,19 @@ POST = {
     "41b1fbed3ee9b8ff.mesh": MAD,
     "48e74d16cbfa45e3.quad-mask-pixel": MAD,
     "4ee6e34d8e008c63.mesh": MAD,
+    "55157e536826fe12.mesh": MAD,
     "59b1ba494f18c894.pixel": (restore_mad, surface_barycentrics),
     "59b1ba494f18c894.quad-mask-pixel": (restore_mad, surface_barycentrics),
     "5b6eed17c131f881.compute": MAD,
     "6697dff15287e544.compute": MAD,
+    "89a622617919c92a.mesh": MAD,
     "903776ba469c8bac.mesh": MAD,
+    "910b4be059bfb28f.mesh": MAD,
+    "93b71ecaee341239.mesh": MAD,
+    "9b330a4c15bc3e97.mesh": MAD,
     "9b75e0fbdd13c3aa.pixel": MAD,
     "9b75e0fbdd13c3aa.quad-mask-pixel": MAD,
+    "adc5c689b0552cc2.mesh": MAD,
     "b36c288fccc767b0.pixel": MAD,
     "b36c288fccc767b0.quad-mask-pixel": MAD,
     "b8ca32a6899b87fb.pixel": (restore_mad, surface_barycentrics),
@@ -75,6 +81,7 @@ POST = {
     "cf43bdbfc75c9296.mesh": (place_texcoord9,),
     "d4f7cbbbf181e452.pixel": MAD,
     "d4f7cbbbf181e452.quad-mask-pixel": MAD,
+    "ff2afa5e9a460ff0.mesh": MAD,
 }
 
 
