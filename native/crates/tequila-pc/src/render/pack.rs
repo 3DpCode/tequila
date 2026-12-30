@@ -1055,6 +1055,61 @@ pub(crate) mod tests {
         assert!(gpu.complaints().is_empty());
     }
 
+    /// The lamps' shadow programs with two and four tiles to a group: every thread has a place of its own, and none is past the group's tiles. A
+    /// counter shared by the waves gave some a tile that does not exist on Radeon, and the card hung.
+    #[test]
+    fn every_wave_of_the_lamp_shadows_has_a_place_of_its_own() {
+        use super::super::passes::{Is, Pass, texture, turn_batch};
+        use super::super::testgpu::{Gpu, committed};
+        use windows::Win32::Graphics::{Direct3D12::*, Dxgi::Common::DXGI_FORMAT_R32_FLOAT};
+
+        let program = include_str!("../../../../../shaders/native-replace/07c93bfb77fecebb.compute.hlsl");
+        let place = program.lines().find(|l| l.contains("uint _108 = WaveReadLaneFirst(")).expect("the wave's place");
+        assert!(program.contains("[WaveSize(32)]") && program.contains("uint _113 = _108 + WaveGetLaneIndex();") && !program.contains("InterlockedAdd(lamp"));
+        let Some(gpu) = Gpu::get() else { return };
+        let mut waves = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
+        // SAFETY: the supplied structure matches the queried feature.
+        unsafe { gpu.device.CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS1, (&raw mut waves).cast(), size_of_val(&waves) as u32) }.unwrap();
+        if waves.WaveLaneCountMin > 32 || waves.WaveLaneCountMax < 32 {
+            return;
+        }
+        let (device, format, groups) = (&gpu.device, DXGI_FORMAT_R32_FLOAT, 512usize);
+        for threads in [128usize, 256] {
+            let source = format!(
+                "RWTexture2D<float> seen : register(u0);
+                [WaveSize(32)]
+                [numthreads({threads}, 1, 1)]
+                void main(uint3 group : SV_GroupID, uint groupIndex : SV_GroupIndex) {{
+                    {place}
+                    uint at = _108 + WaveGetLaneIndex();
+                    seen[uint2(min(at, {threads}), group.x)] = 1.0;
+                }}"
+            );
+            let Some(code) = super::super::pipelines::tests::compiled("cs_6_6", &source) else { return };
+            let mut pass = Pass::new(device, &code, 1, 1, 1).unwrap();
+            // (One column more, for threads that are past the group's tiles.)
+            let size = [threads as u32 + 1, groups as u32];
+            let output = texture(device, size, format).unwrap();
+            let pitch = (4 * (threads + 1)).next_multiple_of(256);
+            let buffer = committed(device, D3D12_HEAP_TYPE_DEFAULT, (pitch * groups) as _, D3D12_RESOURCE_FLAG_NONE);
+            gpu.write_buffer(&buffer, 0, &vec![0; pitch * groups]);
+            gpu.copy_rows(&output, &buffer, format, size, pitch as _, true);
+            gpu.run(|list| {
+                use Is::{Home, Written};
+                turn_batch(list, &[(&output, Home, Written)]);
+                pass.run(device, list, &[0], &[None], &[(&output, format)], [groups as u32, 1]);
+                turn_batch(list, &[(&output, Written, Home)]);
+            });
+            gpu.copy_rows(&output, &buffer, format, size, pitch as _, false);
+            for (group, row) in gpu.read_buffer(&buffer, 0, (pitch * groups) as _).chunks_exact(pitch).enumerate() {
+                let taken = |at: usize| row[4 * at..4 * at + 4] == 1.0f32.to_le_bytes();
+                // As many places as threads: all taken, so none twice.
+                assert!((0..threads).all(taken) && !taken(threads), "{threads} threads, group {group}");
+            }
+        }
+        assert!(gpu.complaints().is_empty());
+    }
+
     #[test]
     #[ignore = "needs the pack of the game's programs"]
     fn fog_columns_use_the_matching_pack_layout_and_can_revert() {

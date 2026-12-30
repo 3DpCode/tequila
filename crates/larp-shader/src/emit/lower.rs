@@ -4937,6 +4937,15 @@ pub(super) fn with_first_bits_of_nothing<R>(on: bool, f: impl FnOnce() -> R) -> 
     crate::with_translation_setting(&FIRST_BITS_OF_NOTHING, on, f)
 }
 
+/// `r`, the place of a first set bit, with 0 for "none" (-1).
+fn nought_for_no_bit(s: &mut Shader, c: usize, r: V) -> V {
+    // (Of the answers, -1 and 0 to 31, the first alone has a sign: r & ~(r >> 31).)
+    let (sign, ones) = (s.m.i32(31), s.m.i32(u32::MAX));
+    let none = s.m.bin(c, Bin::AShr, r, sign);
+    let some = s.m.bin(c, Bin::Xor, none, ones);
+    s.m.bin(c, Bin::And, r, some)
+}
+
 /// Runs `f` with (`on`) the raw buffer loads of lanes outside EXEC kept inside their views:
 /// such a lane loads at byte 0 of the view, where it otherwise loads at whatever its address
 /// registers hold (the result is dropped either way). For the programs
@@ -12266,11 +12275,7 @@ impl<'a> Lower<'a> {
                     .s
                     .op(c, "unaryBits.i32", Attr::ReadNone, self.s.t.i32, op, &[a]);
                 if first && FIRST_BITS_OF_NOTHING.get() {
-                    // (Of the answers, -1 and 0 to 31, the first alone has a sign: r & ~(r >> 31).)
-                    let (sign, ones) = (self.s.m.i32(31), self.s.m.i32(u32::MAX));
-                    let none = self.s.m.bin(c, Bin::AShr, r, sign);
-                    let some = self.s.m.bin(c, Bin::Xor, none, ones);
-                    r = self.s.m.bin(c, Bin::And, r, some);
+                    r = nought_for_no_bit(&mut self.s, c, r);
                 }
                 (r, None)
             }
