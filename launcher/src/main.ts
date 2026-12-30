@@ -465,12 +465,13 @@ function dlssFgStackState(): {
   dlssReady: boolean
   streamlineReady: boolean
   mfgReady: boolean
+  xessPairReady: boolean
   /** The installed file is the one the Runtimes page brings, not an older one from before an update. */
   mfgCurrent: boolean
   missingIds: string[]
 } {
   if (!runtimesChecked || packages.length === 0) {
-    return { checked: false, dlssReady: false, streamlineReady: false, mfgReady: false, mfgCurrent: false, missingIds: [] }
+    return { checked: false, dlssReady: false, streamlineReady: false, mfgReady: false, xessPairReady: false, mfgCurrent: false, missingIds: [] }
   }
   const ok = (id: string) => {
     const p = packages.find(pkg => pkg.id === id)
@@ -479,12 +480,14 @@ function dlssFgStackState(): {
   const dlssReady = ok('dlss')
   const streamlineReady = ok('streamline')
   const mfgReady = ok('mfg')
+  const xessPairReady = config.launch.engine === 'native' ? (mfgStatus?.xessPair ?? ok('xess')) : ok('xess')
   const mfgCurrent = packages.some(pkg => pkg.id === 'mfg' && pkg.status === 'Verified')
   const missingIds: string[] = []
   if (!dlssReady) missingIds.push('dlss')
   if (!streamlineReady) missingIds.push('streamline')
   if (!mfgReady) missingIds.push('mfg')
-  return { checked: true, dlssReady, streamlineReady, mfgReady, mfgCurrent, missingIds }
+  if (!xessPairReady) missingIds.push('xess')
+  return { checked: true, dlssReady, streamlineReady, mfgReady, xessPairReady, mfgCurrent, missingIds }
 }
 
 type DimState = { disabled: boolean; offHint?: string }
@@ -2500,8 +2503,12 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
         if (stack.mfgReady && !stack.mfgCurrent) {
           desc = 'Another MFG-Unlocker version is installed. Update installs v1.8.2.'
           extraAction = renderMfgUpdateButton()
-        } else if (stack.mfgReady) {
+        } else if (stack.mfgReady && stack.xessPairReady) {
           desc = 'MFG-Unlocker v1.8.2 verified — ready for XeMFG standalone.'
+        } else if (stack.mfgReady) {
+          desc = 'Intel XeSS Frame Generation runtime missing. Install Intel XeSS, then restart Tequila to prepare the XeMFG pair.'
+          const disabled = !config.paths.larpExe || runtimeBusy || isBusyProcess() || updateInstalling
+          extraAction = `<button type="button" class="btn sm primary" data-runtime="xess"${disabled ? ' disabled' : ''}>${icons.download}<span>Install Intel XeSS</span></button>`
         } else {
           const disabled = !config.paths.larpExe || runtimeBusy || isBusyProcess() || updateInstalling
           desc = 'Requires the MFG-Unlocker runtime for XeMFG standalone.'
