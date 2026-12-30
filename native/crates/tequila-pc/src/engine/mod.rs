@@ -109,6 +109,7 @@ mod textures;
 pub mod threads;
 mod title_cap_eh;
 mod tick_4da0;
+mod tick_4dcd;
 mod title_code;
 mod tree_change;
 mod title_perf_eh;
@@ -306,6 +307,8 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     poolfull::install(crate::title::BUILD, base);
     vehfree::install(crate::title::BUILD, base, image::BYTES);
     vehlock::install();
+    // (Two loops of the engine's jobs in fewer cycles, on unless `LARP_TICK_4DCD=0`.)
+    tick_4dcd::install(base);
     node_lock::install(crate::title::BUILD, base);
     node_wait::install(crate::title::BUILD, base);
     lock_retry::install(crate::title::BUILD, base);
