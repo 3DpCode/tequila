@@ -38,6 +38,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
 - **Prosecco** v6.5.0 (GPL-3.0-or-later): constrained-VRAM (`< 10 GiB`) 85% physical budget ceiling, distance-band streaming mip pressure, 5-tier `stream6` usage guard, slow-frame mip upload pacing, fullest-fit 1 MiB sub-heap packing, and opt-in adaptive draw distance (`LARP_AUTO_DRAW=1`), adapted for both Classic (`crates/larp-gpu`) and Native (`native/crates/tequila-pc`).
 
 ## Libraries & Community Contributions
+- **EngineHook** (`dfd0ad8`, GPL-3.0-or-later) provided the `step_reads::together` scheduling idea from `crates/enginehook-shader-tuning/src/step_reads.rs`. Tequila groups independent sky and tint reads in the native class-zero fog march (`c7feccae4e01e454`) and keeps the conditional ambient sample. EngineHook's `NOTICE` credits **VIctory**, **larp**, **Leila** (Darner), **ReVIctory**, **VK** and **LarpCity** for upstream work.
 - **jorjanion** (GPL-3.0-or-later): the guard around the cloud shadow read in the sky, cloud and fog programs (`shaders/replace/gather_classified.hlsli`), against dark square blocks on RTX 50 cards (Ememas07/tequila #9).
 - **D3D12 Memory Allocator (D3D12MA)** by **AMD** (MIT): GPU memory allocation backend (see `licenses/D3D12MA-LICENSE.txt` and `licenses/D3D12MA-NOTICES.txt`).
 - **Unbounded** (The Unbounded Project Authors), SIL Open Font License 1.1: launcher and in-game overlay display type (see `launcher/src/fonts/` and `crates/larp-gpu/src/overlay/fonts/`).
