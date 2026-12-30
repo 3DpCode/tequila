@@ -159,7 +159,7 @@ pub struct LaunchOptions {
     /// Light from other surfaces keeps more of the frames before, in the native version (`LARP_STEADY_INDIRECT_LIGHT`). Off by default from 0.8.1.
     pub steady_light: bool,
     /// Set once Steady Indirect Light was checked against the 0.8.1 opt-in default.
-    /// Missing in older files: those are switched off once by [`review_steady_light`].
+    /// Missing in older files: those are switched on once by [`review_steady_light`].
     #[serde(default)]
     pub steady_light_reviewed: bool,
     /// Cars and pedestrians enter ray-traced reflections from farther away (`LARP_RT_FAR_OBJECTS`). Opt-in, native only.
@@ -354,7 +354,7 @@ impl Default for LaunchOptions {
             allow_tearing: true,
             vsync: false,
             async_compute: true,
-            steady_light: false,
+            steady_light: true,
             steady_light_reviewed: true,
             rt_far_objects: false,
             weather_fix: true,
@@ -592,8 +592,8 @@ impl Config {
                 if !config.launch.steady_light_reviewed {
                     if review_steady_light(&mut config.launch) {
                         eprintln!(
-                            "launcher: steady indirect light turned off: profiles before 0.8.1 saved it on by default; \
-                             it is now opt-in and can be turned back on in Settings"
+                            "launcher: steady indirect light turned on: this version has it on by default; \
+                             it can be turned off in Settings"
                         );
                     }
                     dirty = true;
@@ -1247,12 +1247,12 @@ fn review_weather_fix(launch: &mut LaunchOptions) -> bool {
     changed
 }
 
-/// Profiles before 0.8.1 defaulted Steady Indirect Light to on. Switch it off once on upgrade;
-/// a later explicit choice to turn it back on is kept.
+/// The fork's releases before had this light always on and no choice of it. Switch it on once on upgrade;
+/// a later explicit choice to turn it off is kept.
 fn review_steady_light(launch: &mut LaunchOptions) -> bool {
     launch.steady_light_reviewed = true;
-    let changed = launch.steady_light;
-    launch.steady_light = false;
+    let changed = !launch.steady_light;
+    launch.steady_light = true;
     changed
 }
 
@@ -1474,19 +1474,19 @@ mod tests {
     }
 
     #[test]
-    fn steady_light_resets_to_opt_in_once_and_keeps_later_opt_in() {
+    fn steady_light_is_switched_on_once_and_stays_off_if_chosen_later() {
         let mut old: Config =
-            serde_json::from_str(r#"{"launch":{"steadyLight":true}}"#).unwrap();
+            serde_json::from_str(r#"{"launch":{"steadyLight":false}}"#).unwrap();
         assert!(!old.launch.steady_light_reviewed);
         assert!(review_steady_light(&mut old.launch));
-        assert_eq!((old.launch.steady_light, old.launch.steady_light_reviewed), (false, true));
+        assert_eq!((old.launch.steady_light, old.launch.steady_light_reviewed), (true, true));
         assert!(!old.launch.rt_far_objects);
-        // A later explicit choice to turn it back on survives save and reload.
-        old.launch.steady_light = true;
+        // A later explicit choice to turn it off survives save and reload.
+        old.launch.steady_light = false;
         let saved = serde_json::to_string(&old).unwrap();
         let reloaded: Config = serde_json::from_str(&saved).unwrap();
         assert!(reloaded.launch.steady_light_reviewed);
-        assert!(reloaded.launch.steady_light);
+        assert!(!reloaded.launch.steady_light);
     }
 
     #[test]
@@ -2056,6 +2056,7 @@ mod pad_menu_tests {
         fs::write(&file, "[picture]\nhdr = on # keep\n").unwrap();
         let mut config = Config::default();
         config.paths.data_dir = dir.path().to_owned();
+        config.launch.steady_light = false;
         config.save(dir.path()).unwrap();
         assert!(!config.follow_steady_light().unwrap());
         assert_eq!(said(), None);
