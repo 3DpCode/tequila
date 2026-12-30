@@ -78,6 +78,7 @@ pub mod shapes;
 mod shared_pages;
 mod slots;
 mod small;
+mod sound_flags;
 mod spins;
 mod split;
 mod steady_areas;
@@ -182,6 +183,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     unsafe {
         threads::activate(base)?;
         audio_cmd_ring::start(crate::title::BUILD, base)?;
+        sound_flags::install(base);
         buffer_deadline::install(crate::title::BUILD, base)?;
         early::install(crate::title::BUILD, base)?;
         visible::install(crate::title::BUILD, base)?;
