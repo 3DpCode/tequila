@@ -10,6 +10,7 @@
 //!
 //! For the usual form, a swap folder wins over verified DXIL embedded in the executable, then the pack supplies form 83 or 0.
 //! `LARP_PC_NATIVE_SHADERS=0` disables only the embedded programs. Explicit requests for the title's own programs still apply.
+//! `LARP_PC_DISTANT_SHADOWS=0` returns the four distant shadow traces to the pack.
 //! `LARP_PC_ROAD_NORMALS=0` returns just the concrete road pixel and quad programs to the pack.
 //! `LARP_PC_HAIR_SEARCH=0` or `off` restores the pack's linear hair index search.
 //! `LARP_PC_MESH_2EE0=1` opts back into the embedded `2ee026ab4e20bbd5` mesh override (off by default).
@@ -162,6 +163,10 @@ impl Deref for Code {
 const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0x4842_6bae_580a_080c, stage: Stage::Compute, expected_binds: "d6361943a3669e39", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/48426bae580a080c.compute.dxil") },
     BuiltinNative { hash: 0x0c02_8454_b585_43f0, stage: Stage::Compute, expected_binds: "92a48d1eeb3d5a39", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/0c028454b58543f0.compute.dxil") },
+    BuiltinNative { hash: 0x1782_9ac7_1aab_4e8d, stage: Stage::Compute, expected_binds: "53c3a226aacf0fe5", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/17829ac71aab4e8d.compute.dxil") },
+    BuiltinNative { hash: 0xa1b2_0bc4_7e3c_9597, stage: Stage::Compute, expected_binds: "343e19b36c1d0320", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/a1b20bc47e3c9597.compute.dxil") },
+    BuiltinNative { hash: 0xafee_a48b_bb99_13ad, stage: Stage::Compute, expected_binds: "66ffe3c089b97c2d", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/afeea48bbb9913ad.compute.dxil") },
+    BuiltinNative { hash: 0xe8c9_6235_8d86_2e3f, stage: Stage::Compute, expected_binds: "053da9115da3d7fd", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/e8c962358d862e3f.compute.dxil") },
     BuiltinNative { hash: 0x191e_caed_66ee_a3b1, stage: Stage::Compute, expected_binds: "6866917a4b866c6d", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/191ecaed66eea3b1.compute.dxil") },
     BuiltinNative { hash: 0x3711_fdad_4565_38a1, stage: Stage::Pixel, expected_binds: "29de5d2dc6a5a9cc", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3711fdad456538a1.pixel.dxil") },
     BuiltinNative { hash: 0x3711_fdad_4565_38a1, stage: Stage::Quad, expected_binds: "2b5a498b7e774c44", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3711fdad456538a1.quad-mask-pixel.dxil") },
@@ -399,6 +404,15 @@ fn gi_gives_way(stage: Stage, usual: &[u8]) -> bool {
     usual.get(4..20) != Some(&GI_TRIMMED[..]) && super::renewed::of(GI_RESOLVE, stage, usual).is_none()
 }
 
+const DISTANT_SHADOWS: [u64; 4] = [0x1782_9ac7_1aab_4e8d, 0xa1b2_0bc4_7e3c_9597, 0xafee_a48b_bb99_13ad, 0xe8c9_6235_8d86_2e3f];
+
+// Selection and the preparation cache must agree throughout the process.
+fn allow_distant_shadow(hash: u64) -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    !DISTANT_SHADOWS.contains(&hash)
+        || *ENABLED.get_or_init(|| !std::env::var("LARP_PC_DISTANT_SHADOWS").is_ok_and(|v| v.trim() == "0"))
+}
+
 struct Builtins {
     enabled: bool,
     shaders: &'static [BuiltinNative],
@@ -438,7 +452,7 @@ impl Builtins {
         }
         let shader = self.shaders.iter().find(|s| s.hash == hash && s.stage == stage && (!s.nvidia_only || self.nvidia))?;
         // A title may itself be form 0. Respect the per-hash exclusions and the separate mesh switch in that case too.
-        if theirs::wanted(hash) || (stage == Stage::Mesh && !theirs::instead(hash)) {
+        if !allow_distant_shadow(hash) || theirs::wanted(hash) || (stage == Stage::Mesh && !theirs::instead(hash)) {
             return None;
         }
         let digest = blake3::hash(bindings_bytes).to_hex();
@@ -472,6 +486,17 @@ mod night;
 #[cfg(test)]
 #[path = "hair_search_opt.rs"]
 mod hair_search_opt;
+fn named_by(shaders: &[BuiltinNative], road_normals: bool, mesh_2ee0: bool) -> super::compiled::Name {
+    use super::compiled::{NAMELESS, name};
+    shaders
+        .iter()
+        .filter(|s| allow_distant_shadow(s.hash))
+        .filter(|s| (road_normals || s.hash != ROAD) && (mesh_2ee0 || s.hash != MESH_2EE0))
+        .fold(name(NAMELESS, super::meshtrim::version()), |of, s| {
+            let of = name(name(of, &s.hash.to_le_bytes()), &[s.stage as u8, u8::from(s.nvidia_only)]);
+            name(name(of, s.expected_binds.as_bytes()), blake3::hash(s.dxil).as_bytes())
+        })
+}
 
 /// A finished program.
 #[derive(Clone)]
@@ -1310,6 +1335,29 @@ pub(crate) mod tests {
         for h in [9u64, 2, 5, 7, 1] {
             assert_eq!(&pack.find(h, Stage::Vertex).unwrap().code[..], h.to_le_bytes());
         }
+    }
+
+    #[test]
+    #[ignore = "needs the Native pack with the four distant shadow traces"]
+    fn distant_shadows_match_the_pack_and_respect_rollback() -> Result<(), String> {
+        let mut pack = Pack::open(&real())?;
+        let disabled = std::env::var("LARP_PC_DISTANT_SHADOWS").is_ok_and(|v| v.trim() == "0");
+        for hash in DISTANT_SHADOWS {
+            let stage = Stage::Compute;
+            let entry = pack.entry((hash, stage, USUAL)).ok_or_else(|| format!("missing trace {hash:016x}"))?;
+            let original = pack.code(entry);
+            let shader = BUILTIN_NATIVE.iter().find(|s| s.hash == hash && s.stage == stage).ok_or_else(|| format!("missing override {hash:016x}"))?;
+            assert_eq!(&blake3::hash(pack.binding_bytes(entry)).to_hex()[..16], shader.expected_binds);
+            assert_ne!(&*original, shader.dxil);
+            assert_eq!(named_by(std::slice::from_ref(shader), true, false) == named_by(&[], true, false), disabled);
+            for (setting, nvidia, enabled) in [(None, true, !disabled), (Some("0"), true, false), (None, false, false)] {
+                pack.builtins = Builtins::new(BUILTIN_NATIVE, setting, nvidia);
+                let found = pack.program(hash, stage)?;
+                assert_eq!(matches!(found.code.0, Source::Embedded(_)), enabled, "{hash:016x}");
+                assert_eq!(&*found.code, if enabled { shader.dxil } else { &*original });
+            }
+        }
+        Ok(())
     }
 
     #[test]
