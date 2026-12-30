@@ -53,6 +53,7 @@ mod model_check;
 mod model_detail;
 mod lock_retry;
 mod map_instances_eh;
+mod masked_stores;
 mod node_lock;
 mod node_wait;
 pub(crate) mod jobs;
@@ -324,6 +325,9 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     }
     // (From EngineHook: Focus mode where the game's own upscaler draws less than it shows.)
     temporal_mask::install(base);
+    // (Only on AMD processors from Zen to Zen 4, and not with `LARP_MASKED_STORES=0`.)
+    // SAFETY: by contract.
+    unsafe { masked_stores::install(base) };
     Ok(())
 }
 
