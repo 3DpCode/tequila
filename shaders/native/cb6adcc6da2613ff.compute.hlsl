@@ -139,8 +139,8 @@ bool validHistory(float2 uv, float3 pos, float z) {
     return min(saturate(sqrt(len2(delta))), saturate(8 * relative)) < 0.5f;
 }
 
-bool backFacing(int2 p, float3 dir) {
-    const uint3 b = uint3(normals[p].xyz * 255);
+bool backFacing(float3 stored, float3 dir) {
+    const uint3 b = uint3(stored * 255);
     const uint word = b.x | (b.y << 8) | (b.z << 16);
     const float2 e = mad(float2(word & 4095, (word >> 12) & 4095) * 0.000244200259f, 2, -1);
     const float z = (1 - abs(e.x)) - abs(e.y);
@@ -178,19 +178,39 @@ uint quotient(uint p, uint d, uint r) {
     return q + uint(rem >= d);
 }
 
+// The 32 rays of a group are of one probe and so of one tile: the counters of a wave differ in the three bits of the bin
+// alone. The first ray of each bin adds for all of them, or every ray would queue for the same few words of a dozen tiles.
+void countRay(uint slot, uint shift) {
+    uint4 same = WaveActiveBallot(true);
+    [unroll] for (uint n = 0; n < 3; ++n) {
+        const bool on = (slot >> n & 1) != 0;
+        const uint4 set = WaveActiveBallot(on);
+        same &= on ? set : ~set;
+    }
+    // The rays of the same bin in the lanes below this one. (A wave may have up to 128.)
+    const uint lane = WaveGetLaneIndex(), word = lane >> 5;
+    const uint4 words = uint4(0, 1, 2, 3);
+    const uint4 below = select(words < word, ~0u, select(words == word, (1u << (lane & 31)) - 1u, 0u));
+    if (!any(same & below)) {
+        const uint4 count = countbits(same);
+        bins.InterlockedAdd(min(slot << 2, RAW_LIMIT - shift) + shift, count.x + count.y + count.z + count.w);
+    }
+}
+
 [numthreads(32, 1, 1)]
 void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID) {
     const uint divisor = trace[4].z;
     precise float estimate = 4294966784.0f * (1.0f / float(divisor));
     const uint shifts = c[1].w, vs = (shifts & 3) << 2;
-    const uint index = ((group.x + c[1].z) << 5) + tid;
-    const uint probe = index >> 7, ray = index & 127, at = min(index, 134217727u);
+    // The probe is index >> 7 and the ray index & 127, written so that the probe is seen to be one for the group.
+    const uint own = (group.x + c[1].z) & 0x07ffffffu, index = (own << 5) + tid;
+    const uint probe = own >> 2, ray = ((own & 3) << 5) + tid, at = min(index, 134217727u);
     const uint2 size = dimensions.Load2(1796 + ((shifts >> 2) & 12));
     if (probe >= size.x * size.y * trace[31].y) return;
+    const uint packed = asuint(rays[at].x);
     const uint3 info = probes.Load3(12 * probe + ((shifts >> 24) & 12));
     const float z = asfloat(info.y);
     if (!(z >= 0)) return;
-    const uint packed = asuint(rays[at].x);
     if ((int)packed < 0) return;
 
     const bool reserved = (info.x & (1u << 26)) != 0 && ray >= 120;
@@ -203,9 +223,9 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID) {
     }
     const uint2 pixel = uint2(info.x, info.x >> 13) & 8191;
     const float4 dims = asfloat(view.Load4(vs + 68));
-    const float3 a = asfloat(view.Load3(vs + 16));
-    const float3 b = asfloat(view.Load3(vs + 28));
-    const float3 d = asfloat(view.Load3(vs + 40));
+    // Bytes 8 to 51: two words of the depth, then three rows of three.
+    const float4 v0 = asfloat(view.Load4(vs + 8)), v1 = asfloat(view.Load4(vs + 24));
+    const float3 a = float3(v0.zw, v1.x), b = v1.yzw, d = asfloat(view.Load3(vs + 40));
     Basis basis;
     basis.x = float3(a.x, b.x, d.x);
     basis.y = float3(a.y, b.y, d.y);
@@ -219,7 +239,7 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID) {
         float3 p;
         bool hit;
         if (!march(pos, dir, z, ray, p, hit)) return;
-        const float2 unpack = asfloat(view.Load2(vs + 8));
+        const float2 unpack = v0.xy;
         const float bias = unpack.y + 1;
         const float sampleZ = product(unpack.x, 1.0f / (bias - p.z));
         if (!hit) {
@@ -228,7 +248,9 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID) {
             const float2 offset = dims.zw * motion.SampleLevel(nearest, p.xy, 0).xy;
             const float2 uv = offset + p.xy;
             const int2 texel = int2(dims.xy * p.xy);
-            if (validHistory(uv, pos, sampleZ) && !backFacing(texel, dir)) {
+            // Read beside the motion and the old depth, not behind them.
+            const float3 facing = normals[texel].xyz;
+            if (and(validHistory(uv, pos, sampleZ), !backFacing(facing, dir))) {
                 resolved = true;
                 const float3 color = history.SampleLevel(linearSample, uv, 0).xyz;
                 if ((info.z >> 24) != kindAt(texel, shifts)) {
@@ -258,7 +280,6 @@ void main(uint tid : SV_GroupIndex, uint3 group : SV_GroupID) {
         const uint seed = uint(estimate), r = seed + highProduct(seed, (0u - divisor) * seed);
         const uint tx = quotient(pixel.x, divisor, r) >> 4, ty = quotient(pixel.y, divisor, r) >> 4;
         const uint slot = ((ty * trace[9].x + tx) << 3) | ((packed >> 26) & 7);
-        const uint shift = (shifts >> 22) & 12;
-        bins.InterlockedAdd(min(slot << 2, RAW_LIMIT - shift) + shift, 1);
+        countRay(slot, (shifts >> 22) & 12);
     }
 }
