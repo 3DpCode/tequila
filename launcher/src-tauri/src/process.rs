@@ -1165,7 +1165,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
             clean_xemfg();
         }
     }
-    let auto = crate::hardware::auto_size(launch, crate::hardware::primary_display());
+    let auto = crate::hardware::auto_size(launch, crate::hardware::current_display(launch));
     if let Some(size) = auto.as_ref().or(Some(&launch.resolution)).filter(|size| *size != DEFAULT) {
         let resolution = SETTINGS.iter().find(|def| def.key == "resolution").unwrap();
         child.env(resolution.env.unwrap(), size);

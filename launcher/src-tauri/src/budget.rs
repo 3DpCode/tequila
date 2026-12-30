@@ -28,7 +28,8 @@ const VRAM_MODEL: &str = r#"{
 
 pub(crate) fn estimate(hw: &Hardware, config: &Config, values: &Values) -> i64 {
     let opt = &config.launch;
-    let output = crate::hardware::output_size(opt, hw.display_width.zip(hw.display_height));
+    let display = crate::hardware::launch_display(opt, hw.display_width.zip(hw.display_height), &hw.monitors);
+    let output = crate::hardware::output_size(opt, display);
     let mut s = Settings::from_choices(&opt.console, &output, |key| {
         values.get(key).cloned().unwrap_or_else(|| "default".into())
     });

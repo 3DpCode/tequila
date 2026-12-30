@@ -234,6 +234,27 @@ fn enumerate_monitors() -> Vec<MonitorInfo> {
     Vec::new()
 }
 
+/// The screen the game starts on: the one Native is told to use (`LARP_DISPLAY`, [`MonitorInfo::index`]), else the
+/// primary one. Classic has no choice of screen, and for a number no screen has, Native takes the primary one too.
+pub(crate) fn launch_display(
+    opt: &crate::LaunchOptions,
+    primary: Option<(u32, u32)>,
+    monitors: &[MonitorInfo],
+) -> Option<(u32, u32)> {
+    opt.display
+        .parse::<usize>()
+        .ok()
+        .filter(|_| opt.engine == crate::config::ENGINE_NATIVE)
+        .and_then(|index| monitors.iter().find(|m| m.index == index))
+        .map(|m| (m.width, m.height))
+        .or(primary)
+}
+
+/// [`launch_display`] on the screens there are now.
+pub(crate) fn current_display(opt: &crate::LaunchOptions) -> Option<(u32, u32)> {
+    launch_display(opt, primary_display(), &enumerate_monitors())
+}
+
 /// The size the game starts at by itself with this console profile, whatever the screen.
 fn console_size(console: &str) -> (u32, u32) {
     if console == "series-x" { (3840, 2160) } else { (1920, 1080) }
@@ -499,4 +520,22 @@ fn auto_draws_no_more_than_the_screen_shows() {
     let ultrawide = crate::LaunchOptions { console: "series-x".into(), ultrawide: true, ..Default::default() };
     assert_eq!(auto_size(&ultrawide, Some((3440, 1440))), None);
     assert_eq!(output_size(&ultrawide, Some((3440, 1440))), "3440x1440");
+}
+
+#[test]
+fn auto_goes_by_the_screen_native_is_told_to_start_on() {
+    let monitor = |index, width, height| MonitorInfo { index, name: String::new(), width, height, primary: index == 1 };
+    let monitors = [monitor(1, 1920, 1080), monitor(2, 2560, 1440)];
+    let primary = Some((1920, 1080));
+    let launch = |engine: &str, display: &str| crate::LaunchOptions {
+        engine: engine.into(),
+        display: display.into(),
+        ..Default::default()
+    };
+    let native = crate::config::ENGINE_NATIVE;
+    assert_eq!(launch_display(&launch(native, "2"), primary, &monitors), Some((2560, 1440)));
+    // No choice, a screen that is not there, or Classic, which has no choice: the primary one.
+    assert_eq!(launch_display(&launch(native, crate::settings::DEFAULT), primary, &monitors), primary);
+    assert_eq!(launch_display(&launch(native, "3"), primary, &monitors), primary);
+    assert_eq!(launch_display(&launch("classic", "2"), primary, &monitors), primary);
 }

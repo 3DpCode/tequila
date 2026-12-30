@@ -840,11 +840,17 @@ const titleSizes: readonly [number, number][] = [[3840, 2160], [2560, 1440], [19
 
 /** What Resolution on Auto comes to (`auto_size` and `output_size` in src-tauri/src/hardware.rs); undefined while the screen is unknown. */
 export function autoResolution(
-  launch: { console: string; ultrawide: boolean },
-  display?: { displayWidth?: number | null; displayHeight?: number | null },
+  launch: { console: string; ultrawide: boolean; engine?: string; display?: string },
+  display?: {
+    displayWidth?: number | null
+    displayHeight?: number | null
+    monitors?: readonly { index: number; width: number; height: number }[]
+  } | null,
 ): string | undefined {
-  const width = display?.displayWidth
-  const height = display?.displayHeight
+  // The screen Native is told to start on (`launch_display` in hardware.rs), else the primary one.
+  const picked = launch.engine === 'native' ? display?.monitors?.find(m => String(m.index) === launch.display) : undefined
+  const width = picked?.width ?? display?.displayWidth
+  const height = picked?.height ?? display?.displayHeight
   if (!width || !height) return undefined
   if (launch.ultrawide) return `${width}x${height}`
   const most = launch.console === 'series-x' ? 3840 : 1920

@@ -28,7 +28,7 @@ fn auto_ultrawide_leaves_the_native_display_size_to_the_game() {
                             .and_then(|(_, v)| v)
                     };
                     // (Auto without Ultrawide goes by the screen of whoever runs the tests.)
-                    let auto = crate::hardware::auto_size(&cfg.launch, crate::hardware::primary_display());
+                    let auto = crate::hardware::auto_size(&cfg.launch, crate::hardware::current_display(&cfg.launch));
                     assert!(!ultrawide || auto.is_none());
                     let size = if resolution == DEFAULT { auto } else { Some(resolution.to_owned()) };
                     assert_eq!(env("LARP_RESOLUTION"), size.as_deref().map(OsStr::new));

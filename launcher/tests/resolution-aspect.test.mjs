@@ -37,3 +37,16 @@ test('Auto names no size while the screen is unknown', () => {
   assert.equal(autoResolution({ console: 'series-x', ultrawide: false }, undefined), undefined)
   assert.equal(autoResolution({ console: 'series-x', ultrawide: false }, { displayWidth: null, displayHeight: null }), undefined)
 })
+
+test('Auto goes by the screen Native is told to start on', () => {
+  const hardware = {
+    displayWidth: 1920,
+    displayHeight: 1080,
+    monitors: [{ index: 1, width: 1920, height: 1080 }, { index: 2, width: 2560, height: 1440 }],
+  }
+  const auto = (engine, display) => autoResolution({ console: 'series-x', ultrawide: false, engine, display }, hardware)
+  assert.equal(auto('native', '2'), '2560x1440')
+  assert.equal(auto('native', 'default'), '1920x1080')
+  assert.equal(auto('native', '3'), '1920x1080')
+  assert.equal(auto('classic', '2'), '1920x1080')
+})
