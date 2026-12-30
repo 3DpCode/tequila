@@ -21,7 +21,7 @@ use std::{
     collections::HashMap,
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, atomic::Ordering::Relaxed},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -544,6 +544,8 @@ impl Launcher {
         Sources {
             path: self.base.join("marketplace-sources.json"),
             cache: Cache::new(self.base.join("marketplace-cache")),
+            regional: sources::regional_source_url(),
+            in_region: self.market_in_chinese.load(Relaxed),
         }
     }
 
@@ -580,6 +582,26 @@ fn open_in_explorer(argument: impl AsRef<std::ffi::OsStr>) -> Result<()> {
 /// would run anything else it is given.
 fn open_in_browser(url: &str) -> Result<()> {
     open_in_explorer(source_url(url)?.as_str())
+}
+
+/// The regional source is for a launcher in Chinese.
+fn in_chinese(language: &str) -> bool {
+    matches!(language, "zh-CN" | "zh-TW")
+}
+
+/// The page says which language the launcher is shown in, before it asks for
+/// anything else and at each change. Until then it counts as another one. Whether
+/// the sources may be others now.
+#[tauri::command]
+pub async fn marketplace_use_language(state: State<'_, Launcher>, language: String) -> Reply<bool> {
+    let chinese = in_chinese(&language);
+    let changed = state.market_in_chinese.swap(chinese, Relaxed) != chinese;
+    let sources = state.market_sources();
+    off_thread(move || {
+        sources.offer_regional()?;
+        Ok(changed)
+    })
+    .await
 }
 
 #[tauri::command]

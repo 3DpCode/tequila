@@ -69,6 +69,8 @@ struct Launcher {
     discord: discord_rpc::DiscordRpcService,
     playtime: playtime::Tracker,
     auto_play: bool,
+    /// The launcher is shown in Chinese (`marketplace::marketplace_use_language`).
+    market_in_chinese: Arc<std::sync::atomic::AtomicBool>,
 }
 
 type Reply<T> = std::result::Result<T, String>;
@@ -894,6 +896,7 @@ fn save_replacement_excludes_launch_and_scan_until_rollback_finishes() {
         discord: discord_rpc::DiscordRpcService::inert(),
         playtime: playtime::Tracker::load(PathBuf::new()),
         auto_play: false,
+        market_in_chinese: Arc::default(),
     };
     let result: Result<()> = with_saves(&state, SaveAccess::Replace, || {
         assert!(state.operations.try_lock().is_err());
@@ -1326,6 +1329,7 @@ fn main() {
                 discord,
                 playtime,
                 auto_play: play,
+                market_in_chinese: Arc::default(),
             });
             if play {
                 let app = app.handle().clone();
@@ -1440,6 +1444,7 @@ fn main() {
             mods::move_mod,
             mods::set_mods_off,
             mods::open_mods_folder,
+            marketplace::marketplace_use_language,
             marketplace::marketplace_browse,
             marketplace::marketplace_mod_detail,
             marketplace::marketplace_install,

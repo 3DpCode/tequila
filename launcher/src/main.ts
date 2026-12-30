@@ -7319,6 +7319,7 @@ function wireEvents(): void {
     if (target.dataset.language !== undefined) {
       void setLanguage(target.value).then(() => {
         shareLanguage()
+        marketPage.languageChanged()
         // The page has a line of its own in some languages.
         if (tab === 'Mods') renderPane()
       })
