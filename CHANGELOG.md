@@ -22,7 +22,7 @@
 
 ### CPU Performance
 - **Less card and processor work in many places (native version):** shaders for vehicles, people, foliage, water, fog, hair, shadows and reflections skip work without effect and start their reads earlier, and several loops of the game's jobs take fewer cycles. The Debug tab lists a switch for each of those loops (`LARP_TICK_…=0`). (By **thefrizzynero**.)
-- **Less processor work per draw (native version, #398, #399, #404):** looks up a draw's bindings directly in the place of a binary search, hashes short keys in place, and compares buffers with AVX-512 on processors that have it (`LARP_PC_AVX512=0` goes back to AVX2). The picture is the same. (By **Sebastiannnnnnnnnnnnnnnn**.)
+- **Less processor work per draw (native version, #398, #399, #404, #406):** looks up a draw's bindings directly in the place of a binary search, hashes short keys in place, and compares buffers with AVX-512 on processors that have it (`LARP_PC_AVX512=0` goes back to AVX2). Threads that record at the same time no longer share one lock for the table of textures (#406, `LARP_PC_TEX_SHARD_OPT=0` goes back to one). The picture is the same. (By **Sebastiannnnnnnnnnnnnnnn**.)
 
 ### Map, Input, Mods & Launcher
 - **No time left above 30 minutes while shaders are prepared (Classic and Native):** a longer estimate is too uncertain, so only the progress shows until 30 minutes or less are left. It used to stay at "about 30 minutes left", and the Classic card in the game showed hours.
