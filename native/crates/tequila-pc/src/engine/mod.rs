@@ -68,6 +68,7 @@ mod masked_stores;
 mod node_lock;
 mod node_wait;
 pub(crate) mod jobs;
+mod tick_cscene_b;
 pub(crate) mod object_room;
 pub(crate) mod order;
 mod packed_bvh;
@@ -217,6 +218,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     // SAFETY: by contract.
     unsafe {
         threads::activate(base)?;
+        tick_cscene_b::install(base)?;
         audio_cmd_ring::start(crate::title::BUILD, base)?;
         sound_flags::install(base);
         buffer_deadline::install(crate::title::BUILD, base)?;
