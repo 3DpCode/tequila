@@ -570,6 +570,9 @@ function getFieldDimState(key: string): DimState {
       return { disabled: true, offHint: 'Only when Upscaler is set to DLSS or Auto.' }
     }
   }
+  if (key === 'fgFillGaps' && (!isNvidiaGpu() || fgOff || ['fsr', 'xess'].includes(gen) || config.launch.optiscalerXefg || xemfgCounts())) {
+    return { disabled: true, offHint: 'Only with DLSS Frame Generation on a GeForce RTX card.' }
+  }
   if (key === 'rrWater' && (!isNvidiaGpu() || ['off', 'fsr', 'xess'].includes(up) || !isRayReconstructionOn(settingValue('ray_reconstruction')))) {
     return { disabled: true, offHint: 'Only with DLSS Ray Reconstruction on a GeForce RTX card.' }
   }

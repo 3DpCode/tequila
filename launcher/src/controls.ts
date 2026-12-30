@@ -109,6 +109,7 @@ export const nativeOnlyFields: string[] = [
   'sharper_textures',
   'padMenu',
   'smoothTurns',
+  'fgFillGaps',
   // Upscaling / DLSS / FSR / Neural Rendering (Native)
   'dlss_preset',
   'fsr4_int8',
@@ -206,6 +207,12 @@ export const launchFields: LaunchFieldMeta[] = [
     description: 'Fast translates shaders and compiles pipelines during play. Balanced also checks previously used pipelines. Full checks every pipeline and takes the longest.',
     control: 'segmented',
     choices: [['fast', 'Fast'], ['balanced', 'Balanced'], ['full', 'Full']],
+  },
+  {
+    key: 'fgFillGaps',
+    label: 'Fill gaps at camera cuts (experimental)',
+    description: 'Off by default. With DLSS Frame Generation, shows the last picture once more when a frame comes late, so a camera cut does not flash on a variable refresh screen. Made for RTX 50. One RTX 5070 Ti got a long frame about every second with it: turn it off if you see regular hitches. Applies at the next launch.',
+    control: 'toggle',
   },
   {
     key: 'smoothTurns',
@@ -990,6 +997,7 @@ export const upscalingCoreFields: string[] = [
 export const frameGenFields: string[] = [
   'frame_generation',
   'frame_generator',
+  'fgFillGaps',
   'optiscalerXefg',
   'optiscalerXefgMultiplier',
   'useMfgUnlocker',

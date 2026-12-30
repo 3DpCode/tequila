@@ -730,7 +730,7 @@ pub fn debug_vars(text: &str) -> crate::debug_vars::Read {
 
 /// Variables with a row of their own that yield to the Debug tab ([`unless_given`]), so they are not among [`MANAGED_LARP_ENV_KEYS`]:
 /// a line a player has there already goes on to count.
-const YIELDING: &[&str] = &["LARP_PC_RENDER_HAIR", "LARP_RR_WATER", "LARP_PC_TURN_SMOOTH", "LARP_MEMORY_GOVERNOR"];
+const YIELDING: &[&str] = &["LARP_PC_RENDER_HAIR", "LARP_RR_WATER", "LARP_PC_TURN_SMOOTH", "LARP_PC_FG_FILL_GAPS", "LARP_MEMORY_GOVERNOR"];
 
 /// Sets an option's variable, for preparation and play alike, unless the player gave it a value in the Debug tab or before the launcher's start.
 fn unless_given(child: &mut Command, debug: &[(String, String)], name: &str, value: &str) {
@@ -1008,6 +1008,9 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     // Off is not "0": unset is the pacing with an end to waiting, "0" the older one without.
     if native::chosen(config) && config.launch.smooth_turns {
         unless_given(&mut child, &debug, "LARP_PC_TURN_SMOOTH", "1");
+    }
+    if kind == Kind::Play && native::chosen(config) && config.launch.fg_fill_gaps {
+        unless_given(&mut child, &debug, "LARP_PC_FG_FILL_GAPS", "1");
     }
 
     let launch = &config.launch;
@@ -3895,6 +3898,49 @@ mod tests {
         }
         let read = debug_vars(&config.launch.debug_vars);
         assert_eq!(read.problems.iter().map(|p| p.line).collect::<Vec<_>>(), [3, 4, 5]);
+    }
+
+    #[test]
+    fn gaps_at_camera_cuts_are_filled_only_when_asked() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        shader_fixture(&root);
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(!config.launch.fg_fill_gaps);
+        let old: config::LaunchOptions = serde_json::from_str("{}").unwrap();
+        assert!(!old.fg_fill_gaps, "a profile from before has it off");
+        let value = |config: &Config, kind| {
+            let child = prepare_command(config, &root, kind).unwrap();
+            child.get_envs().find(|(key, _)| *key == "LARP_PC_FG_FILL_GAPS").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        for (engine, on, sent) in [
+            (config::ENGINE_NATIVE, false, None),
+            (config::ENGINE_NATIVE, true, Some("1")),
+            (config::ENGINE_CLASSIC, false, None),
+            (config::ENGINE_CLASSIC, true, None),
+        ] {
+            config.launch.engine = engine.into();
+            config.launch.fg_fill_gaps = on;
+            config.launch.debug_vars.clear();
+            assert_eq!(value(&config, Kind::Play).as_deref(), sent, "{engine} {on}");
+            assert_eq!(value(&config, Kind::Shaders), None, "nothing to prepare for it");
+            for said in ["0", "1"] {
+                config.launch.debug_vars = format!("LARP_PC_FG_FILL_GAPS={said}");
+                assert_eq!(value(&config, Kind::Play).as_deref(), Some(said), "the Debug tab has the last word");
+            }
+        }
     }
 
     #[test]

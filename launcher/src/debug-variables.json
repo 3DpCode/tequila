@@ -809,6 +809,7 @@
 {"name": "LARP_PC_ESTIMATE_CHECK_VIEW", "in": "native", "about": "SAFETY: as for seen, the caller holds the bound records."},
 {"name": "LARP_PC_FAST_TEX_UPGRADES", "in": "native", "about": "The renderer separately paces uploads (FINER_A_FRAME in render::files_card). LARP_PC_FAST_TEX_UPGRADES=0 restores the previous tiers and thresholds, and LARP_PC_ENGINE_TEX_OPT=0 the 8 GB tier's single threshold (no GAP).", "value": "0"},
 {"name": "LARP_PC_FG_BORDERLESS", "in": "native"},
+{"name": "LARP_PC_FG_FILL_GAPS", "in": "native", "about": "LARP_PC_FG_FILL_GAPS=1: with DLSS frame generation the last picture is shown once more where a frame comes late, as at a camera cut. Off by default: on one RTX 5070 Ti it gave a long frame about every second.", "value": "1"},
 {"name": "LARP_PC_FG_SAFE_RESUME", "in": "native", "about": "It sets NGX up with the folders it is given, and NGX looks for its models in no others from then on: it gets those of super::nvidia_files too, behind its own. * LARP_NATIVE_STREAMLINE=0: there is nothing of this. * LARP_SL_ON_DEMAND=1: the window's buffers are Streamline's only while DLSS's …", "value": "0"},
 {"name": "LARP_PC_FG_VRAM_RESERVE", "in": "native"},
 {"name": "LARP_PC_FIELD_PRESSURE_TRIM", "in": "native"},

@@ -30,6 +30,7 @@ arguments, the launcher also sets as variables for Native (`environment` in
 | Texture streaming policy | `LARP_TEXTURE_POLICY` | no | not needed. Row says so |
 | LOD fade variants | `LARP_QUAD_PREWARM` | no | not needed: pipelines are made before play. Row says so |
 | Extra smoothing when turning | `LARP_PC_TURN_SMOOTH=1`, unset when off | yes | Native only. Never `0`: that takes the 100 ms limit away |
+| Fill gaps at camera cuts | `LARP_PC_FG_FILL_GAPS=1`, unset when off (the default) | yes | Native only, with DLSS Frame Generation on a GeForce RTX card. Play only |
 | Rain streak barrier fix | `LARP_RAIN_BARRIERS` | no | not needed: a switch of the classic renderer. Row says so |
 | AMD Foliage Fix (RX 6000) | `LARP_KILLS_GO_ON=all`, unset when off | yes, via the shared shader translator | Play and Prepare Shaders both read the switch. Off preserves the GPU default. A change can rebuild the Native pack. |
 | Finer hair | `LARP_PC_RENDER_HAIR=0`, unset when on | yes | Native only, with DLSS or DLAA. For Play and Prepare Shaders: two programs more in the pack |

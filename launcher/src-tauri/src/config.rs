@@ -119,6 +119,8 @@ pub struct LaunchOptions {
     pub fog_filter: String,
     /// Stricter pacing of streamed textures in Native (`LARP_PC_TURN_SMOOTH=1`). Off leaves the variable unset, never `0`: that has no end to waiting.
     pub smooth_turns: bool,
+    /// Native's filling of gaps at camera cuts with DLSS frame generation (`LARP_PC_FG_FILL_GAPS=1`), unset when off.
+    pub fg_fill_gaps: bool,
     // The profile importer constructs and reads this numeric override directly.
     // Both forms share one JSON key and only one value reaches the engine.
     #[serde(skip)]
@@ -333,6 +335,7 @@ impl Default for LaunchOptions {
             rr_force: false,
             fog_filter: DEFAULT.into(),
             smooth_turns: false,
+            fg_fill_gaps: false,
             mip_bias: None,
             mip_bias_mode: "stable".into(),
             prepare_mode: "fast".into(),

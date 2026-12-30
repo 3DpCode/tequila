@@ -72,6 +72,8 @@ export interface LaunchOptions {
   rrForce: boolean
   /** Stricter texture pacing in Native. Off is the usual pacing, not none. */
   smoothTurns: boolean
+  /** Native: fill gaps at camera cuts with DLSS frame generation. */
+  fgFillGaps: boolean
   mipBias: number | null
   subrenderWorkers: number
   cpuProfile: string
