@@ -2599,6 +2599,12 @@
         "exit_game.row": "Выйти из игры",
         "exit_game.question": "Выйти из игры?",
         "exit_game.warning": "Несохранённый прогресс будет потерян.",
+        "exit_game.autosave": "Последнее автосохранение: {0} ({1})",
+        "exit_game.autosave_unavailable": "Последнее автосохранение: недоступно",
+        "exit_game.autosave_now": "только что",
+        "exit_game.autosave_minutes": "{0} мин назад",
+        "exit_game.autosave_hours": "{0} ч назад",
+        "exit_game.autosave_days": "{0} дн. назад",
         "exit_game.cancel": "Отмена",
         "look.reset_all.kept": "Прежний settings.ini сохранён: «Восстановить прежние настройки» в лаунчере вернёт его."
     }

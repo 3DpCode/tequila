@@ -2600,6 +2600,12 @@
         "exit_game.row": "Quitter le jeu",
         "exit_game.question": "Quitter le jeu ?",
         "exit_game.warning": "La progression non sauvegardée sera perdue.",
+        "exit_game.autosave": "Dernière sauvegarde auto : {0} ({1})",
+        "exit_game.autosave_unavailable": "Dernière sauvegarde auto : indisponible",
+        "exit_game.autosave_now": "à l'instant",
+        "exit_game.autosave_minutes": "il y a {0} min",
+        "exit_game.autosave_hours": "il y a {0} h",
+        "exit_game.autosave_days": "il y a {0} j",
         "exit_game.cancel": "Annuler",
         "look.reset_all.kept": "Ton settings.ini d’avant est gardé : « Restaurer les réglages précédents » dans le lanceur le remet en place."
     }

@@ -2600,6 +2600,12 @@
         "exit_game.row": "退出游戏",
         "exit_game.question": "要退出游戏吗？",
         "exit_game.warning": "未保存的进度将会丢失。",
+        "exit_game.autosave": "上次自动存档：{0}（{1}）",
+        "exit_game.autosave_unavailable": "上次自动存档：不可用",
+        "exit_game.autosave_now": "刚刚",
+        "exit_game.autosave_minutes": "{0} 分钟前",
+        "exit_game.autosave_hours": "{0} 小时前",
+        "exit_game.autosave_days": "{0} 天前",
         "exit_game.cancel": "取消",
         "look.reset_all.kept": "之前的 settings.ini 已保留：在启动器中点击“恢复之前的设置”即可还原。"
     }

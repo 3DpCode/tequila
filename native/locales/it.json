@@ -2597,6 +2597,12 @@
         "exit_game.row": "Esci dal gioco",
         "exit_game.question": "Uscire dal gioco?",
         "exit_game.warning": "I progressi non salvati andranno persi.",
+        "exit_game.autosave": "Ultimo salvataggio automatico: {0} ({1})",
+        "exit_game.autosave_unavailable": "Ultimo salvataggio automatico: non disponibile",
+        "exit_game.autosave_now": "proprio ora",
+        "exit_game.autosave_minutes": "{0} min fa",
+        "exit_game.autosave_hours": "{0} h fa",
+        "exit_game.autosave_days": "{0} g fa",
         "exit_game.cancel": "Annulla",
         "look.reset_all.kept": "Il settings.ini di prima è conservato: “Ripristina impostazioni precedenti” nel launcher lo rimette a posto."
     }

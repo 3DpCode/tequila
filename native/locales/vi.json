@@ -2596,6 +2596,12 @@
         "exit_game.row": "Thoát game",
         "exit_game.question": "Thoát game?",
         "exit_game.warning": "Tiến trình chưa lưu sẽ bị mất.",
+        "exit_game.autosave": "Lần tự động lưu cuối: {0} ({1})",
+        "exit_game.autosave_unavailable": "Lần tự động lưu cuối: không có",
+        "exit_game.autosave_now": "vừa xong",
+        "exit_game.autosave_minutes": "{0} phút trước",
+        "exit_game.autosave_hours": "{0} giờ trước",
+        "exit_game.autosave_days": "{0} ngày trước",
         "exit_game.cancel": "Hủy",
         "look.reset_all.kept": "Tệp settings.ini trước đó được giữ lại: “Khôi phục cài đặt trước đó” trong trình khởi chạy sẽ đưa nó trở lại."
     }

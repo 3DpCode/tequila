@@ -2596,6 +2596,12 @@
         "exit_game.row": "Ukončit hru",
         "exit_game.question": "Ukončit hru?",
         "exit_game.warning": "Neuložený postup bude ztracen.",
+        "exit_game.autosave": "Poslední automatické uložení: {0} ({1})",
+        "exit_game.autosave_unavailable": "Poslední automatické uložení: nedostupné",
+        "exit_game.autosave_now": "právě teď",
+        "exit_game.autosave_minutes": "před {0} min",
+        "exit_game.autosave_hours": "před {0} h",
+        "exit_game.autosave_days": "před {0} d",
         "exit_game.cancel": "Zrušit",
         "look.reset_all.kept": "Původní settings.ini zůstává uložen: v launcheru ho vrátí „Restore previous settings“."
     }

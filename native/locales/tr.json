@@ -2597,6 +2597,12 @@
         "exit_game.row": "Oyundan çık",
         "exit_game.question": "Oyundan çıkılsın mı?",
         "exit_game.warning": "Kaydedilmemiş ilerleme kaybolacak.",
+        "exit_game.autosave": "Son otomatik kayıt: {0} ({1})",
+        "exit_game.autosave_unavailable": "Son otomatik kayıt: kullanılamıyor",
+        "exit_game.autosave_now": "az önce",
+        "exit_game.autosave_minutes": "{0} dk önce",
+        "exit_game.autosave_hours": "{0} sa önce",
+        "exit_game.autosave_days": "{0} gün önce",
         "exit_game.cancel": "İptal",
         "look.reset_all.kept": "Önceki settings.ini saklanır: başlatıcıdaki “Önceki ayarları geri yükle” onu geri getirir."
     }

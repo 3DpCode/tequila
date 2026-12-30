@@ -2596,6 +2596,12 @@
         "exit_game.row": "Wyjdź z gry",
         "exit_game.question": "Wyjść z gry?",
         "exit_game.warning": "Niezapisane postępy zostaną utracone.",
+        "exit_game.autosave": "Ostatni autozapis: {0} ({1})",
+        "exit_game.autosave_unavailable": "Ostatni autozapis: niedostępny",
+        "exit_game.autosave_now": "przed chwilą",
+        "exit_game.autosave_minutes": "{0} min temu",
+        "exit_game.autosave_hours": "{0} godz. temu",
+        "exit_game.autosave_days": "{0} dni temu",
         "exit_game.cancel": "Anuluj",
         "look.reset_all.kept": "Poprzedni settings.ini zostaje zachowany: „Przywróć poprzednie ustawienia” w launcherze go przywraca."
     }

@@ -2600,6 +2600,12 @@
         "exit_game.row": "Spiel beenden",
         "exit_game.question": "Spiel beenden?",
         "exit_game.warning": "Nicht gespeicherter Fortschritt geht verloren.",
+        "exit_game.autosave": "Letzte automatische Speicherung: {0} ({1})",
+        "exit_game.autosave_unavailable": "Letzte automatische Speicherung: nicht verfügbar",
+        "exit_game.autosave_now": "gerade eben",
+        "exit_game.autosave_minutes": "vor {0} Min.",
+        "exit_game.autosave_hours": "vor {0} Std.",
+        "exit_game.autosave_days": "vor {0} T.",
         "exit_game.cancel": "Abbrechen",
         "look.reset_all.kept": "Deine bisherige settings.ini bleibt erhalten: „Vorherige Einstellungen wiederherstellen“ im Launcher bringt sie zurück."
     }

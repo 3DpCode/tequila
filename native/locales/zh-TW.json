@@ -2599,6 +2599,12 @@
         "exit_game.row": "結束遊戲",
         "exit_game.question": "要結束遊戲嗎？",
         "exit_game.warning": "未儲存的進度將會遺失。",
+        "exit_game.autosave": "上次自動存檔：{0}（{1}）",
+        "exit_game.autosave_unavailable": "上次自動存檔：無法取得",
+        "exit_game.autosave_now": "剛剛",
+        "exit_game.autosave_minutes": "{0} 分鐘前",
+        "exit_game.autosave_hours": "{0} 小時前",
+        "exit_game.autosave_days": "{0} 天前",
         "exit_game.cancel": "取消",
         "look.reset_all.kept": "先前的 settings.ini 已保留：在啟動器中點選「還原先前的設定」即可還原。"
     }
