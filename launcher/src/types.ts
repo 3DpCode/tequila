@@ -55,7 +55,7 @@ export interface LaunchOptions {
   /** Native with DLSS or DLAA. On by default. */
   fineHair: boolean
   rdna2ShadowFix: boolean
-  /** Native's early texture trimming. On by default. */
+  /** Native's early texture trimming. Off by default. */
   memoryGovernor: boolean
   fsrFgMotion: boolean
   waterSparkles: boolean

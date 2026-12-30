@@ -611,7 +611,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'memoryGovernor',
     label: 'Graphics memory governor',
-    description: 'On by default and recommended, above all with 6 or 8 GB. Frees unused textures early, before Windows moves the game out of graphics memory. Off keeps more textures ready but can stutter when memory runs out. The basic memory limits always stay on.',
+    description: 'Off by default. Frees unused textures early, before Windows moves the game out of graphics memory. Try it if the game stutters when graphics memory runs short, most likely with 6 or 8 GB. Off keeps more textures ready. The basic memory limits always stay on.',
     control: 'toggle',
   },
   {

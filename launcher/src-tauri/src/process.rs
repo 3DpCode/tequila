@@ -3835,7 +3835,12 @@ mod tests {
             let child = prepare_command(config, &root, kind).unwrap();
             child.get_envs().find(|(key, _)| *key == "LARP_MEMORY_GOVERNOR").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
         };
-        assert_eq!(config.launch.memory_governor, true);
+        assert_eq!(config.launch.memory_governor, false);
+        assert_eq!(value(&config, Kind::Play), None, "Classic has none");
+        config.launch.engine = config::ENGINE_NATIVE.into();
+        for kind in [Kind::Play, Kind::Shaders] {
+            assert_eq!(value(&config, kind).as_deref(), Some("watch"), "nobody chose: {kind:?}");
+        }
         for (engine, on, sent) in [
             (config::ENGINE_NATIVE, false, Some("watch")),
             (config::ENGINE_NATIVE, true, None),

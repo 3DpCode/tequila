@@ -25,7 +25,7 @@ arguments, the launcher also sets as variables for Native (`environment` in
 | Skip Intro Movies | `-skipToIIS` | yes, `LARP_SKIP_INTRO=on` | left unset where native's own menu says `all` |
 | Stream Budget | `--stream-budget` | yes, `LARP_STREAM_BUDGET_MB` | |
 | Card VRAM Budget | `--card-budget` | yes, any number (`LARP_CARD_BUDGET_MB`) | |
-| Graphics memory governor | `LARP_MEMORY_GOVERNOR=watch` when off, unset when on | yes | Native only. Not `0`: that also ends the search for memory Windows keeps off the card (#463) |
+| Graphics memory governor | `LARP_MEMORY_GOVERNOR=watch` when off (the default), unset when on | yes | Native only. Without the launcher the governor is on unless the variable says otherwise. Not `0`: that also ends the search for memory Windows keeps off the card (#463) |
 | Kept mips | `LARP_KEPT_MIPS_MB` | no | not needed: native keeps textures in its own way. Row says so |
 | Texture streaming policy | `LARP_TEXTURE_POLICY` | no | not needed. Row says so |
 | LOD fade variants | `LARP_QUAD_PREWARM` | no | not needed: pipelines are made before play. Row says so |

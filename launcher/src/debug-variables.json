@@ -595,7 +595,7 @@
 {"name": "LARP_MAP_DRAG_SENS", "in": "native"},
 {"name": "LARP_MASKED_STORES", "in": "native", "about": "Set to 0 to keep the original masked stores when filling the batch and lamp lists on eligible AMD processors.", "value": "0"},
 {"name": "LARP_MATERIAL_READS", "in": "classic"},
-{"name": "LARP_MEMORY_GOVERNOR", "in": "native", "about": "LARP_MEMORY_GOVERNOR=watch: textures are not trimmed early when graphics memory runs short; memory that Windows keeps off the card is still found. 0 turns that off as well.", "value": "watch"},
+{"name": "LARP_MEMORY_GOVERNOR", "in": "native", "about": "LARP_MEMORY_GOVERNOR=watch, what the launcher sends by default: textures are not trimmed early when graphics memory runs short; memory that Windows keeps off the card is still found. 1 trims early. 0 turns both off.", "value": "watch"},
 {"name": "LARP_MEMORY_GOVERNOR_FIX", "in": "native", "about": "LARP_MEMORY_GOVERNOR_FIX=0: the VRAM governor trims the texture cache on 10 to 14 GB cards at 1.5 GB free as before, and counts memory that Windows moved out at any free space.", "value": "0"},
 {"name": "LARP_MEM_LOG", "in": "classic", "about": "How often the line is written when LARP_MEM_LOG=1 is set in release builds.", "value": "1"},
 {"name": "LARP_MENU_CONSOLE", "in": "native", "about": "The decisions are Darner's, made in Darner's own rows (LARP_MENU_CONSOLE, LARP_MENU_DLSS, ...)"},
