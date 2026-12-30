@@ -2481,4 +2481,7 @@ export default {
   "{0}: {1} PC Setup fixes are not applied yet ({2}). Apply them below and try again.": "{0}: {1} correções da Configuração do PC ainda não foram aplicadas ({2}). Aplique-as abaixo e tente de novo.",
   "−1 Level": "−1 nível",
   "−2 Levels": "−2 níveis",
+  "Softer shadow noise": "Ruído de sombra mais suave",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "Suaviza o granulado das sombras do sol por ray tracing sob as árvores. As bordas dessas sombras ficam mais suaves que no PS5 Pro.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "Sombras do sol por ray tracing. Ultra: o dobro de raios de High (somente motor nativo).",
 } as const

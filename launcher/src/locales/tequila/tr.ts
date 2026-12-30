@@ -2049,4 +2049,7 @@ export default {
   "{0}: programs and scripts were skipped ({1}). Tequila only installs mod files.": "{0}: programlar ve betikler atlandı ({1}). Tequila yalnızca mod dosyalarını kurar.",
   "−1 Level": "−1 Seviye",
   "−2 Levels": "−2 Seviye",
+  "Softer shadow noise": "Daha yumuşak gölge gürültüsü",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "Ağaçların altındaki ışın izlemeli güneş gölgelerindeki kumlanmayı yumuşatır. Bu gölgelerin kenarları PS5 Pro'dakinden daha yumuşak olur.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "Işın izlemeli güneş gölgeleri. Ultra: High'ın iki katı ışın (yalnızca yerel motor).",
 } as const

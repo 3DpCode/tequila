@@ -2052,4 +2052,7 @@ export default {
   "{0}: programs and scripts were skipped ({1}). Tequila only installs mod files.": "{0}: đã bỏ qua chương trình và script ({1}). Tequila chỉ cài tệp mod.",
   "−1 Level": "−1 mức",
   "−2 Levels": "−2 mức",
+  "Softer shadow noise": "Nhiễu bóng đổ mềm hơn",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "Làm mịn hạt nhiễu trong bóng đổ mặt trời ray tracing dưới tán cây. Viền của các bóng này mềm hơn so với PS5 Pro.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "Bóng đổ ray tracing của mặt trời. Ultra: số tia gấp đôi High (chỉ engine gốc).",
 } as const

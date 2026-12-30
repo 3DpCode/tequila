@@ -122,6 +122,7 @@ export const nativeOnlyFields: string[] = [
   'hw_rt_positions',
   'hw_rt_compact',
   'distant_rt_shadows',
+  'softer_shadow_noise',
   'shadow_lift',
   'water_light',
   'light_estimate',
@@ -1058,6 +1059,7 @@ export const rayTracingCoreFields: string[] = [
   'steadyLight',
   'rtFarObjects',
   'distant_rt_shadows',
+  'softer_shadow_noise',
 ]
 
 export const rayTracingHwFields: string[] = [

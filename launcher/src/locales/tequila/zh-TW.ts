@@ -2049,4 +2049,7 @@ export default {
   "{0}: programs and scripts were skipped ({1}). Tequila only installs mod files.": "{0}：已略過程式與指令碼（{1} 個）。Tequila 僅安裝模組檔案。",
   "−1 Level": "−1 級",
   "−2 Levels": "−2 級",
+  "Softer shadow noise": "柔化陰影雜訊",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "平滑樹下光追日照陰影中的顆粒感。這些陰影的邊緣會比 PS5 Pro 更柔和。",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "光線追蹤生成的太陽陰影。Ultra：光線數量是 High 的兩倍（僅限原生引擎）。",
 } as const

@@ -2049,4 +2049,7 @@ export default {
   "{0}: programs and scripts were skipped ({1}). Tequila only installs mod files.": "{0}: 프로그램과 스크립트를 건너뛰었습니다({1}개). Tequila는 모드 파일만 설치합니다.",
   "−1 Level": "−1 단계",
   "−2 Levels": "−2 단계",
+  "Softer shadow noise": "부드러운 그림자 노이즈",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "나무 아래 레이 트레이싱 태양 그림자의 입자감을 부드럽게 합니다. 해당 그림자의 가장자리가 PS5 Pro보다 부드러워집니다.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "레이 트레이싱 태양 그림자입니다. Ultra: High보다 광선이 두 배 많습니다 (네이티브 엔진 전용).",
 } as const

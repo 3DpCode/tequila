@@ -2049,4 +2049,7 @@ export default {
   "{0}: programs and scripts were skipped ({1}). Tequila only installs mod files.": "{0}: se omitieron programas y scripts ({1}). Tequila solo instala archivos de mod.",
   "−1 Level": "−1 nivel",
   "−2 Levels": "−2 niveles",
+  "Softer shadow noise": "Ruido de sombras más suave",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "Suaviza el grano de las sombras del sol con trazado de rayos bajo los árboles. Los bordes de esas sombras quedan más suaves que en PS5 Pro.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "Sombras del sol con trazado de rayos. Ultra: el doble de rayos que High (solo motor nativo).",
 } as const

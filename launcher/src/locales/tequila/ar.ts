@@ -2049,4 +2049,7 @@ export default {
   "{0}: programs and scripts were skipped ({1}). Tequila only installs mod files.": "{0}: تم تخطّي البرامج والسكربتات ({1}). يثبّت Tequila ملفات التعديلات فقط.",
   "−1 Level": "−1 مستوى",
   "−2 Levels": "−2 مستوى",
+  "Softer shadow noise": "ضوضاء ظلال أنعم",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "يخفّف الحبيبات في ظلال الشمس بتتبع الأشعة تحت الأشجار. تصبح حواف هذه الظلال أنعم مما هي على PS5 Pro.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "ظلال الشمس بتتبع الأشعة. Ultra: ضعف عدد أشعة High (المحرك الأصلي فقط).",
 } as const
