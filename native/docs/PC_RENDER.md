@@ -833,6 +833,17 @@ stuttered for half a minute. So, as other games of the PC do it, everything is c
   All of them would be 15 to 48 GB: 4,040 states that were drawn with took 1,728 MB, and 12,000 of which most were only made 2,562 (RTX 4080, driver
   32.0.16.2114). The 6,727 of those that no list names were there after 2.8 s on eight threads.
   `what_a_fuller_start_would_have_had` and `what_a_fuller_start_costs` (`ahead.rs`) measure both.
+  * **What play asks for itself is there, too.** As soon as something is drawn whole, play asks for the form with the quad mask that it fades with
+    (`Programs::described`), on a PC with 20 GB or more, and one thread makes those behind the game. None of them was among what is filled: they stood
+    behind all that shares a program with what was drawn with. In 84 saved benchmark runs of 0.8.1 to 0.8.3-rc2 (64 GB, everything on disk, some 4,500 drawn
+    with before) play made 154 pipelines in a drive through the city and 113 where nothing moved (the middle ones), in 1.6 and 1.3 s of that thread, nearly half
+    of them in the first two seconds of the world. What was drawn with there names 655 whole forms that may fade, and for 223 the start lacked the other one
+    (`what_play_asks_for_that_a_start_has`). So up to 512 forms that fade of what lists name come first, those of what was drawn with last in front, and
+    besides: nothing likely goes for them, and they take places that are kept for play. None of the 223 is missing then; what play would not have asked for
+    is some 30 MB. With only the first 3,000 of the 4,550 known, 12 forms that fade of the others are missing instead of 67, and 85 whole ones instead
+    of 92. Draws hardly waited before (28 ms in the worst of those runs, not at all in 76), so this is no gain of frames to be seen, only work that is done
+    before play and not in it. Not measured in the game yet.
+    `LARP_PC_PSO_USED_FIRST=0`: they are left to play. (After EngineHook's `used_first.rs`, which makes the forms a draw will ask for with what was drawn with.)
 * **The compute programs come first** (2,682, about 40 % of the work): the engine wants them one after the other while it enters the world, up to five
   seconds each. "Play now" therefore waits until these are done. If nothing could be prepared, the game compiles them side by side as soon as it starts.
 * **`prepare.rs`: the step before play.** What is kept is of use to one driver only, so a first start and every new driver leave nothing. The start then has
@@ -1400,9 +1411,17 @@ told that the game goes on, for two minutes at the most, and after five seconds 
 A frame of the world over 50 ms (`LARP_HITCH_MS`; 0: none) has a line at once, `long frame <n>`: the longest wait of each kind and how many there were, for how long there
 was any where several came one after the other (`together`), what is left unexplained when the usual time and the kind that lasted longest are taken away, the card's memory against its budget, and how much the driver's own threads work (they compile
 again what it learnt: `LARP_PC_RENDER_LEARN=0`). `compiling programs`: a pipeline that was not on disk; `programs from disk that stood still`: Windows'
-lock; `lines for the log`: the many lines every 300 frames; `making the engine's textures`: what the engine draws into, made at its first use
+lock, also for what is made behind the game and no draw waits for (below); `lines for the log`: the many lines every 300 frames; `making the engine's textures`: what the engine draws into, made at its first use
 (one that takes 5 ms or more has a line of its own, with what it is); `waiting for the window`: the thread that shows generated pictures has it, and is
 in a present that does not come back.
+
+**Programs from disk that stood still** are not by themselves why a frame was long. 17 long frames of 84 saved benchmark runs had some, 711 ms in all, and in none
+of them did a draw wait for a program: it was the thread behind the game, which is at it for most of the time when the world has just appeared, and so in the
+long frames there as well. If a draw waited 20 ms for one, a line of its own says so. For the others the log names what it can have been
+(`ahead.rs`, `Stands`): `pipelines from disk stood still at Windows' file for <n> ms`, and behind that what play has asked for since the last such line and the
+start had not. Each with its programs, whether with the quad mask, the best list it is in (this PC's own with its place by how lately, `often.bin` with
+its place by how often, or none) and how long ago it was asked for. They are made one after the other and nobody says which one stood, so with several it was one
+of them. 32 lines a run at the most, and only where the start fills what may stay (20 GB or more). What stands there again and again belongs to the lists of the start.
 
 **A present that takes long.** Now and then a present, or memory asked for, takes 13 to 41 ms in the driver's kernel part, whoever calls. The thread that
 shows generated pictures has the window's lock while it draws one, but not during its present: then it has only the window's turn (`State::turn`), and the
@@ -1637,6 +1656,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_STARTUP_PRELOAD=0` | only what lists name is made ahead (`drawn.bin`, `often.bin`), as before `preload.rs` |
 | `LARP_PC_PRELOAD_ALL=1` | as many pipelines as there is memory for are made ahead, and stay; what is left when play begins goes on one by one |
 | `LARP_PC_PRELOAD_LIMIT=<n>` | the same for `n` altogether (`auto`: as without it) |
+| `LARP_PC_PSO_USED_FIRST=0` | the forms that fade of what lists name are not made at the start, only when play asks for them |
 | `LARP_PC_PRELOAD_WAIT=0` | the game begins at once. Without it, it begins when what is made ahead is there, at most 75 seconds later, behind the window with "Play now" |
 | `LARP_PC_TARGET_SPARE=0` | no texture the card draws into is made ahead: the recording threads make each when they need it ("Targets made ahead") |
 | `LARP_PC_RENDER_PIPELINES=<n>` | so many pipeline states stay at the most, whatever memory the PC has (few of them: a test of taking away and making again) |
