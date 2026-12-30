@@ -34,6 +34,7 @@ use windows::Win32::System::Threading::GetCurrentProcess;
 
 use super::bindings::Bindings;
 use super::desc::Stage;
+use super::meshtrim::untraced_rays_opt;
 use super::theirs;
 
 const TAG: &[u8; 8] = b"HUSTLER2";
@@ -338,7 +339,8 @@ pub(super) fn ours() -> super::compiled::Name {
     let off = std::env::var("LARP_PC_NATIVE_SHADERS").ok();
     let builtins = Builtins::new(BUILTIN_NATIVE, off.as_deref(), super::is_nvidia());
     let base = named_by(builtins.shaders, builtins.road_normals, builtins.mesh_2ee0);
-    night::named(base, builtins.enabled && night::enabled())
+    let base = night::named(base, builtins.enabled && night::enabled());
+    if builtins.enabled { untraced_rays_opt::named(base) } else { base }
 }
 
 mod night;
@@ -522,6 +524,9 @@ impl Pack {
                 if self.builtins.enabled && stage == Stage::Compute && !theirs::wanted(hash)
                     && let Some(new) = super::renewed::of(hash, stage, &usual)
                 {
+                    return Code(Source::Renewed(new));
+                }
+                if self.builtins.enabled && !theirs::wanted(hash) && let Some(new) = untraced_rays_opt::of(hash, stage, &usual) {
                     return Code(Source::Renewed(new));
                 }
                 usual
@@ -908,7 +913,7 @@ pub(crate) mod tests {
     fn other_programs_of_ours_have_another_name() {
         let all = named_by(BUILTIN_NATIVE, true, true);
         let default = Builtins::new(BUILTIN_NATIVE, None, false);
-        assert_eq!(ours(), named_by(BUILTIN_NATIVE, default.road_normals, default.mesh_2ee0));
+        assert_eq!(ours(), untraced_rays_opt::named(named_by(BUILTIN_NATIVE, default.road_normals, default.mesh_2ee0)));
         assert_ne!(all, named_by(BUILTIN_NATIVE, false, true));
         assert_ne!(all, named_by(BUILTIN_NATIVE, true, false));
         assert_ne!(all, named_by(&BUILTIN_NATIVE[1..], true, true));
