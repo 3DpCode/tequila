@@ -18,6 +18,7 @@ mod bvh_pool;
 pub mod color_filter;
 mod command_pages;
 mod crashguard;
+mod crit_path_opt;
 mod vehicleguard;
 pub mod crowds;
 mod csm_tuning;
@@ -230,6 +231,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         // Check the ordered loop before order::install redirects its wait for deferred wakes.
         hand_over::install(base);
         order::install(base, hooks)?;
+        crit_path_opt::install(base, hooks);
         effects::install(base)?;
         finer::install(base)?;
         texture_distance::install(base)?;
