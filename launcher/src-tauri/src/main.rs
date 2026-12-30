@@ -155,7 +155,8 @@ fn hardware_info(state: State<'_, Launcher>) -> hardware::Hardware {
     };
     if let Some(config) = config {
         let values = settings::load(&config.paths.data_dir).unwrap_or_default();
-        hw.estimated_vram_mib = Some(budget::estimate(&hw, &config, &values));
+        let in_file = Some(&config.paths.data_dir).filter(|dir| dir.is_absolute()).and_then(|dir| settings::chosen_resolution(dir).ok()?);
+        hw.estimated_vram_mib = Some(budget::estimate(&hw, &config, &values, in_file.as_deref()));
     }
     hw
 }
@@ -256,6 +257,13 @@ fn import_settings(
 fn load_settings(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Values> {
     let _lock = state.settings_io.lock().unwrap();
     reply(config::data_dir(&data_dir).and_then(|dir| settings::load(&dir)))
+}
+
+/// The Resolution chosen in the game's menu, which counts while the launcher's is on Auto.
+#[tauri::command(async)]
+fn chosen_resolution(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Option<String>> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(config::data_dir(&data_dir).and_then(|dir| settings::chosen_resolution(&dir)))
 }
 
 #[tauri::command(async)]
@@ -1363,6 +1371,7 @@ fn main() {
             sync_pad_menu,
             sync_steady_light,
             load_settings,
+            chosen_resolution,
             save_settings,
             export_settings,
             ps5_pro_preset_values,

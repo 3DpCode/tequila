@@ -838,7 +838,10 @@ export function resolutionForAspect(
 /** The game's own sizes (`TITLE_SIZES` in crates/larp-game/src/settings.rs), the largest first. */
 const titleSizes: readonly [number, number][] = [[3840, 2160], [2560, 1440], [1920, 1080], [1664, 936], [1280, 720]]
 
-/** What Resolution on Auto comes to (`auto_size` and `output_size` in src-tauri/src/hardware.rs); undefined while the screen is unknown. */
+/**
+ * What Resolution on Auto comes to (`auto_size` and `output_size` in src-tauri/src/hardware.rs); undefined while the screen is unknown.
+ * `inFile`: the Resolution chosen in the game's menu, which counts before the screen.
+ */
 export function autoResolution(
   launch: { console: string; ultrawide: boolean; engine?: string; display?: string },
   display?: {
@@ -846,7 +849,10 @@ export function autoResolution(
     displayHeight?: number | null
     monitors?: readonly { index: number; width: number; height: number }[]
   } | null,
+  inFile?: string | null,
 ): string | undefined {
+  // (Ultrawide takes the screen's size in the place of one of the game's own.)
+  if (inFile && !(launch.ultrawide && titleSizes.some(([w, h]) => `${w}x${h}` === inFile))) return inFile
   // The screen Native is told to start on (`launch_display` in hardware.rs), else the primary one.
   const picked = launch.engine === 'native' ? display?.monitors?.find(m => String(m.index) === launch.display) : undefined
   const width = picked?.width ?? display?.displayWidth

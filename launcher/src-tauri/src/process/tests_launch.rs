@@ -60,6 +60,7 @@ fn auto_leaves_a_resolution_chosen_in_the_game_alone() {
     for (text, chosen) in [
         ("[picture]\nresolution = 3840x2160 # mine\n", Some("3840x2160")),
         ("[picture]\nresolution = 3200x1350\n", Some("3200x1350")),
+        ("[picture]\nresolution = 2560X1440\n", Some("2560x1440")),
         ("[picture]\nresolution = 1920x1080\nresolution = nonsense\n", Some("1920x1080")),
         ("[picture]\nresolution = 1920x1080\nresolution = default\n", None),
         ("[picture]\nresolution = 1\n", None),

@@ -937,12 +937,12 @@ pub fn keep_steady_light(data_dir: &Path, on: bool) -> Result<()> {
 }
 
 /// The Resolution chosen in the game's menu or by hand in settings.ini; none on `default` or without a line the game can read.
-/// (The last such line counts, as in the game.)
+/// (The last such line counts, as in the game. Given as `WxH`, however it is written there.)
 pub fn chosen_resolution(data_dir: &Path) -> Result<Option<String>> {
     let text = read_optional(&path(data_dir))?;
     let lines = text.trim_start_matches('\u{feff}').lines().filter_map(entry).filter(|(key, _)| *key == "resolution");
     let last = lines.map(|(_, value)| value).filter(|value| value.eq_ignore_ascii_case(DEFAULT) || title::output_choice(value).is_some()).last();
-    Ok(last.filter(|value| !value.eq_ignore_ascii_case(DEFAULT)).map(str::to_owned))
+    Ok(last.and_then(title::output_choice).map(|(w, h)| format!("{w}x{h}")))
 }
 
 /// The controller combination for the game's menu as settings.ini has it (`pad_menu`, `pad_menu_chord`); none without a `pad_menu` line.

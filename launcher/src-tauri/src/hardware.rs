@@ -275,9 +275,15 @@ pub(crate) fn auto_size(opt: &crate::LaunchOptions, display: Option<(u32, u32)>)
     (fits != own).then(|| format!("{}x{}", fits.0, fits.1))
 }
 
-pub(crate) fn output_size(opt: &crate::LaunchOptions, display: Option<(u32, u32)>) -> String {
+/// The size the game draws at. `in_file`: the Resolution settings.ini has (`settings::chosen_resolution`), which counts
+/// before Auto. With Ultrawide, one of the game's own sizes there gives way to the screen's, as in the game.
+pub(crate) fn output_size(opt: &crate::LaunchOptions, display: Option<(u32, u32)>, in_file: Option<&str>) -> String {
     if opt.resolution != crate::settings::DEFAULT {
         return opt.resolution.clone();
+    }
+    let listed = |size: &str| TITLE_SIZES.iter().any(|(w, h)| size == format!("{w}x{h}"));
+    if let Some(size) = in_file.filter(|size| !opt.ultrawide || !listed(size)) {
+        return size.to_owned();
     }
     if let Some((w @ 640..=7680, h @ 360..=4320)) = display.filter(|_| opt.ultrawide) {
         return format!("{w}x{h}");
@@ -422,20 +428,20 @@ fn auto_ultrawide_budgets_native_pixels_and_preserves_explicit_modes() {
             let display = Some((w, h));
             cfg.launch.ultrawide = true;
             cfg.launch.resolution = crate::settings::DEFAULT.into();
-            let auto = budget::estimate(&hw, &cfg, &values);
+            let auto = budget::estimate(&hw, &cfg, &values, None);
             let native = format!("{w}x{h}");
-            assert_eq!(output_size(&cfg.launch, display), native);
-            assert_eq!(output_size(&cfg.launch, None), fallback);
-            assert_eq!(output_size(&cfg.launch, Some((7681, 2160))), fallback);
+            assert_eq!(output_size(&cfg.launch, display, None), native);
+            assert_eq!(output_size(&cfg.launch, None, None), fallback);
+            assert_eq!(output_size(&cfg.launch, Some((7681, 2160)), None), fallback);
             cfg.launch.ultrawide = false;
             let inside = if console == "series-s" { fallback } else { inside };
-            assert_eq!(output_size(&cfg.launch, display), inside);
+            assert_eq!(output_size(&cfg.launch, display, None), inside);
             cfg.launch.resolution = native;
-            assert_eq!(auto, budget::estimate(&hw, &cfg, &values));
+            assert_eq!(auto, budget::estimate(&hw, &cfg, &values, None));
             cfg.launch.ultrawide = true;
             cfg.launch.resolution = "3440x1440".into();
-            assert_eq!(output_size(&cfg.launch, display), "3440x1440");
-            assert_ne!(auto, budget::estimate(&hw, &cfg, &values));
+            assert_eq!(output_size(&cfg.launch, display, None), "3440x1440");
+            assert_ne!(auto, budget::estimate(&hw, &cfg, &values, None));
         }
     }
 }
@@ -488,7 +494,7 @@ fn hardware_serializes_vendor_id_and_monitors_in_camel_case() {
 fn auto_draws_no_more_than_the_screen_shows() {
     let auto = |console: &str, display| {
         let launch = crate::LaunchOptions { console: console.into(), ..Default::default() };
-        (auto_size(&launch, display), output_size(&launch, display))
+        (auto_size(&launch, display), output_size(&launch, display, None))
     };
     for (display, size) in [
         ((2560, 1440), "2560x1440"),
@@ -516,10 +522,10 @@ fn auto_draws_no_more_than_the_screen_shows() {
     // Chosen by hand, or Ultrawide, which takes the screen's own size in the game.
     let by_hand = crate::LaunchOptions { console: "series-x".into(), resolution: "3840x2160".into(), ..Default::default() };
     assert_eq!(auto_size(&by_hand, Some((1920, 1080))), None);
-    assert_eq!(output_size(&by_hand, Some((1920, 1080))), "3840x2160");
+    assert_eq!(output_size(&by_hand, Some((1920, 1080)), None), "3840x2160");
     let ultrawide = crate::LaunchOptions { console: "series-x".into(), ultrawide: true, ..Default::default() };
     assert_eq!(auto_size(&ultrawide, Some((3440, 1440))), None);
-    assert_eq!(output_size(&ultrawide, Some((3440, 1440))), "3440x1440");
+    assert_eq!(output_size(&ultrawide, Some((3440, 1440)), None), "3440x1440");
 }
 
 #[test]
@@ -538,4 +544,40 @@ fn auto_goes_by_the_screen_native_is_told_to_start_on() {
     assert_eq!(launch_display(&launch(native, crate::settings::DEFAULT), primary, &monitors), primary);
     assert_eq!(launch_display(&launch(native, "3"), primary, &monitors), primary);
     assert_eq!(launch_display(&launch("classic", "2"), primary, &monitors), primary);
+}
+
+// The same as `Auto names the Resolution chosen in the game` in launcher/tests/resolution-aspect.test.mjs.
+#[test]
+fn a_resolution_chosen_in_the_game_counts_before_auto() {
+    let screen = Some((2560, 1440));
+    let mut launch = crate::LaunchOptions { console: "series-x".into(), ..Default::default() };
+    assert_eq!(output_size(&launch, screen, None), "2560x1440");
+    for size in ["3840x2160", "1280x720", "3200x1350"] {
+        assert_eq!(output_size(&launch, screen, Some(size)), size);
+        assert_eq!(output_size(&launch, None, Some(size)), size);
+    }
+    // Ultrawide takes the screen's size, unless the file has one the game does not list.
+    launch.ultrawide = true;
+    assert_eq!(output_size(&launch, Some((3440, 1440)), Some("1920x1080")), "3440x1440");
+    assert_eq!(output_size(&launch, Some((3440, 1440)), Some("3200x1350")), "3200x1350");
+    // One chosen in the launcher counts first.
+    launch.ultrawide = false;
+    launch.resolution = "1920x1080".into();
+    assert_eq!(output_size(&launch, screen, Some("3840x2160")), "1920x1080");
+}
+
+#[test]
+fn the_memory_estimate_goes_by_the_resolution_chosen_in_the_game() {
+    use crate::{budget, config::Config, settings::Values};
+    let mut hw = finish(Some(0x10de), None, Some(12usize << 30), None, "Windows 11".into());
+    (hw.display_width, hw.display_height) = (Some(2560), Some(1440));
+    let values = Values::new();
+    let mut cfg = Config::default();
+    cfg.launch.console = "series-x".into();
+    let auto = budget::estimate(&hw, &cfg, &values, None);
+    let in_game = budget::estimate(&hw, &cfg, &values, Some("3840x2160"));
+    assert!(in_game > auto, "{in_game} MiB at 4K, {auto} MiB at 1440p");
+    cfg.launch.resolution = "3840x2160".into();
+    assert_eq!(in_game, budget::estimate(&hw, &cfg, &values, None));
+    assert_eq!(in_game, budget::estimate(&hw, &cfg, &values, Some("1280x720")));
 }

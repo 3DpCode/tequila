@@ -214,6 +214,8 @@ let playtimeTimer: number | undefined
 let tab: Tab = 'Play'
 let hardware: Hardware | undefined
 let values: Values = {}
+/** The Resolution settings.ini has, which the game's menu writes; it counts while the launcher's is on Auto. */
+let gameResolution: string | null = null
 let definitions = new Map<string, Definition>()
 let process: ProcessStatus | undefined
 let starting = false
@@ -1557,9 +1559,15 @@ function resolutionOptionsHtml(choices: readonly string[], current: string): str
     .join('')
 }
 
-/** Auto and the size it stands for on this screen. */
+/** The Resolution asked of the game: the launcher's, else the one chosen in the game's menu. */
+function askedResolution(): string {
+  const { resolution } = config.launch
+  return resolution === 'default' ? gameResolution ?? resolution : resolution
+}
+
+/** Auto and the size it stands for: the one chosen in the game's menu, else by this screen. */
 function autoResolutionLabel(): string {
-  const size = autoResolution(config.launch, hardware)
+  const size = autoResolution(config.launch, hardware, gameResolution)
   return size ? `Auto (${formatChoiceLabel(size)})` : 'Auto (Desktop)'
 }
 
@@ -1592,7 +1600,8 @@ function renderAspectRatioRow(): string {
 /** A setting's choices as this console and card can take them. The saved one is never changed for that: the game falls back by itself. */
 function choicesFor(key: string, choices: string[]): string[] {
   if (key !== 'upscaler_mode') return choices
-  const { console: profile, resolution, ultrawide } = config.launch
+  const { console: profile, ultrawide } = config.launch
+  const resolution = askedResolution()
   return upscalerModeChoices(choices, settingValue(key), allowsNative(profile, resolution, settingValue('upscaler'), isNvidiaGpu(), ultrawide))
 }
 
@@ -1602,7 +1611,8 @@ function customModeOption(mode: string): [string, string][] {
 
 /** The line above the slider: the share of the output's width, and the sizes it comes to. */
 function renderScaleReadout(mode: string): { share: string; name: string; sizes: string; note: string } {
-  const { console: profile, resolution, ultrawide } = config.launch
+  const { console: profile, ultrawide } = config.launch
+  const resolution = askedResolution()
   const upscaler = settingValue('upscaler')
   if (upscaler === 'off') {
     return { share: '—', name: '', sizes: '', note: t("Upscaler is off: the game's own upscaler sets the size. Choose DLSS, FSR or XeSS to set it here.") }
@@ -1610,7 +1620,7 @@ function renderScaleReadout(mode: string): { share: string; name: string; sizes:
   const preset = RENDER_SCALE_PRESETS.find(p => p.mode === mode)
   const share = `${percentOfMode(mode)}%`
   const name = mode === 'default' ? t('Auto (Quality)') : preset ? t(formatChoiceLabel(mode)) : t('Custom')
-  const output = parseResolution(resolution) ?? parseResolution(autoResolution(config.launch, hardware) ?? '')
+  const output = parseResolution(config.launch.resolution) ?? parseResolution(autoResolution(config.launch, hardware, gameResolution) ?? '')
   if (!output) return { share, name, sizes: '', note: '' }
   const nvidia = isNvidiaGpu()
   const drawn = drawnSize(output, scaleOfMode(mode), {
@@ -1634,7 +1644,8 @@ function renderRenderScaleRow(dim: DimState): string {
   const percent = percentOfMode(mode)
   const at = (value: number) => (value - MIN_PERCENT) / (MAX_PERCENT - MIN_PERCENT)
   const view = renderScaleReadout(mode)
-  const { console: profile, resolution, ultrawide } = config.launch
+  const { console: profile, ultrawide } = config.launch
+  const resolution = askedResolution()
   const native = allowsNative(profile, resolution, settingValue('upscaler'), isNvidiaGpu(), ultrawide)
   const ticks = RENDER_SCALE_PRESETS.map(p => {
     const unavailable = p.mode === 'native' && !native && mode !== 'native'
@@ -4896,16 +4907,19 @@ async function refreshSettings(report = false): Promise<void> {
   if (savingCount > 0 || Object.keys(pendingSettingWrites).length > 0 || !config.paths.dataDir) return
   const request = ++settingsRequest
   const dataDir = config.paths.dataDir
-  const [snapshot, backup] = await Promise.allSettled([
+  const [snapshot, backup, inFile] = await Promise.allSettled([
     invoke<Values>('load_settings', { dataDir }),
     invoke<boolean>('has_settings_backup', { dataDir }),
+    invoke<string | null>('chosen_resolution', { dataDir }),
   ])
   if (request !== settingsRequest || dataDir !== config.paths.dataDir) return
   const changed = snapshot.status === 'fulfilled' && JSON.stringify(snapshot.value) !== JSON.stringify(values)
+  const resolutionChanged = inFile.status === 'fulfilled' && inFile.value !== gameResolution
   const backupChanged = backup.status === 'fulfilled' && backup.value !== hasSettingsBackup
   if (snapshot.status === 'fulfilled') values = snapshot.value
   if (backup.status === 'fulfilled') hasSettingsBackup = backup.value
-  if (changed || (backupChanged && tab === 'Settings' && settingsTab === 'graphics')) {
+  if (inFile.status === 'fulfilled') gameResolution = inFile.value
+  if (changed || resolutionChanged || (backupChanged && tab === 'Settings' && settingsTab === 'graphics')) {
     refreshSettingsViewPreservingFocus()
   }
   if (report) {
@@ -4931,6 +4945,7 @@ async function changePath(key: keyof Paths | 'mfgUnlocker', value: string): Prom
     if (key === 'dataDir') {
       settingsRequest++
       values = {}
+      gameResolution = null
       hasSettingsBackup = false
       await refreshSettings()
       if (previous) {

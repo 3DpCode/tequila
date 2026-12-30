@@ -26,10 +26,11 @@ const VRAM_MODEL: &str = r#"{
   "kept_divisor": 24, "kept_min": 128, "kept_max": 512, "kept_percent": 85
 }"#;
 
-pub(crate) fn estimate(hw: &Hardware, config: &Config, values: &Values) -> i64 {
+/// `in_file`: the Resolution chosen in the game's menu (`settings::chosen_resolution`), which `values` leaves out.
+pub(crate) fn estimate(hw: &Hardware, config: &Config, values: &Values, in_file: Option<&str>) -> i64 {
     let opt = &config.launch;
     let display = crate::hardware::launch_display(opt, hw.display_width.zip(hw.display_height), &hw.monitors);
-    let output = crate::hardware::output_size(opt, display);
+    let output = crate::hardware::output_size(opt, display, in_file);
     let mut s = Settings::from_choices(&opt.console, &output, |key| {
         values.get(key).cloned().unwrap_or_else(|| "default".into())
     });
