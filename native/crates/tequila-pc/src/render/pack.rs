@@ -359,6 +359,7 @@ const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0xee8a_4445_86df_e30d, stage: Stage::Quad, expected_binds: "15a6681f0eb1af39", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/ee8a444586dfe30d.quad-mask-pixel.dxil") },
     BuiltinNative { hash: 0xaddd_6405_1900_9bb3, stage: Stage::Pixel, expected_binds: "eeef9e8042d35ff3", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/addd640519009bb3.pixel.dxil") },
     BuiltinNative { hash: 0xaddd_6405_1900_9bb3, stage: Stage::Quad, expected_binds: "447fe1aff4de6523", nvidia_only: false, dxil: include_bytes!("../../shaders/native_overrides/addd640519009bb3.quad-mask-pixel.dxil") },
+    BuiltinNative { hash: 0x34fb_51b8_a031_2e82, stage: Stage::Compute, expected_binds: "b4e042e2fa5f1910", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/34fb51b8a0312e82.compute.dxil") },
 ];
 
 struct BuiltinNative {
@@ -373,6 +374,17 @@ struct BuiltinNative {
 const ROAD: u64 = 0xd4f7_cbbb_f181_e452;
 const MESH_2EE0: u64 = 0x2ee0_26ab_4e20_bbd5;
 const HAIR_SEARCH: u64 = 0x4842_6bae_580a_080c;
+/// What the frames before leave of the light from other surfaces.
+const GI_RESOLVE: u64 = 0x34fb_51b8_a031_2e82;
+/// The digest of the program for [`GI_RESOLVE`] in packs made before 1.0.0. The recorder knows it (`shipped_resolve`) and starts none of its groups that
+/// have no pixels, which saves twice what the order of the reads in ours does.
+const GI_TRIMMED: [u8; 16] = 0x989c4f82_dafe26d3_63f92ad7_49a404ab_u128.to_be_bytes();
+
+/// Whether the embedded program for [`GI_RESOLVE`] may stand for the pack's `usual`. It does what the pack's own does: where the player has chosen
+/// steady light, or Max Ray Tracing wants the short history, the build of [`super::renewed`] runs.
+fn gi_gives_way(stage: Stage, usual: &[u8]) -> bool {
+    usual.get(4..20) != Some(&GI_TRIMMED[..]) && super::renewed::of(GI_RESOLVE, stage, usual).is_none()
+}
 
 struct Builtins {
     enabled: bool,
@@ -602,7 +614,10 @@ impl Pack {
         }
         let (hash, stage) = (entry.hash, entry.stage);
         self.other(hash, stage, "")
-            .or_else(|| self.builtins.builtin_native(hash, stage, self.binding_bytes(entry)))
+            .or_else(|| {
+                let ours = self.builtins.builtin_native(hash, stage, self.binding_bytes(entry))?;
+                (hash != GI_RESOLVE || gi_gives_way(stage, &self.code(entry))).then_some(ours)
+            })
             .or_else(|| self.native(hash, stage, NATIVE))
             .unwrap_or_else(|| {
                 // Darner cd1ef4b and 637c992 (GPL-3.0-or-later). Keep swap files, form 83 and explicit exclusions ahead of these.
@@ -998,6 +1013,29 @@ pub(crate) mod tests {
         let code = pack.program(hash, Stage::Compute).unwrap().code;
         assert_eq!(&*code, &old);
         assert!(pack.alternate(hash, Stage::Compute, &code).is_none());
+    }
+
+    /// Neither steady light nor the groups the recorder leaves out may be lost to it.
+    #[test]
+    fn the_light_of_the_frames_before_gives_way_to_what_is_worth_more() {
+        const ROW: [BuiltinNative; 1] = [BuiltinNative {
+            hash: GI_RESOLVE,
+            stage: Stage::Compute,
+            expected_binds: "af1349b9f5f9a1a6", // blake3::hash(b"")
+            nvidia_only: true,
+            dxil: include_bytes!("../../shaders/native_overrides/34fb51b8a0312e82.compute.dxil"),
+        }];
+        assert!(Builtins::new(&ROW, None, true).builtin_native(GI_RESOLVE, Stage::Compute, b"").is_some());
+        assert!(Builtins::new(&ROW, None, false).builtin_native(GI_RESOLVE, Stage::Compute, b"").is_none());
+        assert!(Builtins::new(&ROW, Some("0"), true).builtin_native(GI_RESOLVE, Stage::Compute, b"").is_none());
+
+        // A pack's program of today, and the one the recorder trims.
+        let mut usual = ROW[0].dxil.to_vec();
+        usual[4] ^= 1;
+        let chosen = super::super::renewed::of(GI_RESOLVE, Stage::Compute, &usual).is_some();
+        assert_eq!(gi_gives_way(Stage::Compute, &usual), !chosen);
+        usual[4..20].copy_from_slice(&GI_TRIMMED);
+        assert!(!gi_gives_way(Stage::Compute, &usual));
     }
 
     /// A preparation counts for the programs it was made with ([`super::super::prepare`]).
