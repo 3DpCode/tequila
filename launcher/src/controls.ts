@@ -90,7 +90,6 @@ export const nativeNotes: Record<string, string> = {
   texturePolicy: noNativeEffect,
   quadPrewarm: noNativeEffect,
   rainBarriers: noNativeEffect,
-  amdFoliageFix: noNativeEffect,
   shaderReplace: noNativeEffect,
   prepareMode: 'Classic only. Native builds its own pipelines with Prepare Shaders or before play.',
   // settings.ini
@@ -220,8 +219,8 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'amdFoliageFix',
-    label: 'AMD Foliage Fix (RX 6000)',
-    description: 'Classic only. Fixes dark, stair-stepped outlines around tree canopies on AMD Radeon RX 6000 (RDNA 2) GPUs (other AMD cards already have this on by default). Enabling it may re-prepare shaders; turn it off if driver timeouts occur.',
+    label: 'AMD Foliage Fix',
+    description: 'Reduces dark, jagged outlines around trees on AMD GPUs in Classic and Native. Tested on RX6000 series, support for 7000 and 9000 series is experimental. Changing this setting can rebuild shaders, turn it off if the driver crashes.',
     control: 'toggle',
   },
   {
@@ -1078,7 +1077,7 @@ export const friendlyDescriptions: Record<string, string> = {
   resolution: 'Output display resolution.',
   frame_rate: 'Target frame-rate cap. Leave Auto or pick 60 for smooth pacing.',
   upscaler: 'Render at a lower internal resolution and reconstruct cleanly with DLSS, FSR, or XeSS.',
-  upscaler_mode: 'Higher quality renders more native pixels; Performance gives more FPS. Native / DLAA renders at full resolution for the best image (needs the most VRAM; Series S draws it with DLSS up to 2560x1440).',
+  upscaler_mode: 'Higher quality renders more native pixels; Performance gives more FPS. Native / DLAA renders at full resolution for the best image (needs the most VRAM; Series S supports DLAA and Native renderer FSR Native AA at selected resolutions up to 2560×1440).',
   neural_rendering: 'Experimental DLSS 5 lighting and detail. Requires native Windows, a current driver and an active upscaler. Install the signed RTX 50 or unsigned openNR RTX 20/30/40 package in Runtimes. Force on skips VRAM pressure, over-budget, guardrail and backoff pauses; it can overfill the card\'s memory and cause stutter. Uses more VRAM and reduces FPS.',
   nr_preset: 'Selects DLSS 5 model preset (0 to 3). Unavailable presets fall back to the DLL default; changing reloads the model.',
   nr_style: 'Selects DLSS 5 look (DLSSNR.Style): Standard (0), Natural (1), Cinematic (2) or Style 3 (3). Applies live.',

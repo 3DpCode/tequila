@@ -794,7 +794,7 @@ fn fit_stream_budget(launch: &mut config::LaunchOptions, vram: u64, keep: bool) 
     ))
 }
 
-/// Applies the Classic AMD RX 6000 foliage outline fix (`LARP_KILLS_GO_ON=all`).
+/// Applies the shared AMD RX 6000 foliage outline fix (`LARP_KILLS_GO_ON=all`).
 /// Adapted from zadyma / mati Classic (GPL-3.0-or-later).
 /// When off, `LARP_KILLS_GO_ON` is left unset (not `"0"`) so non-RX-6000 AMD cards keep
 /// 0.8's built-in `ByHost` default. `LARP_NO_LIVE_QUADS` is intentionally never set here
@@ -993,6 +993,9 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         // Preparation reads the same settings.ini (including postfx_strips) as Play.
         child.env("LARP_DATA_DIR", &paths.data_dir);
     }
+    // Native and Classic use the same pixel translator. Both pack preparation
+    // and Play must see the same translation settings for cache invalidation.
+    configure_amd_foliage(&mut child, launch.amd_foliage_fix);
     if kind == Kind::Shaders && native::chosen(config) {
         child
             .env("LARP_ENGINE", &launch.engine)
@@ -1017,8 +1020,6 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         );
     };
     child.env("LARP_SHADER_REPLACE", dir);
-    // Apply before the Shaders early return so Classic Play and Prepare Shaders (fast, balanced, full) match.
-    configure_amd_foliage(&mut child, !native::chosen(config) && launch.amd_foliage_fix);
     if kind == Kind::Shaders {
         if launch.prepare_mode != "balanced" || software_preparation(&debug) {
             return Ok(child);
@@ -2878,7 +2879,7 @@ mod tests {
             ("texturePolicy", "LARP_TEXTURE_POLICY"),
             ("quadPrewarm", "LARP_QUAD_PREWARM"),
             ("rainBarriers", "LARP_RAIN_BARRIERS"),
-            ("amdFoliageFix", "LARP_KILLS_GO_ON"),
+            // amdFoliageFix is consumed in the shared shader translator before native/crates runs.
             ("dlssInt8", "LARP_DLSS_INT8"),
             // (Not `shaderReplace`: the launcher names a folder, which native has no use for; it knows the name for `0` alone.)
         ] {
@@ -3663,7 +3664,7 @@ mod tests {
     }
 
     #[test]
-    fn classic_amd_foliage_fix_sets_kills_go_on_for_play_and_prepare_without_forcing_no_live_quads() {
+    fn amd_foliage_fix_sets_kills_go_on_for_both_engines_and_prepare_without_forcing_no_live_quads() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("launcher");
         let game = temp.path().join("game");
@@ -3718,11 +3719,11 @@ mod tests {
             assert_eq!(env_val(&profile, "LARP_KILLS_GO_ON"), None);
             assert_eq!(env_val(&profile, "LARP_NO_LIVE_QUADS"), None);
 
-            // Native is unaffected even when the switch is enabled.
+            // Native prepares the pack using the shared translator, including on first Play.
             config.launch.engine = config::ENGINE_NATIVE.into();
             for kind in [Kind::Play, Kind::Shaders] {
                 let cmd = prepare_command(&config, &root, kind).unwrap();
-                assert_eq!(env_val(&cmd, "LARP_KILLS_GO_ON"), None, "native {kind:?} enabled={enabled}");
+                assert_eq!(env_val(&cmd, "LARP_KILLS_GO_ON").as_deref(), expected, "native {kind:?} enabled={enabled}");
                 assert_eq!(env_val(&cmd, "LARP_NO_LIVE_QUADS"), None, "native {kind:?}");
             }
         }

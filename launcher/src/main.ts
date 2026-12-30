@@ -1659,7 +1659,7 @@ function choicesFor(key: string, choices: string[]): string[] {
   if (key !== 'upscaler_mode') return choices
   const { console: profile, ultrawide } = config.launch
   const resolution = askedResolution()
-  return upscalerModeChoices(choices, settingValue(key), allowsNative(profile, resolution, settingValue('upscaler'), isNvidiaGpu(), ultrawide))
+  return upscalerModeChoices(choices, settingValue(key), allowsNative(profile, resolution, settingValue('upscaler'), isNvidiaGpu(), ultrawide, config.launch.engine === 'native', isAmdGpu()))
 }
 
 function customModeOption(mode: string): [string, string][] {
