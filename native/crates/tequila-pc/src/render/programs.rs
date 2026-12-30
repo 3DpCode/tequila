@@ -14,6 +14,7 @@ use super::created;
 use super::desc::Pipeline;
 use super::fast::Map;
 use super::light;
+use super::list_bias;
 use super::objects;
 use super::pipelines::{KEPT, Made, Missing, Pipelines};
 use super::slow::{self, On};
@@ -131,6 +132,8 @@ pub(crate) struct Program {
     pub(crate) sample_mask: u32,
     /// Which of the passes a player can leave out it is of ([`light::part_of`]).
     light: u8,
+    /// Its depth bias, where the list is to set that ([`list_bias`]).
+    pub(super) bias: Option<list_bias::Bias>,
     /// What of ours follows it while rays find nothing.
     pub(crate) role: Option<super::recorder::estimate::Role>,
 }
@@ -498,7 +501,8 @@ impl Programs {
                 let (samples, sample_mask) = of.graphics.as_ref().map_or((1, 1), |g| (g.samples.Count.max(1), g.sample_mask));
                 self.counts.objects.fetch_add(1, Relaxed);
                 let light = light::part_of(&of);
-                Some(Arc::new(Program { light, role: super::recorder::estimate::role_of(&of), of, words: words.clone(), whole, quad: OnceLock::new(), hair: OnceLock::new(), no_depth: OnceLock::new(), samples, sample_mask }))
+                let bias = of.graphics.as_ref().and_then(list_bias::of);
+                Some(Arc::new(Program { light, bias, role: super::recorder::estimate::role_of(&of), of, words: words.clone(), whole, quad: OnceLock::new(), hair: OnceLock::new(), no_depth: OnceLock::new(), samples, sample_mask }))
             }
             Err(why) => {
                 self.counts.unknown.fetch_add(1, Relaxed);
@@ -521,7 +525,7 @@ impl Programs {
             let of = without_depth(&p.of).unwrap_or_else(|| p.of.clone());
             Box::new(Program {
                 whole: self.pipelines.get(&of, false), of, words: p.words.clone(), quad: OnceLock::new(), hair: OnceLock::new(),
-                no_depth: OnceLock::new(), samples: p.samples, sample_mask: p.sample_mask, light: p.light, role: p.role,
+                no_depth: OnceLock::new(), samples: p.samples, sample_mask: p.sample_mask, light: p.light, bias: p.bias, role: p.role,
             })
         })
     }
@@ -1002,7 +1006,7 @@ fn ready_at_defers_in_world_graphics_when_budget_is_spent() {
         no_depth: OnceLock::new(),
         samples: 1,
         sample_mask: 1,
-        light: 0,
+        bias: None, light: 0,
         role: None,
     };
     let programs = Programs::new(pipelines, Box::new(|_| None), Duration::from_secs(10))

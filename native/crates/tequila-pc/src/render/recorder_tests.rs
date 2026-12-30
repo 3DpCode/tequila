@@ -1087,6 +1087,11 @@ fn state_fixture() -> Option<(Desk, [usize; 3], [usize; 2])> {
 }
 
 fn state_fixture_with_cbv(table_word: bool, cbv: bool) -> Option<(Desk, [usize; 3], [usize; 2])> {
+    state_fixture_of(table_word, cbv, |_| {})
+}
+
+/// `change`: what the engine's objects are to be else.
+fn state_fixture_of(table_word: bool, cbv: bool, change: impl FnOnce(&mut [Object; 5])) -> Option<(Desk, [usize; 3], [usize; 2])> {
     let vs = compiled("vs_6_0", PLACES)?;
     let ps = compiled("ps_6_0", "
         Buffer<float4> src : register(t0, space2);
@@ -1113,10 +1118,11 @@ fn state_fixture_with_cbv(table_word: bool, cbv: bool) -> Option<(Desk, [usize; 
         programs.push((0x52 + u64::from(i), 2, 0, pixel.written(), ps.clone()));
         programs.push((0x54 + u64::from(i), 3, 0, compute.written(), cs.clone()));
     }
-    let objects = [
+    let mut objects = [
         drawing(3, 0x52, true), drawing(3, 0x52, false), drawing(3, 0x53, true),
         Object { programs: vec![(5, 0x54)], parts: vec![] }, Object { programs: vec![(5, 0x55)], parts: vec![] },
     ];
+    change(&mut objects);
     // SAFETY: no engine TLS here. Both clears use the production zero fallback.
     let mut d = Desk::with_textures("state", &programs, &objects, |device| unsafe { Textures::with_trackers(device, 0) })?;
     let table = d.layout(2, &[(2, 0), (4, 1)], &[], &[]);
@@ -1577,6 +1583,52 @@ fn draws_and_dispatches_are_named_for_the_end_of_the_log() {
         d.set(at::PIPELINE, graphics[0]);
     }
     d.quiet();
+}
+
+/// The first two differ in their depth bias alone and share a pipeline ([`list_bias`]), the third has none. The list is told behind the pipeline, and
+/// alone from one of the two to the other; never what it holds already, and again where something came between.
+#[test]
+fn a_shared_pipeline_is_told_its_depth_bias_and_nothing_twice() {
+    use super::super::smooth::tests::{available, clean};
+    let biased = |clamp: f32, slope: f32| words(&[3, 1, 0, 0, clamp.to_bits(), slope.to_bits(), 1, 0, 0, 0, 0]);
+    let fixture = state_fixture_of(false, false, |objects| {
+        *objects = [
+            drawing(3, 0x52, true), drawing(3, 0x52, true), drawing(3, 0x53, true),
+            Object { programs: vec![(5, 0x54)], parts: vec![] }, Object { programs: vec![(5, 0x55)], parts: vec![] },
+        ];
+        objects[0].parts[0].1 = biased(0.003, 2.265_625);
+        objects[1].parts[0].1 = biased(0.0015, 0.906_25);
+    });
+    let Some((mut d, graphics, _)) = available(fixture) else { return };
+    let shares = super::super::list_bias::on(&d.gpu.device);
+    let with = |all: &[&'static str]| -> Vec<&'static str> {
+        all.iter().flat_map(|&s| if shares && s == "SetPipelineState" { vec![s, "RSSetDepthBias"] } else { vec![s] }).collect()
+    };
+    d.rec.dedup = true;
+    for opt2 in [true, false] {
+        d.rec.opt2 = opt2;
+        d.set(at::PIPELINE, graphics[0]);
+        assert_eq!(draw_state(&mut d), with(DRAW_STATE));
+        assert!(draw_state(&mut d).is_empty());
+        for next in [1, 0, 1] {
+            d.set(at::PIPELINE, graphics[next]);
+            assert_eq!(draw_state(&mut d), [if shares { "RSSetDepthBias" } else { "SetPipelineState" }]);
+            assert!(draw_state(&mut d).is_empty());
+        }
+        // One without a bias in between: the pipeline is another one, and the bias of the next is told anew though the last one was the same.
+        d.set(at::PIPELINE, graphics[2]);
+        assert_eq!(draw_state(&mut d)[0], "SetPipelineState");
+        assert!(!draw_state(&mut d).contains(&"RSSetDepthBias"));
+        d.set(at::PIPELINE, graphics[1]);
+        assert_eq!(draw_state(&mut d), with(&DRAW_STATE[9..]));
+        // Work of the other kind takes the pipeline's place, and a new list begins with nothing.
+        dispatch_state(&mut d);
+        assert!(draw_state(&mut d).windows(2).any(|w| w == ["SetPipelineState", "RSSetDepthBias"]) == shares);
+        d.rec.end();
+        assert_eq!(draw_state(&mut d), with(DRAW_STATE));
+        d.rec.end();
+    }
+    clean(&d.gpu);
 }
 
 #[test]

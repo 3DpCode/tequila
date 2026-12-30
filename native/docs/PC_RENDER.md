@@ -740,6 +740,12 @@ stuttered for half a minute. So, as other games of the PC do it, everything is c
   | started again without the driver's own file (`NVIDIA\DXCache`) | 0.9 s | 1.4 s |
   | started again without Windows' folder | 27.3 s | 158 s |
   | started again without blobs | 118.5 s | 1.3 s |
+* **`list_bias.rs`: a shadow's shape is one pipeline, whatever its depth bias.** The engine has one for each depth bias, clamp and slope it draws a shape with:
+  the four of a shadow map's cascades, for each of its five sizes. That is 25,000 of the 100,914 in the list, and 1,250 shapes. Where the card and Windows
+  take the three values from the list (`DynamicDepthBiasSupported`, `RSSetDepthBias`) a shape is compiled, kept and held once, without a bias and under a name
+  of its own, and the recorder sets the values behind it. The picture is the same to the bit (`list_bias_tests.rs`, on the card and on the software device).
+  What was kept of them before stays on disk for `LARP_PC_EH_EXTRA=0`, and the first start with this compiles the 1,250. It saves
+  a first start 99 s of threads and 570 MiB of disk, and nothing in play (`list_bias_tests.rs` measures all of it).
 * **`ahead.rs`: what was drawn with** is written down in `drawn.bin` when a draw first wants it, and every two minutes which of them were drawn with
   since. The next start makes them, three quarters of what may stay (below), behind what draws wait for: what was drawn with last first, because that is
   where the player goes on.
@@ -1679,6 +1685,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_STARTUP_STALL_S=<s>` | before play: so long without one more finished pipeline (240), and the game begins without the rest; 0: it waits |
 | `LARP_COMMIT_GIVE_BACK=0` | card memory that was refused is not asked for once more |
 | `LARP_D16_BIAS=0` | the depth bias of lamp shadows is taken as the engine says it, not in steps of the card's depth |
+| `LARP_PC_EH_EXTRA=0` | every depth bias of a shadow is a pipeline of its own again (`list_bias.rs`) |
 | `LARP_PC_RENDER_PROVE=1`, `=<hash>+<hash>` | all our programs, or these, are held against the title's own ("Proving our programs") |
 | `LARP_PC_RENDER_PROVE_TO=<folder>` | where what comes of it goes (`tequila-proofs` in the folder for temporary files), 8 GB at the most |
 | `LARP_PC_RENDER_PROVE_MOST=<n>` | so many calls of one program (48) |

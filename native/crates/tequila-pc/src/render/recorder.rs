@@ -37,6 +37,7 @@ use super::kept::Kept;
 use super::clock;
 use super::crash;
 use super::layouts::{self, Bound, Range, Tracker, Writes};
+use super::list_bias;
 use super::listing;
 use super::overlap::{self, By, Touch};
 use super::pipelines::{Made, Rectangles};
@@ -1170,6 +1171,9 @@ pub(crate) struct Recorder {
     fixed: Fixed,
     vertices: [D3D12_VERTEX_BUFFER_VIEW; 16],
     vertex_count: usize,
+    /// The depth bias of the next draw, where its pipeline leaves that to the list, and what the list was told.
+    bias: Option<list_bias::Bias>,
+    told: list_bias::Told,
     targets: Targets,
     /// The targets bound in the list are the context's (views and depth's sampled byte).
     targets_of: Option<([usize; 9], u32)>,
@@ -1383,6 +1387,8 @@ impl Recorder {
             vertex_count: 0,
             active: None,
             state: 0,
+            bias: None,
+            told: Default::default(),
             targets_of: None,
             bound: Vec::new(),
             object: 0,
@@ -2976,6 +2982,7 @@ impl Recorder {
                 return None;
             }
             let p = r.programs.for_targets(p, ctx!(self, at::DEPTH, usize) != 0);
+            self.bias = p.bias;
             let made = self.ready_on_list(p, quad.is_some())?;
             Some((made, quad.unwrap_or(0xf)))
         }
@@ -3248,6 +3255,11 @@ impl Recorder {
             #[cfg(test)]
             tests::emitted("SetPipelineState");
             self.state = state;
+            self.told.forget();
+        }
+        // (Before anything goes by whether the arguments are the same: two that share a pipeline differ in this alone.)
+        if made.listed && !self.tell_bias(list) {
+            return false;
         }
         if clean {
             return true;
@@ -3318,6 +3330,24 @@ impl Recorder {
         if cache && (!self.v2 || plan.stages.iter().all(|s| s.srvs.is_empty() && s.uavs.is_empty())) {
             self.sets[n].bound_clean = BoundClean::capture(self, plan, roots, quad);
         }
+        true
+    }
+
+    /// Sets the depth bias of the engine's pipeline behind one of ours that has none of its own ([`list_bias`]). `false`: that cannot be, and a shadow
+    /// without it would lie on what casts it.
+    #[inline]
+    fn tell_bias(&mut self, list: Commands<'_>) -> bool {
+        let Some(bias) = self.bias else { return false };
+        if self.told.has(bias) {
+            return true;
+        }
+        let Some(cmd) = commands(&self.open, list) else { return false };
+        if !self.told.tell(cmd, bias) {
+            self.r.why("a list without a call for the depth bias");
+            return false;
+        }
+        #[cfg(test)]
+        tests::emitted("RSSetDepthBias");
         true
     }
 
