@@ -306,6 +306,15 @@ const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0x3a79_195f_06d3_ed85, stage: Stage::Compute, expected_binds: "3d360c4deacd9a32", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3a79195f06d3ed85.compute.dxil") },
     BuiltinNative { hash: 0x3cf3_9f44_95b9_08d0, stage: Stage::Compute, expected_binds: "777c2c08cbe46f6c", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3cf39f4495b908d0.compute.dxil") },
     BuiltinNative { hash: 0xe06a_21f3_cea4_6973, stage: Stage::Compute, expected_binds: "e6c3d63f5965fde8", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/e06a21f3cea46973.compute.dxil") },
+    BuiltinNative { hash: 0xba8d_52f4_ea1a_1bac, stage: Stage::Mesh, expected_binds: "adcd10b48cfdfa34", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/ba8d52f4ea1a1bac.mesh.dxil") },
+    BuiltinNative { hash: 0xcf43_bdbf_c75c_9296, stage: Stage::Mesh, expected_binds: "044deafba5013be1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/cf43bdbfc75c9296.mesh.dxil") },
+    BuiltinNative { hash: 0x3a08_7a87_f2a2_ad3c, stage: Stage::Mesh, expected_binds: "c8882ec894a24136", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3a087a87f2a2ad3c.mesh.dxil") },
+    BuiltinNative { hash: 0x9bfc_2a16_c35c_b95b, stage: Stage::Mesh, expected_binds: "02abe9c778d52cab", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/9bfc2a16c35cb95b.mesh.dxil") },
+    BuiltinNative { hash: 0x8f69_0b0f_5dbb_ce02, stage: Stage::Mesh, expected_binds: "5bd869a12a0581e5", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/8f690b0f5dbbce02.mesh.dxil") },
+    BuiltinNative { hash: 0x4174_6154_e104_5330, stage: Stage::Mesh, expected_binds: "3d89ae9a19a14abb", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/41746154e1045330.mesh.dxil") },
+    BuiltinNative { hash: 0x3c06_7b19_9b10_fea2, stage: Stage::Mesh, expected_binds: "57c21e5923ad785c", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/3c067b199b10fea2.mesh.dxil") },
+    BuiltinNative { hash: 0x8903_6e16_fa08_1505, stage: Stage::Mesh, expected_binds: "70d04ed6ba0cf474", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/89036e16fa081505.mesh.dxil") },
+    BuiltinNative { hash: 0x8321_0228_2628_1144, stage: Stage::Mesh, expected_binds: "57c21e5923ad785c", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/8321022826281144.mesh.dxil") },
 ];
 
 struct BuiltinNative {
@@ -1203,6 +1212,27 @@ pub(crate) mod tests {
                 assert_eq!(matches!(found.code.0, Source::Embedded(_)), enabled);
                 let packed = pack.code(entry);
                 assert!(&*found.code == if enabled { shader.dxil } else { &packed[..] });
+            }
+        }
+    }
+
+    /// The meshes of `shaders/native/rigid_fours.hlsli`: for NVIDIA's cards, with the pack's own bindings, and off with the other programs of ours.
+    #[test]
+    #[ignore = "needs a Native pack"]
+    fn rigid_meshes_match_the_pack_on_nvidia_and_roll_back() {
+        const RIGID: [u64; 9] = [
+            0xba8d_52f4_ea1a_1bac, 0xcf43_bdbf_c75c_9296, 0x3a08_7a87_f2a2_ad3c, 0x9bfc_2a16_c35c_b95b, 0x8f69_0b0f_5dbb_ce02,
+            0x4174_6154_e104_5330, 0x3c06_7b19_9b10_fea2, 0x8903_6e16_fa08_1505, 0x8321_0228_2628_1144,
+        ];
+        let mut pack = Pack::open(&real()).unwrap();
+        for (setting, nvidia, ours) in [(None, true, true), (None, false, false), (Some("0"), true, false)] {
+            pack.builtins = Builtins::new(BUILTIN_NATIVE, setting, nvidia);
+            for hash in RIGID {
+                let shader = BUILTIN_NATIVE.iter().find(|s| s.hash == hash && s.stage == Stage::Mesh).unwrap();
+                let title = pack.code(pack.entry((hash, Stage::Mesh, USUAL)).unwrap());
+                let found = pack.program(hash, Stage::Mesh).unwrap();
+                assert_eq!(matches!(found.code.0, Source::Embedded(_)), ours, "{hash:016x}");
+                assert!(&*found.code == if ours { shader.dxil } else { &title[..] }, "{hash:016x}");
             }
         }
     }
