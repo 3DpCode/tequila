@@ -14,6 +14,7 @@
 //! `LARP_PC_ROAD_NORMALS=0` returns just the concrete road pixel and quad programs to the pack.
 //! `LARP_PC_HAIR_SEARCH=0` or `off` restores the pack's linear hair index search.
 //! `LARP_PC_MESH_2EE0=1` opts back into the embedded `2ee026ab4e20bbd5` mesh override (off by default).
+//! `LARP_PC_MESH_TWINS=0`: an embedded mesh program runs for its own hash alone, not for the others with the same code ([`Pack::twin`]).
 //!
 //! Of the forms two are of use here. [`USUAL`] is the program as it is. [`JOINED`] is one half of a pair of a mesh and a pixel program
 //! whose values between them would not fit a mesh program's output if the mesh program handed on all it can: there the usual mesh program
@@ -387,6 +388,21 @@ const BUILTIN_NATIVE: &[BuiltinNative] = &[
     BuiltinNative { hash: 0xb375_6505_5f2f_7d3b, stage: Stage::Quad, expected_binds: "0377ad5483099277", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/b37565055f2f7d3b.quad-mask-pixel.dxil") },
     BuiltinNative { hash: 0xc5d4_ff74_b695_d1f2, stage: Stage::Pixel, expected_binds: "24c64f2e2d0579a6", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/c5d4ff74b695d1f2.pixel.dxil") },
     BuiltinNative { hash: 0xc5d4_ff74_b695_d1f2, stage: Stage::Quad, expected_binds: "9156e53d11a62296", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/c5d4ff74b695d1f2.quad-mask-pixel.dxil") },
+    BuiltinNative { hash: 0x0539_3503_e723_97a3, stage: Stage::Mesh, expected_binds: "ff6c15a14188b510", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/05393503e72397a3.mesh.dxil") },
+    BuiltinNative { hash: 0x0f50_af1b_e363_3c5d, stage: Stage::Mesh, expected_binds: "0a596508fd97c301", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/0f50af1be3633c5d.mesh.dxil") },
+    BuiltinNative { hash: 0x14b2_29d6_926f_3e6b, stage: Stage::Mesh, expected_binds: "a2af628919d3acf1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/14b229d6926f3e6b.mesh.dxil") },
+    BuiltinNative { hash: 0x15ac_5676_f196_0a40, stage: Stage::Mesh, expected_binds: "b394cea2e489b35c", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/15ac5676f1960a40.mesh.dxil") },
+    BuiltinNative { hash: 0x3033_2cf8_7c4e_0eae, stage: Stage::Mesh, expected_binds: "a2af628919d3acf1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/30332cf87c4e0eae.mesh.dxil") },
+    BuiltinNative { hash: 0x4577_5836_ae46_23a8, stage: Stage::Mesh, expected_binds: "e2945e848282a3a1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/45775836ae4623a8.mesh.dxil") },
+    BuiltinNative { hash: 0x45ac_e412_7ac6_1cfd, stage: Stage::Mesh, expected_binds: "6e4bb2471ceb1889", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/45ace4127ac61cfd.mesh.dxil") },
+    BuiltinNative { hash: 0x8563_c39d_693b_36d0, stage: Stage::Mesh, expected_binds: "52ad60d2fe492cdc", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/8563c39d693b36d0.mesh.dxil") },
+    BuiltinNative { hash: 0x8ded_0d53_f8c5_1e1f, stage: Stage::Mesh, expected_binds: "d2c03cb9bede9f72", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/8ded0d53f8c51e1f.mesh.dxil") },
+    BuiltinNative { hash: 0xdb87_5f50_a166_bd91, stage: Stage::Mesh, expected_binds: "c75730385fe7f9c1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/db875f50a166bd91.mesh.dxil") },
+    BuiltinNative { hash: 0xe2bf_b468_0f41_ceec, stage: Stage::Mesh, expected_binds: "e2945e848282a3a1", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/e2bfb4680f41ceec.mesh.dxil") },
+    BuiltinNative { hash: 0xe846_8d7d_f5c4_e670, stage: Stage::Mesh, expected_binds: "ef9f5085cef93c42", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/e8468d7df5c4e670.mesh.dxil") },
+    BuiltinNative { hash: 0xe8ac_ddeb_40f1_4cdf, stage: Stage::Mesh, expected_binds: "ba38ad5205dadc39", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/e8acddeb40f14cdf.mesh.dxil") },
+    BuiltinNative { hash: 0xeea2_1ef2_9543_7d8e, stage: Stage::Mesh, expected_binds: "c9c61c60e1772afa", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/eea21ef295437d8e.mesh.dxil") },
+    BuiltinNative { hash: 0xf507_ff49_d4aa_dd4b, stage: Stage::Mesh, expected_binds: "f212e1a0434510c6", nvidia_only: true, dxil: include_bytes!("../../shaders/native_overrides/f507ff49d4aadd4b.mesh.dxil") },
 ];
 
 struct BuiltinNative {
@@ -429,6 +445,9 @@ struct Builtins {
     road_normals: bool,
     mesh_2ee0: bool,
     hair_search: bool,
+    mesh_twins: bool,
+    /// The embedded mesh programs whose own the pack has: how long its code and its bindings are, and its place among the programs.
+    meshes: OnceLock<Vec<(usize, usize, usize, &'static BuiltinNative)>>,
     /// Tied to this shader configuration and its pack. Only the preparation
     /// process allocates cells, and never for live swap folders.
     usual: Option<OnceLock<Box<[OnceLock<Code>]>>>,
@@ -453,6 +472,8 @@ impl Builtins {
 
     fn includes(&self, hash: u64) -> bool {
         (hash != ROAD || self.road_normals) && (hash != MESH_2EE0 || self.mesh_2ee0) && (hash != HAIR_SEARCH || self.hair_search)
+        let mesh_twins = !std::env::var("LARP_PC_MESH_TWINS").is_ok_and(|v| v.trim() == "0");
+        Self { enabled: !off, shaders: if off { &[] } else { shaders }, nvidia, road_normals, mesh_2ee0, mesh_twins, meshes: OnceLock::new(), usual: super::prepare::fast().then(OnceLock::new) }
     }
 
     fn builtin_native(&self, hash: u64, stage: Stage, bindings_bytes: &[u8]) -> Option<Code> {
@@ -488,6 +509,8 @@ pub(super) fn ours() -> super::compiled::Name {
     let builtins = Builtins::new(BUILTIN_NATIVE, off.as_deref(), super::is_nvidia());
     let base = night::named(builtins.name(), builtins.enabled && night::enabled());
     if builtins.enabled { untraced_rays_opt::named(base) } else { base }
+    let base = named_by(builtins.shaders, builtins.road_normals, builtins.mesh_2ee0, builtins.mesh_twins);
+    night::named(base, builtins.enabled && night::enabled())
 }
 
 mod night;
@@ -496,15 +519,18 @@ mod night;
 #[path = "hair_search_opt.rs"]
 mod hair_search_opt;
 fn named_by(shaders: &[BuiltinNative], road_normals: bool, mesh_2ee0: bool) -> super::compiled::Name {
+fn named_by(shaders: &[BuiltinNative], road_normals: bool, mesh_2ee0: bool, mesh_twins: bool) -> super::compiled::Name {
     use super::compiled::{NAMELESS, name};
-    shaders
+    let twins = mesh_twins && shaders.iter().any(|s| s.stage == Stage::Mesh);
+    let named = shaders
         .iter()
         .filter(|s| allow_distant_shadow(s.hash))
         .filter(|s| (road_normals || s.hash != ROAD) && (mesh_2ee0 || s.hash != MESH_2EE0))
         .fold(name(NAMELESS, super::meshtrim::version()), |of, s| {
             let of = name(name(of, &s.hash.to_le_bytes()), &[s.stage as u8, u8::from(s.nvidia_only)]);
             name(name(of, s.expected_binds.as_bytes()), blake3::hash(s.dxil).as_bytes())
-        })
+        });
+    if twins { name(named, b"mesh twins") } else { named }
 }
 
 /// A finished program.
@@ -666,6 +692,7 @@ impl Pack {
                 (hash != GI_RESOLVE || gi_gives_way(stage, &self.code(entry))).then_some(ours)
             })
             .or_else(|| self.native(hash, stage, NATIVE))
+            .or_else(|| self.twin(entry))
             .unwrap_or_else(|| {
                 // Darner cd1ef4b and 637c992 (GPL-3.0-or-later). Keep swap files, form 83 and explicit exclusions ahead of these.
                 let usual = self.code(entry);
@@ -685,6 +712,25 @@ impl Pack {
                 }
                 usual
             })
+    }
+
+    /// The embedded program of another mesh program that is the same. The title has most of its mesh programs many times, each under a hash of its
+    /// own: 8,765 stand in a pack, and 4,819 of them differ. What stands in for one does for every other with the same code and the same bindings.
+    fn twin(&self, entry: &Entry) -> Option<Code> {
+        let builtins = &self.builtins;
+        if entry.stage != Stage::Mesh || !builtins.mesh_twins || !theirs::instead(entry.hash) {
+            return None;
+        }
+        let meshes = builtins.meshes.get_or_init(|| {
+            let own = |s: &'static BuiltinNative| {
+                let i = self.position((s.hash, Stage::Mesh, USUAL))?;
+                Some((self.programs[i].code, self.programs[i].bindings, i, s))
+            };
+            builtins.shaders.iter().filter(|s| s.stage == Stage::Mesh).filter_map(own).collect()
+        });
+        let same = |of: &Entry| self.binding_bytes(of) == self.binding_bytes(entry) && *self.code(of) == *self.code(entry);
+        let (.., i, s) = meshes.iter().find(|(code, bindings, i, _)| (*code, *bindings) == (entry.code, entry.bindings) && same(&self.programs[*i]))?;
+        builtins.builtin_native(s.hash, Stage::Mesh, self.binding_bytes(&self.programs[*i]))
     }
 
     /// Ours for the place of the usual or the packed form, which binds and hands on what that does.
@@ -1119,6 +1165,18 @@ pub(crate) mod tests {
         const ONE: BuiltinNative = BuiltinNative { hash: 1, stage: Stage::Compute, expected_binds: "0", nvidia_only: false, dxil: b"a" };
         assert_ne!(named_by(&[ONE], true, false), named_by(&[BuiltinNative { dxil: b"b", ..ONE }], true, false));
         assert_ne!(named_by(&[ONE], true, false), named_by(&[BuiltinNative { hash: 2, ..ONE }], true, false));
+        let all = named_by(BUILTIN_NATIVE, true, true, true);
+        let default = Builtins::new(BUILTIN_NATIVE, None, false);
+        assert_eq!(ours(), named_by(BUILTIN_NATIVE, default.road_normals, default.mesh_2ee0, default.mesh_twins));
+        assert_ne!(all, named_by(BUILTIN_NATIVE, false, true, true));
+        assert_ne!(all, named_by(BUILTIN_NATIVE, true, false, true));
+        assert_ne!(all, named_by(BUILTIN_NATIVE, true, true, false));
+        assert_ne!(all, named_by(&BUILTIN_NATIVE[1..], true, true, true));
+        assert_ne!(all, named_by(&[], true, true, true));
+        assert_eq!(named_by(&[], true, true, false), named_by(&[], true, true, true));
+        let one = |dxil: &'static [u8], hash| [BuiltinNative { hash, stage: Stage::Compute, expected_binds: "0", nvidia_only: false, dxil }];
+        assert_ne!(named_by(&one(b"a", 1), true, false, true), named_by(&one(b"b", 1), true, false, true));
+        assert_ne!(named_by(&one(b"a", 1), true, false, true), named_by(&one(b"a", 2), true, false, true));
     }
 
     #[test]
@@ -1139,11 +1197,41 @@ pub(crate) mod tests {
         let enabled = builtins.name();
         builtins.mesh_2ee0 = false;
         assert_ne!(enabled, builtins.name());
+        assert_ne!(named_by(BUILTIN_NATIVE, true, false, true), named_by(BUILTIN_NATIVE, true, true, true));
         for yes in ["1", "on", "true", "yes", " TRUE "] {
             assert!(opt_in(Some(yes)), "{yes}");
         }
         for no in [None, Some(""), Some("0"), Some("off"), Some("false"), Some("no")] {
             assert!(!opt_in(no), "{no:?}");
+        }
+    }
+
+    #[test]
+    fn an_embedded_mesh_program_stands_in_for_all_that_are_the_same() {
+        let words = |n| Data::of(MESH).with_words(n).written();
+        let binds: &'static str = String::leak(blake3::hash(&words(3)).to_hex()[..16].to_owned());
+        let shaders: &'static [BuiltinNative] = Vec::leak(vec![BuiltinNative { hash: 7, stage: Stage::Mesh, expected_binds: binds, nvidia_only: true, dxil: b"ours" }]);
+        let mut pack = pack("twins", &[
+            (6, 4, USUAL, words(3), b"title's".to_vec()),
+            (7, 4, USUAL, words(3), b"title's".to_vec()),
+            (8, 4, USUAL, words(3), b"another".to_vec()),
+            (9, 4, USUAL, words(4), b"title's".to_vec()),
+            (10, 1, USUAL, Data::of(VERTEX).written(), b"title's".to_vec()),
+            (11, 4, USUAL, words(3), b"title's".to_vec()),
+            (11, 4, NATIVE, words(3), b"the pack's".to_vec()),
+        ]);
+        let codes = |pack: &Pack| [6, 7, 8, 9, 11].map(|hash| pack.program(hash, Stage::Mesh).unwrap().code.to_vec());
+        let texts = |of: [&str; 5]| of.map(|text| text.as_bytes().to_vec());
+        pack.builtins = Builtins { mesh_twins: true, ..Builtins::new(shaders, None, true) };
+        assert_eq!(codes(&pack), texts(["ours", "ours", "another", "title's", "the pack's"]));
+        assert_eq!(&pack.program(10, Stage::Vertex).unwrap().code[..], b"title's");
+        assert_eq!((pack.code_len(6, Stage::Mesh), pack.code_len(8, Stage::Mesh)), (Some(4), Some(7)));
+        pack.builtins = Builtins { mesh_twins: false, ..Builtins::new(shaders, None, true) };
+        assert_eq!(codes(&pack), texts(["title's", "ours", "another", "title's", "the pack's"]));
+        // Another card, and none of ours.
+        for (setting, nvidia) in [(None, false), (Some("0"), true)] {
+            pack.builtins = Builtins { mesh_twins: true, ..Builtins::new(shaders, setting, nvidia) };
+            assert_eq!(codes(&pack), texts(["title's", "title's", "another", "title's", "the pack's"]));
         }
     }
 
@@ -1423,6 +1511,20 @@ pub(crate) mod tests {
                 assert_eq!(matches!(found.code.0, Source::Embedded(_)), ours, "{hash:016x}");
                 assert!(&*found.code == if ours { shader.dxil } else { &title[..] }, "{hash:016x}");
             }
+    /// (In the pack of 0.7.1 the 30 of ours, without `2ee026ab4e20bbd5`, stand in for 430.)
+    #[test]
+    #[ignore = "needs a Native pack"]
+    fn embedded_mesh_programs_match_the_pack_and_stand_in_for_their_twins() {
+        let mut pack = Pack::open(&real()).unwrap();
+        let meshes = || BUILTIN_NATIVE.iter().filter(|s| s.stage == Stage::Mesh && s.hash != MESH_2EE0);
+        for twins in [true, false] {
+            pack.builtins = Builtins { mesh_twins: twins, mesh_2ee0: false, ..Builtins::new(BUILTIN_NATIVE, None, true) };
+            for s in meshes() {
+                assert!(*pack.program(s.hash, Stage::Mesh).unwrap().code == *s.dxil, "{:016x}: the pack binds otherwise", s.hash);
+            }
+            let ours: Vec<_> = pack.programs().filter(|p| p.1 == Stage::Mesh).filter(|p| matches!(pack.program(p.0, p.1).unwrap().code.0, Source::Embedded(_))).collect();
+            println!("{} mesh programs run for {} hashes{}", meshes().count(), ours.len(), if twins { "" } else { " without twins" });
+            assert!(if twins { ours.len() > meshes().count() } else { ours.len() == meshes().count() });
         }
     }
 
