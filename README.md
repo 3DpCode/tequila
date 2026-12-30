@@ -2,7 +2,7 @@
 
 **[💬 Join Tequila on Fluxer](https://fluxer.gg/bRXXJq3X)** · **[☕ Support on Buy Me a Coffee](https://buymeacoffee.com/recompdev)**
 
-**Tequila v1.0.1-rc1** is a Windows D3D12 compatibility runtime with its own desktop launcher, focused on clean visuals, smooth frame pacing, and stability on NVIDIA RTX GPUs (8 GB to 16 GB+) and modern multi-core CPUs.
+**Tequila v1.0.1** is a Windows D3D12 compatibility runtime with its own desktop launcher, focused on clean visuals, smooth frame pacing, and stability on NVIDIA RTX GPUs (8 GB to 16 GB+) and modern multi-core CPUs.
 
 > **GPU support: NVIDIA RTX recommended.** AMD Radeon and Intel Arc are supported since v0.8 as **early support** (with major AMD RDNA layout, probe, and water-sparkle UX improvements in v1.0.0): it does not work on every card yet.
 
@@ -16,9 +16,9 @@
 
 ---
 
-## What's New in v1.0.1-rc1
+## What's New in v1.0.1
 
-A release candidate. The full list is in [CHANGELOG.md](CHANGELOG.md).
+The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 - **Less flicker at dusk and at night (Native):** plants and shop shelves with Max Ray Tracing or Steady Indirect Light.
 - **Picture and world:** fewer dots in leaves, hair and shadows, street lamps that light the road from afar, and shallow water at the right speed above 30 fps.
