@@ -29,6 +29,7 @@ mod real;
 mod record_room;
 mod run;
 mod shader;
+mod street_lamps;
 mod subrender;
 mod thread_policy;
 mod title_opt;

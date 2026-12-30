@@ -33,6 +33,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
 - **NEAT** (`clemthohere/NEAT-Xbox-compatibility-layer`, v0.2.0, GPL-3.0-or-later): opt-in raw sun and lamp shadows for Ray Reconstruction and the RR guide decode fix.
 - **LarpSandwich Native** (GPL-3.0-or-later): the noise that runs on to 64 pictures (`long_noise.rs`), in the classic and the native version.
 - **larp-weather-fix** (`sov87`, GPL-3.0-or-later, via larp-more-better): the weather cycle fix.
+- **LarpSandwich Native** (GPL-3.0-or-later), after **crsN**'s Nightlight Fix (GPL-3.0-or-later): street lamps from afar (`street_lamps.rs`), in the classic and the native version.
 - **EngineHook** (GPL-3.0-or-later, lineage VIctory, larp and Leila in its `NOTICE`): the idea of starting the reads of a step together (`enginehook-shader-tuning`, `step_reads`), written anew for the cutout tests of Native's path tracing programs (`native/crates/tequila-pc/shaders/pt/pt_scene.hlsli`, `pt_sun_shadow.hlsl`), which come from **larp-more-better** v0.9.0 (GPL-3.0-or-later).
 - **lmb-sun-shadow-fix** by **Peacerabbit** (`Peacerabbit/lmb-sun-shadow-fix`, v0.8.1-shadowfix-3, GPL-3.0-or-later): opt-in `csm_tuning` sun (CSM) and nighttime local-light shadow sharpness and bubble-radius fixes (`LARP_SHADOW_FIX=1`), in the classic and the native version.
 - **LarpSandwich Native** (GPL-3.0-or-later): the step of shallow water by the clock (`water_step.rs`), in the classic and the native version.
