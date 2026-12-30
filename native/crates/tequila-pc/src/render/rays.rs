@@ -103,11 +103,11 @@ const UNKEPT: u32 = NOWHERE - 1;
 
 /// Kinds of structures, as the API numbers them: one of instances, one of geometry.
 pub(super) const TOP: u32 = 0;
-const BOTTOM: u32 = 1;
+pub(super) const BOTTOM: u32 = 1;
 pub(super) const ALLOW_UPDATE: u32 = 1;
 pub(super) const ALLOW_COMPACTION: u32 = 2;
-const FAST_TRACE: u32 = 4;
-const FAST_BUILD: u32 = 8;
+pub(super) const FAST_TRACE: u32 = 4;
+pub(super) const FAST_BUILD: u32 = 8;
 const PERFORM_UPDATE: u32 = 0x20;
 /// The flags a PC has. (The engine's others are the console's own.)
 const KNOWN: u32 = 0x3f;
@@ -116,9 +116,9 @@ const KNOWN: u32 = 0x3f;
 /// PC's two floats).
 const PACKED: u32 = 53;
 const SMALL: u32 = 16;
-const NUMBERS_16: u32 = 57;
+pub(super) const NUMBERS_16: u32 = 57;
 const NUMBERS_32: u32 = 42;
-const FLOATS_3: u32 = 6;
+pub(super) const FLOATS_3: u32 = 6;
 /// The bytes in front of positions in 8 bytes that say how to read them.
 pub(super) const SMALL_HEAD: u64 = 32;
 /// Words before a packed buffer's blocks, and the least it has behind them.
@@ -156,7 +156,6 @@ impl Inputs {
         Inputs { kind: BOTTOM, flags: FAST_TRACE, count: 0, layout: 0, at: 0 }
     }
 
-    #[cfg(test)]
     pub(super) fn new(kind: u32, flags: u32, count: u32, at: u64) -> Inputs {
         Inputs { kind, flags, count, layout: 0, at }
     }
@@ -707,7 +706,7 @@ pub(super) fn inputs(kind: u32, flags: u32, count: u32, instances: u64, descript
 }
 
 /// How much a structure takes, a build's own notes, and an update's.
-fn ask(device: &ID3D12Device5, inputs: &D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS) -> [u64; 3] {
+pub(super) fn ask(device: &ID3D12Device5, inputs: &D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS) -> [u64; 3] {
     let mut info = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
     // SAFETY: a description that lives for the call, and our own answer.
     unsafe { device.GetRaytracingAccelerationStructurePrebuildInfo(inputs, &mut info) };

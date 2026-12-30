@@ -890,6 +890,13 @@ functions of both kinds of contexts), `shaders/rays.hlsl`.
   These two cumulative opportunity fields retain observations between reports, not bytes saved. Logged bytes are requested or allocated capacity,
   not measured physical residency; compare the trace and trim modes on the same hardware and route.
 * **What cannot be built** becomes an empty structure and is counted, so that rays come through.
+* **The driver's builder on AMD's cards** (`rays_warm.rs`, after EngineHook). Direct3D has no call to make it: AMD's driver compiles a program of its
+  builder when a list first records a build that needs it, on the thread that records. EngineHook measured 2.9 s in the game's first build, once, 0.2 s of
+  them for two programs of its own (ours are made at the start anyway). So a thread of its own records each kind of build the engine asks for while the game loads (eight kinds for geometry, their updates, the
+  smaller copy, and those for instances), with the recorder's flags and waits, into a list that is closed and dropped. It never goes to a queue, and no
+  structure of the game's is touched. The log says how long it took (`the driver's builder of structures for rays was made ready`). NVIDIA's cards and
+  Intel's get neither thread nor list. The stall itself has not been seen in a log of ours yet: the one there is of an AMD card ends in the menu,
+  before the first build.
 * **An entry's address says nothing about which structure it is.** The engine keeps its entries (one a structure) in two pairs of hash tables and
   carries those in use over from one half to the other each frame, so the place an entry stood in belongs to somebody else soon after. What was not
   carried over goes on a list, and the function that works that list off is the only one that gives a structure of a file back. Ours are given back
@@ -1547,6 +1554,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_LEAN_LISTS=0` | a list for graphics begins with a wait for everything again, though the one before it ended with one, and textures go home and back where the engine only splits a list |
 | `LARP_PC_RENDER_EXACT_WAITS=0` | every wait the engine asks for is one for everything |
 | `LARP_PAIRED_GROUPS=0` | a group of the card does one of the engine's everywhere |
+| `LARP_PC_RT_BUILD_WARM=0` | AMD's cards: the driver compiles its builder of structures in the game's first build, not beside the loading |
 | `LARP_PC_RENDER_TOP_BUILD=1` | a trial: structures of instances are built as the engine asks (fast to build), not to be traced fast |
 | `LARP_PC_RENDER_CACHED_CHECK=1` | looks for what the engine wrote into memory it shares with the card and never said it is done with (slow) |
 | `LARP_PC_RENDER_LOOK=<hash>+<hash>+rays` | with a `shot`: what these programs were given, word by word, what they wrote, and all that rays can hit |

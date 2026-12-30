@@ -131,6 +131,7 @@ pub(crate) mod raw;
 mod raw_shadows;
 mod raw_title;
 pub(crate) mod rays;
+mod rays_warm;
 pub(crate) mod read_back;
 pub(crate) mod recorder;
 mod rectangles;
