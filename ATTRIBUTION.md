@@ -273,6 +273,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
   - **jorjanion** (`Ememas07/tequila` #80, GPL-3.0-or-later): Photo Mode shadows, still-frame reflections and overlay hiding. **johnshepherdxyz** (#463, GPL-3.0-or-later): staging where Windows keeps GPU upload heaps off the card (`render/astray.rs`). **thefrizzynero** (`tequila-dev#350`, GPL-3.0-or-later): the governor's separate cache and upload reserves. **Rahkiin27** (#389, GPL-3.0-or-later): gradual tick hold in 3x and 4x.
   - **r3d**, shared by **3DpCode** (`3DpCode/tequila` 7781e173, GPL-3.0-or-later): lamp shadow waves placed by their own threads (`shaders/native-replace/07c93bfb77fecebb.compute.hlsl`). **trustno1-coder** (Darner 210767a8, GPL-3.0-or-later), ported by **BadmanMassive** (#465): no endless rounds in the visibility heap's clean-up.
   - **Avngr001** (Darner `5c4ab2d7`, PR #1392, GPL-3.0-or-later), ported by **BadmanMassive** (#450): 500 MiB for a frame's ray-tracing structures at Low (`native/crates/tequila-pc/src/render/rays/room.rs`).
+  - **napfkuchen1** (#472, #475, GPL-3.0-or-later): vehicle wheel contacts let go of once (`native/crates/tequila-pc/src/engine/vehcontacts.rs`) and the guard for an unloaded road junction (`junctionguard.rs`).
 
 - **Edward Nygma** (reported in Tequila's bug reports): found, mended and measured that Native kept the list of what the reflections' rays hit in the title's memory (`rings::alone`), which slowed Max Ray Tracing down and made Dolby Atmos over HDMI drop out.
 
