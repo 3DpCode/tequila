@@ -265,6 +265,7 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
   - **sikrohytv125** (`#314`): full 16:9 Ultrawide HUD, menus, films, credits, title cards, scopes/binoculars, mini-games (`larp-wide`), and `hud_placement`.
   - **RenoDX** (**clshortfuse**, `#191`), **dd-drs** (`#359` power cables), **MagdalenaBaie** (`#392` warm LIFO wakes, in-place barriers, batched view sweep, guarded RAM/priority policies), **onydhserf** (`Ememas07#42` low-RAM compute retention), **nbidal18** (`Ememas07#26` dusk matte light), **r3d** (`larp-more-better`), **808squigg** (`Fidelity`), **Rahkiin27**, **Ravan404**, **jorjanion**, **ardu01**, **schema-naps**, **linx** (**WaterFB**), and **VISE v1.2.1**.
   - **XUtility** (#448, GPL-3.0-or-later): the quick card in the lower right corner (`native/crates/tequila-pc/src/panels/quick_card.rs` and its painting in `crates/tequila-overlay`), adapted here: its own key, off by default, and nothing saved unasked.
+  - **Avngr001** (Darner `5c4ab2d7`, PR #1392, GPL-3.0-or-later), ported by **BadmanMassive** (#450): 500 MiB for a frame's ray-tracing structures at Low (`native/crates/tequila-pc/src/render/rays/room.rs`).
 
 - **Edward Nygma** (reported in Tequila's bug reports): found, mended and measured that Native kept the list of what the reflections' rays hit in the title's memory (`rings::alone`), which slowed Max Ray Tracing down and made Dolby Atmos over HDMI drop out.
 
