@@ -799,4 +799,7 @@ export default {
   "Sparkling or flashing water on your Radeon?": "¿Agua centelleante o parpadeante en tu Radeon?",
   "Turn on the Water sparkle workaround. It may reduce performance, and you can turn it off again in Settings > Advanced.": "Activa la solución alternativa para el centelleo del agua. Puede reducir el rendimiento y puedes desactivarla de nuevo en Ajustes > Avanzado.",
   "Turn on workaround": "Activar solución",
+  "Softer shadow noise": "Ruido de sombras más suave",
+  "Smooths the grain in ray-traced sun shadows under trees. The edges of those shadows get softer than on the PS5 Pro.": "Suaviza el grano de las sombras del sol con trazado de rayos bajo los árboles. Los bordes de esas sombras quedan más suaves que en PS5 Pro.",
+  "Ray-traced shadows of the sun. Ultra: twice as many rays as High (native engine only).": "Sombras del sol con trazado de rayos. Ultra: el doble de rayos que High (solo motor nativo).",
 } satisfies Record<string, string>

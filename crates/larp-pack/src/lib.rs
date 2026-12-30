@@ -123,6 +123,8 @@ pub const PACKED: u8 = 3;
 pub const REFLECTIONS: u8 = 80;
 /// The version of a shadow program that leaves the noise of its rays to Ray Reconstruction (`shaders/replace/raw`).
 pub const RAW: u8 = 81;
+/// The version of a trace of the sun's shadow with two rays for each of the usual one (`shaders/native-replace/finer`).
+pub const FINER: u8 = 86;
 /// The translation of the game's own program where the usual form is one of ours: for whoever wants that one left out.
 pub const TITLES: u8 = 82;
 /// Ours in the terms of the translation (`shaders/native`), which stands in the usual form: the renderer takes this one unless it is told not to.
@@ -254,7 +256,7 @@ pub fn recipe(card: Card) -> String {
         part(include_str!("ballots.rs").as_bytes());
     }
     let of = |digest: &[u8; 32]| u64::from_be_bytes(*digest.first_chunk().expect("thirty-two are more"));
-    let ours = ours::digests(card.no_rays).iter().map(|(hash, digest)| format!("\n{hash:016x} {:016x}", of(digest))).collect::<String>();
+    let ours = digests(card.no_rays).iter().map(|(hash, digest)| format!("\n{hash:016x} {:016x}", of(digest))).collect::<String>();
     let mut recipe = format!("all {}{ours}", all.finalize().to_hex());
     // Separate recipe entries allow incremental rebuilds of just these two programs.
     if strands::enabled() {
@@ -266,6 +268,18 @@ pub fn recipe(card: Card) -> String {
     // (Last: a pack from before there were stretches ends here.)
     recipe.push_str(&stretches());
     recipe
+}
+
+/// [`ours::digests`], with the finer versions, which no pack for a card without rays holds. (Here and not there: that file is in the recipe of those
+/// cards, whose packs would all be made again.)
+fn digests(no_rays: bool) -> BTreeMap<u64, [u8; 32]> {
+    let mut all = ours::digests(no_rays);
+    for (hash, code) in ours::FINER.iter().filter(|_| !no_rays) {
+        if let Some(digest) = all.get_mut(hash) {
+            *digest = *blake3::Hasher::new().update(digest).update(code).finalize().as_bytes();
+        }
+    }
+    all
 }
 
 /// A pack another version made of the same game for the same card, and its [`recipe`].
@@ -381,11 +395,12 @@ pub fn program(hash: u64, container: &[u8], tight: &Tight) -> Vec<Result<Made, M
         return vec![make().map_err(missing)];
     }
     let mut out: Vec<_> = reflections(hash, container, &native).map(|made| made.map_err(missing)).into_iter().collect();
-    if let Some(raw) = ours::raw(hash).filter(|_| stage == Stage::Compute) {
-        let raw = replaced(&raw, container, &native).and_then(|host| {
-            Ok(Made { hash, stage, bindings: bindings::written(&host, &native)?, code: host.dxil, ours: true, form: RAW, note: None })
+    for (own, form, said) in [(ours::raw(hash), RAW, "raw"), (ours::finer(hash), FINER, "finer")] {
+        let Some(own) = own.filter(|_| stage == Stage::Compute) else { continue };
+        let made = replaced(&own, container, &native).and_then(|host| {
+            Ok(Made { hash, stage, bindings: bindings::written(&host, &native)?, code: host.dxil, ours: true, form, note: None })
         });
-        out.push(raw.map_err(|why| missing(format!("its raw version: {why}"))));
+        out.push(made.map_err(|why| missing(format!("its {said} version: {why}"))));
     }
     match ours::of(hash, native.stage).filter(|_| !calibration && !SUN_TILES.contains(&hash)).map(|own| replaced(own, container, &native)) {
         None => out.push(titles(stage, USUAL, None).map_err(missing)),
@@ -989,7 +1004,7 @@ mod tests {
             files.iter().flat_map(|f| f.lines()).filter(|l| !l.contains("LOOKED_AT: &str")).for_each(|l| _ = all.update(l.as_bytes()).update(b"\n"));
             all.finalize().to_hex()[..16].to_owned()
         };
-        const LOOKED_AT: &str = "1652c645d0c1b416";
+        const LOOKED_AT: &str = "a053ade348cf7c06";
         assert_eq!(word(&MAKER), LOOKED_AT);
         // A card without rays has packs of its own.
         assert_ne!(identity(CARD), identity(Card { no_rays: true, ..CARD }));
@@ -1019,7 +1034,7 @@ mod tests {
                 part(CALIBRATION);
             }
             let of = |digest: &[u8; 32]| u64::from_be_bytes(*digest.first_chunk().expect("thirty-two are more"));
-            let ours = ours::digests(card.no_rays).iter().map(|(hash, digest)| format!("\n{hash:016x} {:016x}", of(digest))).collect::<String>();
+            let ours = digests(card.no_rays).iter().map(|(hash, digest)| format!("\n{hash:016x} {:016x}", of(digest))).collect::<String>();
             // (The finer hair's two programs came later as well, on lines of their own.)
             let version = of(blake3::hash(include_bytes!("strands.rs")).as_bytes());
             let hair = strands::HASHES.iter().filter(|_| strands::enabled()).map(|hash| format!("\n{hash:016x} {version:016x}")).collect::<String>();
