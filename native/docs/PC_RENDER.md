@@ -715,6 +715,15 @@ stuttered for half a minute. So, as other games of the PC do it, everything is c
   wants such a one in the same frame, and it is a compile: 77 to 500 ms each in a player's log of 12-27, two in one second. So 118 of them from four
   folders of runs are compiled before play, too (`created::tests::what_was_created_is_written_down_for_others`), and one that no list has goes before all
   that is made ahead ([`Pipelines::prepare_next`]).
+* **`created.rs`: what is created is written down once each.** For its 84,000 pipelines the engine names some 170,000 programs, of which 19,000 are different,
+  and each was summed with BLAKE3 every time, on the engine's threads that load. Now a sum is kept under the program's bytes: 128 bits of all of them (two
+  rounds of AES each), the compiler's own digest and the length. That key is made anew from the code at every call, never from its address, and nothing of it
+  is kept on disk: so there is no sum that could be out of date, neither after an update nor with a mod's program in the place of the game's. The words are
+  written where they stay, instead of each part apart, and a list on disk is counted before it is read, so that its pipelines are not moved fifteen times as it grows.
+  All that Classic kept of its starts (88,553 pipelines, 649 MB of code with what repeats) takes 211 ms instead of 524, and comes out the same byte for byte; a
+  list of as many is read in 49 ms instead of 74 (the least of seven, i9-12900K with other work beside it, `a_whole_start_is_written_down_the_same_and_sooner`).
+  Most of the rest is the first sum of each program. That is the processor's time: how much sooner a game is there has not been measured.
+  `LARP_PC_CREATED_CACHE=0`: every program is summed each time, and parts and lists take their room bit by bit, as before.
 * **`preload.rs`: the rest of what may stay is filled while the game loads.** What lists name is some 5,300 of 114,000. For the rest a draw waits 4 to 8 ms
   from disk, and longer when Windows is at its file, each for itself: a street full of them is a second. So on a PC with 20 GB or more the places that are left
   are filled when nothing was missing before play: the compute pipelines first (of 3,670 that no list had, two other drives wanted 837), then what is
