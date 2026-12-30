@@ -1081,6 +1081,7 @@
 {"name": "LARP_PC_TEX_CLEAR_VALUE", "in": "native", "about": "# Safety The engine image and tracker globals stay mapped for the renderer's lifetime."},
 {"name": "LARP_PC_TEX_FAST_EH", "in": "native", "about": "Set to 0 to use the original allocation size lookup for file textures. Render targets keep their own cache.", "value": "0"},
 {"name": "LARP_PC_TEX_HITCH_OPT", "in": "native", "about": "SAFETY: a plain query into our own structure."},
+{"name": "LARP_PC_TEX_SHARD_OPT", "in": "native", "about": "The table of textures is split into 32 parts with a lock each, so that recording threads do not wait for one another (LARP_PC_TEX_SHARD_OPT=0: one lock)."},
 {"name": "LARP_PC_TEX_THREADS_FIRST", "in": "native", "about": "Whether the threads that lay loaded textures out go before the engine's workers (LARP_PC_TEX_THREADS_FIRST=0: they do not).", "value": "0"},
 {"name": "LARP_PC_TICKHOLD_OPT", "in": "native", "about": "The queues are bounded by keep."},
 {"name": "LARP_PC_TICKHOLD_TRANSITIONS", "in": "native"},
