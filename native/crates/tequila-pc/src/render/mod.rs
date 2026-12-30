@@ -154,7 +154,14 @@ pub(crate) mod strayed;
 pub(crate) mod streamline;
 pub(crate) mod submit;
 pub(crate) mod targets;
-pub(crate) mod textures;
+mod tex_fast_eh;
+#[path = "textures.rs"]
+mod textures_impl;
+pub(crate) mod textures {
+    pub(crate) use super::textures_impl::*;
+    // Only files_card imports the size cache. Targets keep their own implementation.
+    pub(super) use super::tex_fast_eh::AllocationSizes;
+}
 mod theirs;
 mod mip_bias;
 pub mod upscaler;

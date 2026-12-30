@@ -383,6 +383,17 @@ first heap with room is taken, so that the last ones run empty and go. When the 
 left in the emptiest move together: each is copied into a new place, its slots change over, and the old one goes when the last list that read it
 is done. (A trip into the rain went 824 MB over the card's memory before, 52 MB with it.)
 
+For file textures, `tex_fast_eh.rs` keeps up to two immutable allocation answers in each of 1,024 buckets (176 KiB per card on x64).
+A hit compares every field of `D3D12_RESOURCE_DESC1`, including the requested alignment. Misses and full buckets go through the existing
+allocation cache. Failed queries are retried. Only sizes and alignments are reused. Heap selection, resource creation, view updates and
+fence ordering are unchanged.
+`LARP_PC_TEX_FAST_EH=0` or `off` selects the original lookup. `LARP_PC_STREAM_OPT=0` disables both caches. Both paths count hits in the
+same `allocation queries reused` total.
+
+From `native/`, run `cargo test -p tequila-pc --lib --config 'profile.test.package.tequila-pc.opt-level=3' render::tex_fast_eh:: -- --test-threads=1 --include-ignored --nocapture`
+to compare warm lookups and cold starts on WARP. The measurement covers allocation metadata only. The original target texture tests and
+tracing now use `render::textures_impl`. Callers still use `render::textures`.
+
 For an isolated experiment, set `LARP_PC_FILES_CARD_HEAP_MIB=16` before starting the Native Renderer. The value is read once when the files' card is
 created; absent, invalid and other values keep the normal 32 MiB size. Small heaps, staging buffers, texture quality and the conservative recovery
 headroom do not change. Compare identical workloads before choosing a heap size: more, smaller heaps can also cost memory and CPU time.
