@@ -645,6 +645,10 @@ sides such a change costs the card 2.6 us, with the use named 0.5 us, whatever e
 
 ## The recorder
 
+The `recording:` line gives the mean gap in milliseconds between the last two recording jobs to finish. `engine/order.rs` keeps both finish times in
+the same atomic update, using the existing microsecond clock. Ties count as zero. Frames with fewer than two finishes contribute no sample. The gap
+estimates how much sooner recording could end if only the last job finished earlier and all the others finished at the same time as before.
+
 `recorder.rs`: one for each context of the engine. It opens a list at the first command, compares the context with what the list has, and sets
 what differs. A draw waits for a pipeline that is not made yet, up to a minute (`LARP_PC_RENDER_WAIT=0` leaves it out instead): the engine draws
 many things once and keeps the result, and a draw that is left out is missing for good. Only what is drawn again with each frame waits no longer than
@@ -778,10 +782,14 @@ stuttered for half a minute. So, as other games of the PC do it, everything is c
   What was kept of them before stays on disk for `LARP_PC_EH_EXTRA=0`, and the first start with this compiles the 1,250. It saves
   a first start 99 s of threads and 570 MiB of disk, and nothing in play (`list_bias_tests.rs` measures all of it).
 * **`ahead.rs`: what was drawn with** is written down in `drawn.bin` when a draw first wants it, and every two minutes which of them were drawn with
-  since. The next start makes them, three quarters of what may stay (below), behind what draws wait for: what was drawn with last first, because that is
-  where the player goes on.
+  since. The next start makes the most recently used ones first, behind what draws wait for. Normally this uses up to three quarters of what may stay.
+  When sharing lets the complete local draw history fit, it may use the remaining quarter too. The checks for free RAM and commit still apply.
   (The lists of the last minutes begin so that a version that does not know them passes over them. When there is too much of them, a start writes the
   file anew in the order they say.)
+* **One request per pipeline state.** When the command list sets the depth bias, the first description of a shadow also covers the other biases of that
+  shape. On a reference drive 4,550 descriptions needed 3,808 states, within the 4,096 limit. Fixed biases remain distinct. Both preparation and preload
+  select the first request before allocating scan slots or truncating the list. Compute forms and the quad mask keep their own states. The lists, names
+  and preparation markers on disk stay the same.
 * **Not all stay.** The driver has 0.3 to 0.5 MB of ordinary memory for a state, none of the card's. The engine's 84,000 are out of the question, and all
   that was ever drawn with grows with every hour of play. So 4,096 stay at the most, 12,288 on a PC with 12 GB or more and 16,384 on one with
   more than 32 (`LARP_PC_RENDER_PIPELINES=<n>`; with less than 1 GiB free it is 4,096 again on a PC with 20 GB or less, beside the compute programs, which stay (`LARP_PC_KEEP_COMPUTE=0`: those go too), on others only with
@@ -1618,6 +1626,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_PACK=<file>` | the finished programs, with the list of the engine's pipelines beside them (`.pipelines`); without it `render.pack` beside the program |
 | `LARP_PC_RENDER_COMPILE=<threads>` | compiles every pipeline that is not kept yet, and ends; the title does not run |
 | `LARP_PC_RENDER_PREPARE=0` | the start does not look whether pipelines are missing, and compiles none before play |
+| `LARP_PC_STATE_SCAN=0` | count descriptions again during preparation and preload, keep the usual quarter free and omit the recording gap |
 | `LARP_PC_RENDER_REST=<n>` | on so many threads what was left after "Play now" is compiled beside the game; `0` or unset: only when it is wanted, or at the next start |
 | `LARP_PC_STALE_CACHE_REPAIR=0` | the game does not look whether Windows lost finished pipelines, and none are gone through again because of it |
 | `LARP_PC_DRIVER_EPOCH=0` | on AMD's cards: a start does not look whether the driver's own shader cache was emptied since everything was compiled (`finished.rs`) |

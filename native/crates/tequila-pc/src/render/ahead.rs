@@ -36,6 +36,81 @@ const LISTS: usize = 256 << 10;
 const WAITING: usize = 1024;
 type Set<T> = HashSet<T, BuildHasherDefault<Sum>>;
 
+/// Backends with fixed bias have no shared shadow states. Where the renderer supports
+/// dynamic bias, its inherent `Pipelines::listed` takes precedence, including the
+/// device check and the player's choice. Never infer support from the list on disk.
+#[allow(dead_code)]
+trait FixedBias {
+    fn listed(&self, _: &Pipeline) -> bool { false }
+}
+
+impl FixedBias for super::pipelines::Pipelines {}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum StateScan {
+    Descriptions,
+    Fixed,
+    Listed,
+}
+
+thread_local! {
+    // The one startup producer calls Programs::ahead, often_split and preload::likely
+    // in turn. Keep its device choice there, away from trials and other devices.
+    static PRELOAD: std::cell::Cell<StateScan> = const { std::cell::Cell::new(StateScan::Descriptions) };
+}
+
+impl StateScan {
+    pub(super) fn for_device(pipelines: &super::pipelines::Pipelines) -> Self {
+        if !super::programs::state_scan() {
+            return Self::Descriptions;
+        }
+        // Query the key policy once, without asking the driver to make anything.
+        let mut g = created::plain();
+        g.rasterizer.DepthBiasClamp = 1.0;
+        let shadow = Pipeline { graphics: Some(g), vertex: Some(1), mesh: None, compute: None, pixel: None, form: 0 };
+        if pipelines.listed(&shadow) { Self::Listed } else { Self::Fixed }
+    }
+
+    pub(super) fn begin_preload(self) {
+        PRELOAD.set(self);
+    }
+
+    /// Use a representative which itself has a dynamic bias. A fixed, zero-bias
+    /// pipeline must never compare equal to it. Leave every original description
+    /// intact for the maker, the recorder and the lists of what was drawn with.
+    fn shadow(self, p: &Pipeline, quad: bool) -> Option<Name> {
+        if self != Self::Listed {
+            return None;
+        }
+        let g = p.graphics.as_ref()?;
+        let r = &g.rasterizer;
+        if r.DepthBiasClamp == 0.0 || !r.DepthBiasClamp.is_finite() || !r.SlopeScaledDepthBias.is_finite() {
+            return None;
+        }
+        let steps = super::formats::depth_bias(g.depth_format, r.DepthBias);
+        if f64::from(steps as f32) != f64::from(steps) {
+            return None;
+        }
+        let mut shape = p.clone();
+        let r = &mut shape.graphics.as_mut()?.rasterizer;
+        r.DepthBias = 0;
+        r.DepthBiasClamp = 1.0;
+        r.SlopeScaledDepthBias = 0.0;
+        Some(name_of(&shape, quad))
+    }
+
+    fn name(self, p: &Pipeline, quad: bool) -> Name {
+        self.shadow(p, quad).unwrap_or_else(|| name_of(p, quad))
+    }
+
+    /// Said and frequent_split have already excluded repeated description names.
+    /// Only shared shadows can still occur twice, including across those lists.
+    pub(super) fn first_shadow(self) -> impl FnMut(&Wanted) -> bool {
+        let mut seen = Set::default();
+        move |(p, quad)| self.shadow(p, *quad).is_none_or(|name| seen.insert(name))
+    }
+}
+
 /// What was drawn with on Tequila's own long drives through the map, by the classic version and this one: names ([`name_of`]) and nothing else, sixteen
 /// bytes each, what was drawn with in the most runs in front. Whoever goes somewhere new, and fast, would wait for the disk at every other street
 /// without it. (Written by the test `what_was_drawn_with_is_written_down_for_others`. The idea is LarpSandwich Native's `often.bin`, by MochaMishu,
@@ -71,7 +146,17 @@ pub(super) fn often<'a>(names: &[u8], all: impl IntoIterator<Item = &'a Pipeline
 /// Like [`often`], keeping driving-stall and `met.bin` priority entries separate from the general `often.bin`
 /// list so startup queues them before speculative compute programs.
 pub(super) fn often_split<'a>(names: &[u8], all: impl IntoIterator<Item = &'a Pipeline>, drawn: &[Wanted]) -> (Vec<Wanted>, Vec<Wanted>) {
-    frequent_split(names, all, drawn, super::preload::paced(), super::dlss_inputs::says("LARP_PC_STUTTER_GUARD"))
+    let (mut priority, mut others) = frequent_split(names, all, drawn, super::preload::paced(), super::dlss_inputs::says("LARP_PC_STUTTER_GUARD"));
+    // Filter before the caller takes a prefix by the number actually queued.
+    if PRELOAD.get() == StateScan::Listed {
+        let mut first = StateScan::Listed.first_shadow();
+        for of in drawn {
+            first(of);
+        }
+        priority.retain(&mut first);
+        others.retain(first);
+    }
+    (priority, others)
 }
 
 #[cfg(test)]
@@ -425,26 +510,32 @@ fn fixed_kind(p: &Pipeline) -> Option<Kind<Targets>> {
     Some((p.mesh.is_some(), p.pixel.is_some(), targets, g.depth_format.0))
 }
 
-pub(super) fn in_order_fast(all: Vec<Pipeline>, drawn: Vec<Wanted>) -> Vec<(u8, Wanted)> {
-    order(all, drawn, fixed_kind, |p| [p.compute, p.mesh, p.vertex, p.pixel].into_iter().flatten())
+pub(super) fn in_order_fast(all: Vec<Pipeline>, drawn: Vec<Wanted>, scan: StateScan) -> Vec<(u8, Wanted)> {
+    order(all, drawn, scan, fixed_kind, |p| [p.compute, p.mesh, p.vertex, p.pixel].into_iter().flatten())
 }
 
 /// The pipelines of `all` and `drawn`, those that the game will most likely want first, each with a number for that: what was drawn with (0), what is
 /// made of programs something was drawn with, what has one of them, the rest; then, with the quad mask, all of a kind that something was drawn with so,
 /// and of the world's ([`WORLD`]).
 pub(super) fn in_order(all: Vec<Pipeline>, drawn: Vec<Wanted>) -> Vec<(u8, Wanted)> {
-    order(all, drawn, kind, |p| [p.compute, p.mesh, p.vertex, p.pixel].into_iter().flatten().collect::<Vec<u64>>().into_iter())
+    in_order_for(all, drawn, PRELOAD.get())
+}
+
+pub(super) fn in_order_for(all: Vec<Pipeline>, drawn: Vec<Wanted>, scan: StateScan) -> Vec<(u8, Wanted)> {
+    order(all, drawn, scan, kind, |p| [p.compute, p.mesh, p.vertex, p.pixel].into_iter().flatten().collect::<Vec<u64>>().into_iter())
 }
 
 fn order<T: AsRef<[i32]> + Eq + std::hash::Hash, I: Iterator<Item = u64>>(
-    all: Vec<Pipeline>, drawn: Vec<Wanted>, kind: fn(&Pipeline) -> Option<Kind<T>>, programs: fn(&Pipeline) -> I,
+    all: Vec<Pipeline>, mut drawn: Vec<Wanted>, scan: StateScan, kind: fn(&Pipeline) -> Option<Kind<T>>, programs: fn(&Pipeline) -> I,
 ) -> Vec<(u8, Wanted)> {
     let seen: Set<u64> = drawn.iter().flat_map(|(p, _)| programs(p)).collect();
     let mut known = Set::with_capacity_and_hasher(drawn.len() + all.len(), Default::default());
-    known.extend(drawn.iter().map(|(p, quad)| name_of(p, *quad)));
+    // Keep the first (most recent) representative before assigning scan slots.
+    // The old path kept duplicate explicit requests for a later cache check.
+    drawn.retain(|(p, quad)| known.insert(scan.name(p, *quad)) || scan == StateScan::Descriptions);
     let mut rest: Vec<(u8, Pipeline)> = all
         .into_iter()
-        .filter(|p| known.insert(name_of(p, false)))
+        .filter(|p| known.insert(scan.name(p, false)))
         .map(|p| {
             let mut total = 0;
             let among = programs(&p).inspect(|_| total += 1).filter(|h| seen.contains(h)).count();
@@ -454,7 +545,7 @@ fn order<T: AsRef<[i32]> + Eq + std::hash::Hash, I: Iterator<Item = u64>>(
     rest.sort_by_key(|r| r.0);
     let fading: Set<_> = drawn.iter().filter(|(_, quad)| *quad).filter_map(|(p, _)| kind(p)).collect();
     let whole = drawn.iter().filter(|(_, quad)| !quad).map(|(p, _)| p).chain(rest.iter().map(|(_, p)| p));
-    let fades = whole.filter(|p| kind(p).is_some_and(|k| of_the_world(&k) || fading.contains(&k)) && known.insert(name_of(p, true)));
+    let fades = whole.filter(|p| kind(p).is_some_and(|k| of_the_world(&k) || fading.contains(&k)) && known.insert(scan.name(p, true)));
     let masked: Vec<_> = fades.map(|p| (4, (p.clone(), true))).collect();
     drawn.into_iter().map(|of| (0, of)).chain(rest.into_iter().map(|(when, p)| (when, (p, false)))).chain(masked).collect()
 }
@@ -487,6 +578,104 @@ mod tests {
     }
     fn hashes(all: &[Wanted]) -> Vec<(u64, u64, bool)> {
         all.iter().map(|(p, quad)| (p.compute.or(p.vertex).unwrap(), p.pixel.unwrap_or(0), *quad)).collect()
+    }
+
+    fn shadow(bias: i32, clamp: f32, slope: f32) -> Pipeline {
+        let mut p = of(&pair(7, 8));
+        let r = &mut p.graphics.as_mut().unwrap().rasterizer;
+        (r.DepthBias, r.DepthBiasClamp, r.SlopeScaledDepthBias) = (bias, clamp, slope);
+        p
+    }
+
+    #[test]
+    fn state_scan_preserves_fixed_bias_and_all_other_state() {
+        let a = shadow(2, 0.25, 1.0);
+        let b = shadow(-10, 0.5, 3.0);
+        let listed = StateScan::Listed;
+        let key = listed.name(&a, false);
+        assert_eq!(key, listed.name(&b, false));
+        assert_ne!(key, listed.name(&b, true));
+        let mut mask = b.clone();
+        mask.graphics.as_mut().unwrap().sample_mask = 3;
+        assert_ne!(key, listed.name(&mask, false));
+        assert_eq!(listed.name(&a, true), listed.name(&mask, true));
+        for p in [shadow(0, 0.0, 0.0), shadow(2, -0.0, 1.0), shadow(2, f32::NAN, 1.0),
+                  shadow(2, 0.5, f32::INFINITY), shadow((1 << 24) + 1, 0.5, 1.0), mask] {
+            assert_ne!(key, listed.name(&p, false));
+        }
+        for scan in [StateScan::Fixed, StateScan::Descriptions] {
+            assert_ne!(scan.name(&a, false), scan.name(&b, false));
+        }
+        assert_ne!(name_of(&a, false), name_of(&b, false));
+        assert_eq!(StateScan::Descriptions.name(&a, false), name_of(&a, false));
+    }
+
+    #[test]
+    fn state_scan_keeps_the_first_request_and_distinct_forms_in_both_orders() {
+        let a = shadow(2, 0.25, 1.0);
+        let b = shadow(-10, 0.5, 3.0);
+        let cs = Pipeline::compute(9, 1);
+        let all = vec![a.clone(), b.clone(), Pipeline::compute(9, 0)];
+        let drawn = vec![(b.clone(), false), (a, false), (cs.clone(), false), (cs, false), (b.clone(), true)];
+        let names = |v: Vec<(u8, Wanted)>| v.iter().map(|(t, (p, q))| (*t, name_of(p, *q))).collect::<Vec<_>>();
+        for (scan, total) in [(StateScan::Descriptions, 7), (StateScan::Fixed, 6), (StateScan::Listed, 4)] {
+            let fast = names(in_order_fast(all.clone(), drawn.clone(), scan));
+            assert_eq!(fast, names(in_order_for(all.clone(), drawn.clone(), scan)));
+            assert_eq!(fast.len(), total);
+            assert_eq!(fast[0], (0, name_of(&b, false)));
+            assert!(fast.contains(&(0, name_of(&b, true))));
+            assert!(fast.contains(&(1, name_of(&Pipeline::compute(9, 0), false))));
+        }
+    }
+
+    #[test]
+    fn state_scan_filters_before_priority_prefixes_and_preload_truncation() {
+        let (a, b, c) = (shadow(1, 0.5, 1.0), shadow(2, 0.5, 1.0), shadow(3, 0.5, 1.0));
+        let other = of(&pair(17, 18));
+        let named = vec![(a, false)];
+        let names: Vec<_> = [&b, &c, &other].into_iter().flat_map(|p| name_of(p, false).to_le_bytes()).collect();
+        for (scan, expected) in [(StateScan::Listed, 1), (StateScan::Fixed, 3), (StateScan::Descriptions, 3)] {
+            scan.begin_preload();
+            let all = vec![b.clone(), c.clone(), other.clone()];
+            let (priority, others) = often_split(&names, &all, &named);
+            assert_eq!(priority.len() + others.len(), expected);
+            let more = super::super::preload::likely(all, named.clone(), 1);
+            assert_eq!(more.len(), 1);
+            assert_eq!(more[0].0.vertex, if expected == 1 { other.vertex } else { b.vertex });
+        }
+    }
+
+    /// Only reads the two lists. Time ordering separately from file I/O, cloning,
+    /// cache probes and driver work. Compare against the full description order.
+    #[test]
+    #[ignore = "needs TEQUILA_TEST_PACK and TEQUILA_TEST_KEPT"]
+    fn state_scan_of_the_engine_lists() {
+        let list = super::super::pack::tests::real().with_extension("pipelines");
+        let folder = std::path::PathBuf::from(std::env::var_os("TEQUILA_TEST_KEPT").unwrap());
+        let all = created::pipelines(&list).unwrap();
+        let drawn = met_in(&std::fs::read(folder.join(FILE)).unwrap());
+        let mut named = drawn.clone();
+        named.extend(often(OFTEN, &all, &drawn));
+        let old = in_order_fast(all.clone(), named.clone(), StateScan::Descriptions);
+        for (label, scan) in [("fixed", StateScan::Fixed), ("listed", StateScan::Listed)] {
+            let mut first = scan.first_shadow();
+            let count = drawn.iter().filter(|of| first(of)).count();
+            let mut seen = Set::default();
+            let names = |(tier, (p, q)): &(u8, Wanted)| (*tier, name_of(p, *q));
+            let expected: Vec<_> = old.iter().filter(|(_, (p, q))| seen.insert(scan.name(p, *q))).map(names).collect();
+            let new = in_order_fast(all.clone(), named.clone(), scan);
+            assert_eq!(new.iter().map(names).collect::<Vec<_>>(), expected);
+            println!("{label}: {} of {} drawn, {} of {} scan slots", count, drawn.len(), new.len(), old.len());
+            let mut times = [Vec::new(), Vec::new()];
+            for way in [0, 1, 1, 0, 1, 0, 0, 1] {
+                let (all, named) = (all.clone(), named.clone());
+                let start = Instant::now();
+                let order = in_order_fast(all, named, [StateScan::Descriptions, scan][way]);
+                times[way].push(start.elapsed().as_micros());
+                assert_eq!(order.len(), [old.len(), new.len()][way]);
+            }
+            println!("{label} ordering in us, descriptions then states: {times:?}");
+        }
     }
 
     /// What this process has in ordinary memory and on the card, in MiB.
@@ -1201,7 +1390,7 @@ mod tests {
         let whole = [(1, 2, true), (3, 4, false), (1, 4, false), (1, 2, false), (1, 9, false), (8, 9, false), (7, 0, false)];
         // One faded, so all of its kind may; a compute program draws nothing.
         let masked = [(3, 4, true), (1, 4, true), (1, 9, true), (8, 9, true)];
-        let fast = in_order_fast(all.to_vec(), drawn.clone());
+        let fast = in_order_fast(all.to_vec(), drawn.clone(), StateScan::Fixed);
         let came = in_order(all.to_vec(), drawn);
         let names = |order: &[(u8, Wanted)]| order.iter().map(|(tier, (p, quad))| (*tier, name_of(p, *quad))).collect::<Vec<_>>();
         assert_eq!(names(&came), names(&fast));
