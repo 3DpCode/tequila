@@ -45,6 +45,7 @@ pub(crate) mod startup_profiles;
 pub(crate) mod created;
 pub mod desc;
 mod detile_eh;
+mod desc_eh;
 pub(crate) mod dlss;
 mod dlss_inputs;
 mod dlss_resets;
@@ -195,13 +196,26 @@ mod space_cost;
 
 pub(crate) use files::Landing;
 pub use prepare::{compile_everything, only_compiles};
-pub use start::{Places, install};
+pub use start::Places;
 
 /// Makes the device this renderer draws with. An error says what the PC's cards lack. Call once, before anything else asks for a device.
 pub fn card() -> Result<(), String> {
     let made = card::make().map_err(|e| format!("PC renderer: {e}"));
     driver_cache_eh::settled();
     made
+}
+
+/// Replaces the engine's graphics functions ([`start::install`]), and then how it fills the tables its passes share ([`desc_eh`]).
+///
+/// # Safety
+/// As [`start::install`].
+pub unsafe fn install(base: usize, places: &Places) -> Result<(), String> {
+    // SAFETY: the caller's.
+    unsafe {
+        start::install(base, places)?;
+        desc_eh::install(base);
+    }
+    Ok(())
 }
 
 /// The player's card: so many-th of [`cards`], from 1 (none: Windows' choice). Before [`card`].

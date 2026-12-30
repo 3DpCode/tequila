@@ -562,6 +562,15 @@ borrower keeps to the slot only for as long as the view in it is made from the v
 lender's slot is written with other words. Nobody borrows from a place that changed within the last 120 frames. (Without this rule a table named
 whatever the scratch place held last: the sky's light came out orange.)
 
+**The shared tables are filled as a whole** (`desc_eh.rs`, `LARP_PC_DESC_EH=0`: entry by entry). 62 tables are shared by the passes of a frame, and the engine fills
+each once a frame: some 4,500 entries, one in eight with a view of its own. Its function (`0x4FD29E0`) goes entry by entry through one that has the
+device copy the record, and that one is listened to as well, so every entry was told to `views.rs` twice and its own view made twice, while other
+recorders wait for the table (`engine/tables.rs`). In its place the records are gathered in the same order, with what still has to be brought to the
+card, and handed over as one copy for each stretch of entries. A table outside the heap goes to the engine's function as before. Seen in the log:
+"places of ready tables" is about as many as "entries of ready tables written", and was twice that.
+
+The engine's fills of the draws' own tables (`0x4D9EFC0`, `0x4EEC8D0`) never run: the flushes that call them are only called by draws and dispatches, which are ours.
+
 ## Barriers
 
 `layouts.rs`. Every texture is in the layout `COMMON` at both ends of every list of ours. In a list, three things leave it: what shaders write
@@ -1563,6 +1572,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_ROWS_SAID=1` | the log says each of those copies |
 | `LARP_PC_RENDER_ROWS_LATE=0` | a list of a compute queue copies its rows in front of its word, and the graphics queue waits for that too ("What the processor reads") |
 | `LARP_PC_RENDER_SHARED=1` | opt into shared memory with staged VRAM copies when local upload heaps are unavailable. The Native renderer also accepts `bus` for direct reads over the bus. Use `1` with the launcher because its preflight does not recognize `bus`. Classic remains the default. |
+| `LARP_PC_DESC_EH=0` | the engine fills the tables its passes share entry by entry, and each entry is told of twice ("Copies of records") |
 | `LARP_PC_DEFER_VIEWS=1` | force six-frame descriptor heap rotation. `0` disables it. By default Native checks for `wine_get_version` in `ntdll.dll` once and enables rotation on Wine and Proton. |
 | `LARP_PC_TEXTURE_FADE=0` | Show changed streamed mip ranges immediately. The default transition takes 250 ms. |
 | `LARP_ULTRAWIDE=1` | the size of the picture, the camera's angle and the size of the interface come from `ultrawide\uw-options.ini` beside the program, made at the first such start (`engine/wide.rs`). A `resolution` the engine does not list comes before it. `0`: at such a size the interface keeps 16:9 in the middle instead of taking the whole width |
