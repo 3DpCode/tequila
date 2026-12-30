@@ -1563,6 +1563,51 @@ called by the file it began in (never its folder). No thread is stopped for it, 
   Ten seconds after the last touch the scene goes back to its place, its time of day and the title's camera (`scene: back to`), and goes on from there;
   a wait begins again.
 
+### A switch against itself in one run
+
+What a change is worth is less than what one start of the game differs from the next: four flights of 60 s through the city with one build and the same
+settings took from 22.9 to 23.5 ms a frame. `LARP_PC_AB_SWITCH=<NAME>` turns a switch off and on within one run instead, every 12 frames, from when the
+world is drawn (`ab.rs`, after EngineHook). Every 384 frames the log has what came of it so far; the last line counts:
+
+`LARP_DLSS_CLEAN_PAIR in turns: +0.084 ms a frame saved by it, give or take 0.061; 19.912 with it off, 19.828 on; 40 times 8 blocks of 12 frames, 3 long
+frames left out with it off and 2 on; the last: +0.11 -0.02 +0.19 +0.07` (the numbers are made up)
+
+* **More than nought means on is faster.** The truth lies within "give or take" 95 times of 100. Where that is more than what was saved, nothing was found,
+  and that is all it says. The last four numbers are those since the line before, for whoever wants only a part of the run.
+* **`,same` first.** `LARP_PC_AB_SWITCH=<NAME>,same` does all that and turns nothing. What it finds then is what the method makes up.
+* `<NAME>+<NAME>` turns several together. `,block=<frames>` and `,skip=<frames>`: how long a block is, and how many frames at its beginning do not count
+  because their lists were recorded before the turn (12 and 4). What the variable of the switch itself says counts until the turns begin.
+* It sees how far apart the engine's frames end, nothing else. A limit of the frame rate hides every gain; the card's time is only in it where the card is
+  what frames wait for, so try shaders and passes standing still at a high resolution. (`LARP_PC_RENDER_TIMES=1` has the card's own time.) A frame
+  that takes three times what is usual is left out, and counted for its side.
+
+How little it can tell was tried on the frame times of 80 recorded flights (RTX 4080, 1080p and 1440p), without the game. Nothing was turned in them, so
+all that is found is made up: `rms` is how much, "give or take" the usual interval.
+
+| Plan | city, 60 s at 22.5 ms | its interval holds nought | standing, 30 s at 18.2 ms | its interval holds nought |
+|---|---|---|---|---|
+| `LARP_PC_RENDER_SIDES`, 200 frames | rms 0.53 ms | | rms 0.37 ms | |
+| EngineHook's, 40 frames, 10 of them left out | rms 0.26, give or take 0.56 | 96 % | rms 0.09, give or take 0.28 | 99 % |
+| EngineHook's order, 12 and 4 | rms 0.17, give or take 0.28 | 91 % | rms 0.10, give or take 0.15 | 84 % |
+| this one, 12 and 4 | rms 0.15, give or take 0.29 | 95 % | rms 0.07, give or take 0.16 | 97 % |
+
+So a tenth of a millisecond takes some 80 s of standing still or 8 to 9 minutes of flight, in one run or in several (four times as long halves the interval).
+The order matters: ABBA BAAB again and again comes back every eight blocks, and so does something in the game; it found gains that were none more often than
+its interval says. This order goes on with all there was the other way round (ABBA BAAB, BAAB ABBA, and so on), which never comes back.
+
+These can take turns; for all others the log says after 2,000 frames that nobody asked, and nothing is turned:
+
+| Switch | What takes turns | Why it may |
+|---|---|---|
+| `LARP_PC_HOOKS_OPT2` | how the recorder finds the program of a draw again; whether the engine's waits split a list or end it | what is kept of programs is held against the engine's object before it is used; each wait is decided by itself either way |
+| `LARP_PC_SCREEN_OPT2` | the memory of a frame's lists is kept or taken anew | the lists are empty between frames |
+| `LARP_DLSS_CLEAN_PAIR` | the picture and its motion are cleaned by one dispatch or by two | the same texels, and both lie at home before and after (only where a DLSS picture is made) |
+
+**To add one**, ask with `super::ab::ab_on!("LARP_PC_...")` where `says` stood behind a `OnceLock`; it costs no more. It may take turns if each use is
+decided by itself, both ways leave everything as either expects it, and the picture is the same. What is read once when something is made is none of
+these, nor what has to agree in several places of a frame (`LARP_PC_DLSS_SANITIZE_BATCH`: how a texture lies between frames), nor what makes textures
+anew at each turn (`LARP_PC_RR_GPU_OPT` without masks).
+
 ### Proving our programs
 
 About 160 of the title's programs run in a form we wrote anew (`shaders/replace`). The pack holds the title's own beside them (form 82), and
@@ -1709,6 +1754,7 @@ Milliseconds for the draws of a frame by day, without their pixels (RTX 4080), a
 | `LARP_PC_RENDER_OVERLAP=0` | Ray Reconstruction and what follows it in a frame run on the engine's queue, not beside the next frame; `says`: the log has all that stands in the way |
 | `LARP_PC_RENDER_OVERLAP_GENERATED=0`, `LARP_PC_RENDER_OVERLAP_NEURAL=0` | not with DLSS's generated pictures; not with neural rendering |
 | `LARP_PC_RENDER_SIDES=<name>[+<name>][,<frames>]` | the old and the new way of something take turns within one run, and the log says what a frame gains (`sides.rs`): `overlap`, `depth` |
+| `LARP_PC_AB_SWITCH=<NAME>[+<NAME>][,same][,block=<frames>][,skip=<frames>]` | a switch is turned off and on every 12 frames of one run, and the log says what a frame gains (`ab.rs`, "A switch against itself in one run"); not together with the one above |
 | `LARP_PC_RENDER_RUNS_ON=0` | the engine begins a frame only when the card is done with all of the one before the last, its end too |
 | `LARP_PC_RENDER_BESIDE=0` | neural rendering and generated pictures are made on the engine's queue, not beside the next frame |
 | `LARP_PC_DLSS_CPU_FAST=0` | what the engine asks its upscaler (where the next picture lies within a pixel) waits again while DLSS or Ray Reconstruction records a picture (about 0.27 ms with an RTX 4080, longer while a feature is made); the answers are the same. While FSR or XeSS is in use it always waits |
