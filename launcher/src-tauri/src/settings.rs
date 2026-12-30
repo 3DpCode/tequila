@@ -936,6 +936,15 @@ pub fn keep_steady_light(data_dir: &Path, on: bool) -> Result<()> {
     keep_lines(data_dir, "[picture]", &[("steady_indirect_light", if on { "on" } else { "off" })])
 }
 
+/// The Resolution chosen in the game's menu or by hand in settings.ini; none on `default` or without a line the game can read.
+/// (The last such line counts, as in the game.)
+pub fn chosen_resolution(data_dir: &Path) -> Result<Option<String>> {
+    let text = read_optional(&path(data_dir))?;
+    let lines = text.trim_start_matches('\u{feff}').lines().filter_map(entry).filter(|(key, _)| *key == "resolution");
+    let last = lines.map(|(_, value)| value).filter(|value| value.eq_ignore_ascii_case(DEFAULT) || title::output_choice(value).is_some()).last();
+    Ok(last.filter(|value| !value.eq_ignore_ascii_case(DEFAULT)).map(str::to_owned))
+}
+
 /// The controller combination for the game's menu as settings.ini has it (`pad_menu`, `pad_menu_chord`); none without a `pad_menu` line.
 pub fn pad_menu(data_dir: &Path) -> Result<Option<(bool, String)>> {
     let text = read_optional(&path(data_dir))?;

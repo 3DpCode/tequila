@@ -43,6 +43,46 @@ fn auto_ultrawide_leaves_the_native_display_size_to_the_game() {
 }
 
 #[test]
+fn auto_leaves_a_resolution_chosen_in_the_game_alone() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    shader_fixture(root);
+    fs::write(root.join(GAME_EXE), b"exe").unwrap();
+    let mut cfg = Config::default();
+    cfg.paths.game_dir = root.into();
+    cfg.paths.larp_exe = root.join("tequila.exe");
+    cfg.paths.cache_dir = root.join("cache");
+    cfg.paths.data_dir = root.join("data");
+    cfg.launch.console = "series-x".into();
+    let file = crate::settings::path(&cfg.paths.data_dir);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let auto = crate::hardware::auto_size(&cfg.launch, crate::hardware::current_display(&cfg.launch));
+    for (text, chosen) in [
+        ("[picture]\nresolution = 3840x2160 # mine\n", Some("3840x2160")),
+        ("[picture]\nresolution = 3200x1350\n", Some("3200x1350")),
+        ("[picture]\nresolution = 1920x1080\nresolution = nonsense\n", Some("1920x1080")),
+        ("[picture]\nresolution = 1920x1080\nresolution = default\n", None),
+        ("[picture]\nresolution = 1\n", None),
+        ("[picture]\nhdr = on\n", None),
+    ] {
+        fs::write(&file, text).unwrap();
+        assert_eq!(crate::settings::chosen_resolution(&cfg.paths.data_dir).unwrap().as_deref(), chosen, "{text}");
+        for engine in [config::ENGINE_NATIVE, config::ENGINE_CLASSIC] {
+            cfg.launch.engine = engine.into();
+            let told = |cfg: &Config| {
+                let cmd = prepare_command(cfg, root, Kind::Play).unwrap();
+                cmd.get_envs().find(|(k, _)| *k == OsStr::new("LARP_RESOLUTION")).and_then(|(_, v)| v).map(|v| v.to_string_lossy().into_owned())
+            };
+            cfg.launch.resolution = DEFAULT.into();
+            assert_eq!(told(&cfg), auto.clone().filter(|_| chosen.is_none()), "{engine}: {text}");
+            // One chosen in the launcher counts first, as before.
+            cfg.launch.resolution = "2560x1080".into();
+            assert_eq!(told(&cfg).as_deref(), Some("2560x1080"), "{engine}: {text}");
+        }
+    }
+}
+
+#[test]
 fn a_stream_budget_brought_along_must_fit_a_small_card() {
     let fit = |budget: Option<u64>, vram_mib: u64, keep: bool| {
         let mut launch = config::LaunchOptions { stream_budget: budget, card_budget: Some(5000), ..Default::default() };

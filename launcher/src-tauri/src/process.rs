@@ -1165,7 +1165,9 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
             clean_xemfg();
         }
     }
-    let auto = crate::hardware::auto_size(launch, crate::hardware::current_display(launch));
+    // (The variable would win over a Resolution chosen in the game's menu, which settings.ini keeps: Auto leaves that one alone.)
+    let in_file = paths.data_dir.is_absolute() && crate::settings::chosen_resolution(&paths.data_dir).is_ok_and(|size| size.is_some());
+    let auto = crate::hardware::auto_size(launch, crate::hardware::current_display(launch)).filter(|_| !in_file);
     if let Some(size) = auto.as_ref().or(Some(&launch.resolution)).filter(|size| *size != DEFAULT) {
         let resolution = SETTINGS.iter().find(|def| def.key == "resolution").unwrap();
         child.env(resolution.env.unwrap(), size);
