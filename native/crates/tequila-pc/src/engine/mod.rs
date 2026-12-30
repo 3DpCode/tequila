@@ -51,6 +51,7 @@ mod guards;
 mod hair;
 mod hand_over;
 mod hotspots;
+mod tick_world;
 pub mod hud_width;
 mod image;
 mod indirect_mesh;
@@ -265,6 +266,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         view_angle::install(base)?;
         crowds::install(base, hooks)?;
         steady_areas::install(crate::title::BUILD, base);
+        tick_world::install(base);
         color_filter::install(crate::title::BUILD, base);
         rain_range::install(base, hooks)?;
         // Before tree_quality, which takes over from it at the four sites both change.
