@@ -212,6 +212,7 @@ A fully held trigger reserves the two button combinations for gameplay. After Sq
 | `jobs` | workers look a moment longer for the next job before they sleep (below) |
 | `crit_path_opt` | the lighting's recording job, cut in four, keeps no second contexts from the jobs that need one (`LARP_PC_CRIT_PATH`) |
 | `tick_4da0` | On processors with AVX2, FMA and POPCNT, the direction weight scan reuses the input coordinates and counts negative weights by their sign bits. It checks the whole retail function and the constants it replaces. Set `LARP_TICK_4DA0=0` before launch to keep the original scan. |
+| `tick_63cd0` | store a completed graph node directly in the worker's scratch space. `LARP_TICK_63CD0=0` restores the original jump and helper call. |
 | `ranges`, `tables` | two races between recording threads that a PC's speed brings out |
 | `joinwake`, `update_spin` | the update thread wakes workers before it waits for their jobs, and looks a moment longer before it sleeps (below) |
 | `textures` | streaming of textures names files and levels instead of memory |

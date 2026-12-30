@@ -110,6 +110,7 @@ pub mod threads;
 mod title_cap_eh;
 mod tick_4da0;
 mod tick_4dcd;
+mod tick_63cd0;
 mod title_code;
 mod tree_change;
 mod title_perf_eh;
@@ -237,6 +238,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
         buffer_eh::install(base);
         depth_copy::install(crate::title::BUILD, base)?;
         small::install(base, hooks)?;
+        tick_63cd0::install(base);
         // (It compares the places the next one changes.)
         joinwake::install(crate::title::BUILD, base);
         let look_before_wait = job_wake::requested(base);
