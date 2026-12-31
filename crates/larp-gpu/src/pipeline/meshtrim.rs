@@ -46,9 +46,9 @@ fn asked(value: &str) -> u32 {
 
 /// Pairs that hold fewer groups at a time than this take their packed form, in which the 16-bit
 /// values go from one program to the other two to a dword (`larp_shader::emit::translate_packed`).
-/// `LARP_MESH_PACK`: those below [`ENOUGH`] unset or with `1`, none with `0`, every pair that gets
-/// more of them with `all`; the Native version has the same. NVIDIA only, as [`below`], and like it
-/// not a runtime-only switch.
+/// `LARP_MESH_PACK`: none unset, those below [`ENOUGH`] with `1`, every pair that gets more of
+/// them with `all`; the Native version has the same. NVIDIA only, as [`below`], and like it not
+/// a runtime-only switch.
 fn packs_below(host: &crate::host::Host) -> u32 {
     static BELOW: OnceLock<u32> = OnceLock::new();
     *BELOW.get_or_init(|| {
@@ -61,9 +61,9 @@ fn packs_below(host: &crate::host::Host) -> u32 {
 
 fn asked_to_pack(value: &str) -> u32 {
     match value.trim() {
-        "0" | "off" | "false" => 0,
+        "1" | "on" | "true" => ENOUGH,
         "all" => u32::MAX,
-        _ => ENOUGH,
+        _ => 0,
     }
 }
 
@@ -1483,8 +1483,11 @@ mod tests {
     }
 
     #[test]
-    fn pairs_are_packed_unless_that_is_turned_off() {
-        assert_eq!(["", "1", "0", "off", "all"].map(asked_to_pack), [ENOUGH, ENOUGH, 0, 0, u32::MAX]);
+    fn pairs_are_packed_only_when_asked() {
+        assert_eq!(
+            ["", "0", "off", "false", "1", " on ", "true", "all"].map(asked_to_pack),
+            [0, 0, 0, 0, ENOUGH, ENOUGH, ENOUGH, u32::MAX]
+        );
     }
 
     /// `TEQUILA_TEST_CREATED`: a folder with a copy of somebody's created-pipelines.bin and
