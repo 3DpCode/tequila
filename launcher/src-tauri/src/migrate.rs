@@ -1,7 +1,6 @@
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
 };
 
 use anyhow::{Context, Result, bail, ensure};
@@ -323,7 +322,26 @@ fn copy_tree_clean(from: &Path, to: &Path) -> Result<u64> {
     Ok(copied)
 }
 
+/// The PC's own date and time as a folder's name can hold them, for the backups made before an import: `2026-12-31_23-05-09`.
 fn timestamp_slug() -> String {
+    #[cfg(windows)]
+    {
+        // SAFETY: GetLocalTime returns the current local time by copy.
+        let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        local_slug([t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond])
+    }
+    #[cfg(not(windows))]
+    utc_slug()
+}
+
+#[cfg(windows)]
+fn local_slug([year, month, day, hour, minute, second]: [u16; 6]) -> String {
+    format!("{year:04}-{month:02}-{day:02}_{hour:02}-{minute:02}-{second:02}")
+}
+
+#[cfg(not(windows))]
+fn utc_slug() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -344,7 +362,7 @@ fn timestamp_slug() -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
-    format!("{y:04}{m:02}{d:02}-{hh:02}{mm:02}{ss:02}")
+    format!("{y:04}-{m:02}-{d:02}_{hh:02}-{mm:02}-{ss:02}")
 }
 
 /// The active bindings may live in the game folder, while an import always
@@ -2029,6 +2047,15 @@ mod tests {
     }
 
     #[cfg(windows)]
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_is_named_by_the_local_date_and_time() {
+        assert_eq!(local_slug([2026, 12, 31, 23, 5, 9]), "2026-12-31_23-05-09");
+        assert_eq!(local_slug([2027, 1, 1, 0, 0, 0]), "2027-01-01_00-00-00");
+        let now = timestamp_slug();
+        assert!(now.len() == 19 && now.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'-' | b'_')), "{now}");
+    }
+
     #[test]
     fn imports_and_backups_refuse_linked_roots() {
         let tmp = tempfile::tempdir().unwrap();
