@@ -30,6 +30,12 @@ pub const FG_CAMERA_PROJECTION: &str = "projection";
 /// screen's refresh, or so many a second.
 pub const FRAME_CAP_OFF: &str = "off";
 pub const FRAME_CAPS: [&str; 10] = [FRAME_CAP_OFF, "auto", "30", "60", "90", "120", "144", "165", "180", "240"];
+
+/// One of [`FRAME_CAPS`], or a whole number of the player's own: both engines take any rate from 10 to 1000.
+fn frame_cap_supported(value: &str) -> bool {
+    let own = value.parse::<u32>().is_ok_and(|rate| (10..=1000).contains(&rate) && rate.to_string() == value);
+    own || FRAME_CAPS.contains(&value)
+}
 /// The engines of the DLSS INT8 package's frame generation, in the words `LARP_DLSS_INT8_FG_ENGINE` takes.
 pub const FG_ENGINE_DLSS: &str = "dlss";
 pub const FG_ENGINE_XESS: &str = "xess";
@@ -196,6 +202,9 @@ pub struct LaunchOptions {
     /// opt-in default. Missing in 0.6.0 files: checked once by [`review_ds_speaker`].
     #[serde(default)]
     pub ds_speaker_reviewed: bool,
+    /// Voices of phone calls on the DualSense's speaker too, with `ds_speaker` "all" (`LARP_DS_PHONE_CALLS=1`, native). Opt-in.
+    #[serde(default)]
+    pub ds_phone_calls: bool,
     pub ds_ps5_feel: String,
     pub ds_haptics_gain_db: Option<i32>,
     pub ds_speaker_gain_db: Option<i32>,
@@ -214,13 +223,16 @@ pub struct LaunchOptions {
     pub optiscaler_xefg_multiplier: u32,
     /// [`FG_CAMERA_REAL`] or [`FG_CAMERA_PROJECTION`]. Missing in files from before 0.7.0: real.
     pub fg_camera: String,
-    /// One of [`FRAME_CAPS`]. Missing in files from before 0.8.2-rc5: off.
+    /// One of [`FRAME_CAPS`], or a whole number from 10 to 1000. Missing in files from before 0.8.2-rc5: off.
     pub frame_cap: String,
     /// The Debug tab's text ([`crate::debug_vars`]), one variable to a line.
     pub debug_vars: String,
-    /// Updates may also be the dev and release-candidate builds of [`crate::updater::DEV_REPO`]. On by default,
-    /// also for files from before the option. Off: that repository is not asked at all.
+    /// Updates may also be the dev and release-candidate builds of [`crate::updater::DEV_REPO`]. Opt-in. Off: no
+    /// update is offered from that repository, and only the version menu lists its builds.
     pub allow_dev_updates: bool,
+    /// Missing in older files, which had it on by default: those are switched off once by [`review_dev_updates`].
+    #[serde(default)]
+    pub dev_updates_reviewed: bool,
 }
 
 fn deserialize_mip_bias<'de, D: serde::Deserializer<'de>>(input: D) -> Result<String, D::Error> {
@@ -371,6 +383,7 @@ impl Default for LaunchOptions {
             ds_haptics: true,
             ds_speaker: "off".into(),
             ds_speaker_reviewed: true,
+            ds_phone_calls: false,
             ds_ps5_feel: "auto".into(),
             ds_haptics_gain_db: None,
             ds_speaker_gain_db: None,
@@ -385,7 +398,8 @@ impl Default for LaunchOptions {
             fg_camera: FG_CAMERA_REAL.into(),
             frame_cap: FRAME_CAP_OFF.into(),
             debug_vars: String::new(),
-            allow_dev_updates: true,
+            allow_dev_updates: false,
+            dev_updates_reviewed: true,
         }
     }
 }
@@ -598,6 +612,15 @@ impl Config {
                     }
                     dirty = true;
                 }
+                if !config.launch.dev_updates_reviewed {
+                    if review_dev_updates(&mut config.launch) {
+                        eprintln!(
+                            "launcher: dev updates turned off: older profiles saved them on by default; they are \
+                             now opt-in and can be turned back on in Settings"
+                        );
+                    }
+                    dirty = true;
+                }
                 if !config.launch.console_reviewed {
                     if review_console(&mut config.launch, crate::settings::detected_vram()) {
                         eprintln!(
@@ -765,7 +788,7 @@ impl Config {
         if !fg_camera_supported(&launch.fg_camera) {
             launch.fg_camera = defaults.fg_camera;
         }
-        if !FRAME_CAPS.contains(&launch.frame_cap.as_str()) {
+        if !frame_cap_supported(&launch.frame_cap) {
             launch.frame_cap = defaults.frame_cap;
         }
         if !TROPHY_SIZES.contains(&launch.trophy_size.as_str()) {
@@ -830,7 +853,7 @@ impl Config {
             "Choose a supported CPU profile"
         );
         ensure!(fg_camera_supported(&options.fg_camera), "Choose a supported Frame Generation camera");
-        ensure!(FRAME_CAPS.contains(&options.frame_cap.as_str()), "Choose a supported total FPS cap");
+        ensure!(frame_cap_supported(&options.frame_cap), "Choose a supported total FPS cap");
         ensure!(pad_chord(&options.pad_menu_chord).is_some(), "Choose controller buttons for the menu combination");
         ensure!(
             TROPHY_SIZES.contains(&options.trophy_size.as_str())
@@ -1256,6 +1279,15 @@ fn review_steady_light(launch: &mut LaunchOptions) -> bool {
     changed
 }
 
+/// Dev updates were on by default up to 1.0.1-rc2, and saved so for everybody. Switch them off once on upgrade;
+/// a later choice to turn them back on is kept.
+fn review_dev_updates(launch: &mut LaunchOptions) -> bool {
+    launch.dev_updates_reviewed = true;
+    let changed = launch.allow_dev_updates;
+    launch.allow_dev_updates = false;
+    changed
+}
+
 /// The console a new profile starts on: Series X from 12 GB cards, as larp-more-better does
 /// (it starts there on every card), Series S below, where its smaller texture pool fits.
 fn default_console() -> &'static str {
@@ -1550,14 +1582,16 @@ mod tests {
         // An older file has no frameCap.
         let mut config: Config = serde_json::from_str(r#"{"launch":{"useMfgUnlocker":true}}"#).unwrap();
         assert_eq!(config.launch.frame_cap, FRAME_CAP_OFF);
-        for cap in FRAME_CAPS {
+        for cap in FRAME_CAPS.into_iter().chain(["10", "33", "35", "50", "115", "1000"]) {
             config.launch.frame_cap = cap.into();
             config.validate().unwrap();
             let saved = serde_json::to_string(&config).unwrap();
             assert_eq!(serde_json::from_str::<Config>(&saved).unwrap().launch.frame_cap, cap, "{saved}");
         }
-        config.launch.frame_cap = "5".into();
-        assert_eq!(config.validate().unwrap_err().to_string(), "Choose a supported total FPS cap");
+        for no in ["5", "9", "1001", "33.5", "033", "+33", " 33", "-35", "fast", ""] {
+            config.launch.frame_cap = no.into();
+            assert_eq!(config.validate().unwrap_err().to_string(), "Choose a supported total FPS cap", "{no:?}");
+        }
     }
 
     #[test]
@@ -1677,6 +1711,18 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
         assert!(reloaded.launch.ds_speaker_reviewed);
         assert_eq!(reloaded.launch.ds_speaker, "police");
+    }
+
+    #[test]
+    fn phone_calls_on_the_controller_are_opt_in_for_saved_profiles_too() {
+        assert!(!LaunchOptions::default().ds_phone_calls);
+        // Everything on the speaker, saved before there was a switch for the calls.
+        let mut config: Config =
+            serde_json::from_str(r#"{"launch":{"dsSpeaker":"all","dsSpeakerReviewed":true}}"#).unwrap();
+        assert_eq!((config.launch.ds_speaker.as_str(), config.launch.ds_phone_calls), ("all", false));
+        config.launch.ds_phone_calls = true;
+        let reloaded: Config = serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+        assert!(reloaded.launch.ds_phone_calls);
     }
 
     #[test]
@@ -1958,8 +2004,8 @@ mod tests {
     }
 
     #[test]
-    fn dev_updates_default_on_and_round_trip() {
-        assert!(Config::default().launch.allow_dev_updates);
+    fn dev_updates_default_off_and_round_trip() {
+        assert!(!Config::default().launch.allow_dev_updates);
         // Files from before the option, and from the old fork, whose switch does not carry over.
         for old in [
             r#"{}"#,
@@ -1967,7 +2013,7 @@ mod tests {
             r#"{"launch":{"includeMarcUpdates":false}}"#,
             r#"{"includeMarcUpdates":false,"launch":{"vsync":true}}"#,
         ] {
-            assert!(Config::parse_saved(old.as_bytes()).unwrap().launch.allow_dev_updates, "{old}");
+            assert!(!Config::parse_saved(old.as_bytes()).unwrap().launch.allow_dev_updates, "{old}");
         }
         // Switched off stays off.
         let off = br#"{"launch":{"allowDevUpdates":false}}"#;
@@ -1979,6 +2025,28 @@ mod tests {
             assert!(json.contains(&format!(r#""allowDevUpdates":{allow}"#)), "{json}");
             assert_eq!(Config::parse_saved(json.as_bytes()).unwrap(), config);
         }
+    }
+
+    #[test]
+    fn dev_updates_reset_to_opt_in_once_and_keep_a_later_opt_in() {
+        let dir = tempfile::tempdir().unwrap();
+        // The old default, as every launcher saved it.
+        fs::write(dir.path().join("launcher-config.json"), r#"{"launch":{"allowDevUpdates":true}}"#).unwrap();
+        let mut config = Config::load(dir.path()).unwrap();
+        assert!(!config.launch.allow_dev_updates && config.launch.dev_updates_reviewed);
+        // Saved at once, for the updater reads the file.
+        let saved = Config::parse_saved(&fs::read(dir.path().join("launcher-config.json")).unwrap()).unwrap();
+        assert!(!saved.launch.allow_dev_updates && saved.launch.dev_updates_reviewed);
+        // Turned on by the player: it stays, start after start.
+        config.launch.allow_dev_updates = true;
+        config.save(dir.path()).unwrap();
+        for _ in 0..2 {
+            assert!(Config::load(dir.path()).unwrap().launch.allow_dev_updates);
+        }
+        // A file that had it off is only marked.
+        let mut off = Config::parse_saved(br#"{"launch":{"allowDevUpdates":false}}"#).unwrap();
+        assert!(!review_dev_updates(&mut off.launch));
+        assert!(!off.launch.allow_dev_updates && off.launch.dev_updates_reviewed);
     }
 
     #[test]

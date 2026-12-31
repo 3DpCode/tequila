@@ -149,6 +149,7 @@ import { createTrophiesPage } from './trophies/trophies'
 import { createSettingsSearch, SETTING_ROWS } from './settings-search'
 import './debug-tab.css'
 import { createDebugTab } from './debug-tab'
+import { createVersionMenu, versionMenuHtml } from './version-menu'
 
 type Config = Omit<BaseConfig, 'launch'> & { launch: LaunchOptions }
 type Bootstrap = Omit<BaseBootstrap, 'config' | 'defaultLaunch'> & { config: Config; defaultLaunch: LaunchOptions }
@@ -240,6 +241,14 @@ let releasesList: ReleaseEntry[] | null = null
 let releasesLoading = false
 let releasesError = ''
 let selectedReleaseTag = ''
+const versionMenu = createVersionMenu({
+  installed: () => boot?.appVersion || packageVersion,
+  // (The header is there before the settings.)
+  allowDevUpdates: () => config?.launch.allowDevUpdates ?? false,
+  locked: () => updateInstalling,
+  pick: entry => void switchRelease(entry, true),
+  showAll: () => void showAllVersions(),
+})
 let autoPlayTriggered = false
 let customResOpen = false
 let customResDraftW: string | null = null
@@ -560,6 +569,9 @@ function getFieldDimState(key: string): DimState {
   // (First: with the native engine nothing else brings such a row to life.)
   if (config.launch.engine === 'native' && nativeNotes[key]) return { disabled: true, offHint: nativeNotes[key] }
   if (config.launch.engine !== 'native' && nativeOnlyFields.includes(key)) return { disabled: true, offHint: 'Only with the native engine.' }
+  if (key === 'dsPhoneCalls' && config.launch.dsSpeaker !== 'all') {
+    return { disabled: true, offHint: 'Set DualSense Speaker to All on first.' }
+  }
 
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')
@@ -901,6 +913,36 @@ function dismissDevModeTip(): void {
     // No storage: see above.
   }
   renderDevModeTip()
+}
+
+const SMT_TIP_KEY = 'tequila.smtTipDismissed'
+/** Kept here too, for where nothing can be stored. */
+let smtTipDismissed = false
+try {
+  smtTipDismissed = localStorage.getItem(SMT_TIP_KEY) === '1'
+} catch {
+  // No storage: a dismissal lasts for this session only.
+}
+
+/** For a Ryzen X3D that shows one thread to a core. Some players want it so: once dismissed it stays away. */
+function renderSmtTip(): void {
+  const host = el('smt-tip')
+  if (!host) return
+  const threads = hardware?.smtTip
+  host.hidden = smtTipDismissed || !threads || (tab !== 'Play' && tab !== 'Setup')
+  if (host.hidden || !threads) return
+  // Anew each time: the language may have changed on the Settings page.
+  host.innerHTML = `<div class="notice-body"><strong>SMT may be disabled</strong><span>${esc(t('Windows reports {0} cores and {1} logical processors. If you experience stuttering, check SMT and motherboard gaming presets such as X3D Turbo Mode in your BIOS.', threads.cores, threads.logical))}</span><div class="notice-actions"><button type="button" class="btn sm" data-action="dismiss-smt-tip"><span>Dismiss</span></button></div></div>`
+}
+
+function dismissSmtTip(): void {
+  smtTipDismissed = true
+  try {
+    localStorage.setItem(SMT_TIP_KEY, '1')
+  } catch {
+    // No storage: see above.
+  }
+  renderSmtTip()
 }
 
 /** The player may have switched it on while the launcher was not in front. */
@@ -2672,6 +2714,18 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
       dim.disabled,
     )
     if (field.key === 'console') controlHtml = `<div class="console-pair">${controlHtml}${renderPs5ProPills()}</div>`
+    if (field.key === 'frameCap') {
+      // A number of the player's own, beside the usual ones.
+      const own = field.choices.some(([v]) => v === val) ? '' : String(val)
+      controlHtml = `
+        <div class="resolution-control-stack">
+          ${controlHtml}
+          <div class="custom-res-inline">
+            <input id="${id}" class="input custom-res-input" type="number" data-option="frameCap" value="${esc(own)}"
+              min="10" max="1000" step="1" placeholder="10–1000" aria-label="${esc(field.label)}"${dim.disabled ? ' disabled' : ''}>
+          </div>
+        </div>`
+    }
   } else if (field.control === 'select' && field.choices) {
     cellClass += ' wide'
     controlHtml = `
@@ -3854,12 +3908,30 @@ function renderVersionRollbackSection(): string {
       </div>`
 }
 
+/** From the version menu, which has only the newest ones, to the section with every release. */
+async function showAllVersions(): Promise<void> {
+  capturingBind = null
+  search = ''
+  const box = el<HTMLInputElement>('setting-search')
+  if (box) box.value = ''
+  settingsTab = 'game'
+  if (tab === 'Settings') drawSettingsTabContent()
+  else selectTab('Settings')
+  const show = () => el('version-rollback-section')?.scrollIntoView({ block: 'center' })
+  show()
+  if (!releasesList) await runAction('load-releases')
+  if (tab !== 'Settings' || settingsTab !== 'game') return
+  show()
+  const section = el('version-rollback-section')
+  section?.querySelector<HTMLElement>('select, button')?.focus({ preventScroll: true })
+}
+
 function askBeforeVersionSwitch(entry: ReleaseEntry): Promise<boolean> {
   const dialog = document.createElement('dialog')
   dialog.className = 'ask-dialog'
   dialog.tabIndex = -1
   dialog.setAttribute('aria-labelledby', 'rollback-title')
-  dialog.setAttribute('aria-describedby', 'rollback-body')
+  dialog.setAttribute('aria-describedby', entry.candidate ? 'rollback-body rollback-experimental' : 'rollback-body')
   dialog.innerHTML = `
     <h2 id="rollback-title" data-no-i18n>${esc(t('Switch to TEQUILA v{0}?', entry.version))}</h2>
     <p id="rollback-body" data-no-i18n>${esc(
@@ -3869,6 +3941,7 @@ function askBeforeVersionSwitch(entry: ReleaseEntry): Promise<boolean> {
         entry.source,
       ),
     )}</p>
+    ${entry.candidate ? `<p id="rollback-experimental" class="ask-experimental" data-no-i18n>${esc(t('This is an experimental test version, not a finished release. It can have bugs or crash.'))}</p>` : ''}
     <div class="ask-buttons">
       <button type="button" class="btn ghost" data-answer="cancel">Cancel</button>
       <button type="button" class="btn primary" data-answer="confirm">Switch &amp; Restart</button>
@@ -5629,6 +5702,9 @@ function handleLaunchInput(target: HTMLInputElement | HTMLSelectElement, key: ke
       setNotice('Choose stable, auto-soft, auto, off or a finite numeric offset.', true)
       return
     }
+  } else if (key === 'frameCap') {
+    // (Words and numbers are both text there. An emptied field is no cap.)
+    value = target.value === '' ? 'off' : String(Number(target.value))
   } else if (target instanceof HTMLInputElement) {
     if (target.type === 'checkbox') value = field?.words ? field.words[target.checked ? 1 : 0] : target.checked
     else if (target.type === 'number') value = target.value === '' ? null : target.valueAsNumber
@@ -6571,6 +6647,7 @@ function selectTab(next: Tab, focus = false): void {
     if (notice && !notice.error) setNotice()
     renderPane()
     renderDevModeTip()
+    renderSmtTip()
     const canvas = el('canvas')
     if (canvas) canvas.scrollTop = 0
     if (tab === 'Settings' || tab === 'Play') void refreshSettings()
@@ -6612,6 +6689,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'dismiss-devmode-tip':
       dismissDevModeTip()
+      break
+    case 'dismiss-smt-tip':
+      dismissSmtTip()
       break
     case 'clear-shaders-ask':
       askClearShaders()
@@ -7158,40 +7238,46 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     }
     case 'switch-release': {
-      if (updateInstalling) break
-      if (isBusyProcess()) {
-        setNotice('Stop TEQUILA before switching versions.', true)
-        break
-      }
-      if (runtimeBusy) {
-        setNotice('Wait for runtime installation to finish before switching versions.', true)
-        break
-      }
       const entry = releasesList?.find(r => r.tag === selectedReleaseTag) ?? releasesList?.[0]
-      if (!entry || entry.isCurrent) break
-      if (!(await askBeforeVersionSwitch(entry))) break
-      closeReleaseNotes()
-      updateInstalling = true
-      updateDismissed = false
-      updateProgress = { stage: 'checking', message: `Switching to TEQUILA v${entry.version}…`, bytes: 0, total: null }
-      updateChrome()
-      try {
-        await configQueue
-        await invoke<UpdateInfo>('install_release', {
-          larpExe: config.paths.larpExe,
-          tag: entry.tag,
-          assetUrl: entry.assetUrl,
-          checksumsUrl: entry.checksumsUrl,
-        })
-      } catch (error) {
-        updateInstalling = false
-        updateProgress = undefined
-        setNotice(error, true)
-        updateChrome()
-        if (tab === 'Settings' && settingsTab === 'game') drawSettingsTabContent()
-      }
+      if (entry) await switchRelease(entry, false)
       break
     }
+  }
+}
+
+/** Installs a listed release after a question. `fromMenu`: picked in the version menu, which offers dev builds to all. */
+async function switchRelease(entry: ReleaseEntry, fromMenu: boolean): Promise<void> {
+  if (updateInstalling) return
+  if (isBusyProcess()) {
+    setNotice('Stop TEQUILA before switching versions.', true)
+    return
+  }
+  if (runtimeBusy) {
+    setNotice('Wait for runtime installation to finish before switching versions.', true)
+    return
+  }
+  if (entry.isCurrent) return
+  if (!(await askBeforeVersionSwitch(entry))) return
+  closeReleaseNotes()
+  updateInstalling = true
+  updateDismissed = false
+  updateProgress = { stage: 'checking', message: `Switching to TEQUILA v${entry.version}…`, bytes: 0, total: null }
+  updateChrome()
+  try {
+    await configQueue
+    await invoke<UpdateInfo>('install_release', {
+      larpExe: config.paths.larpExe,
+      tag: entry.tag,
+      assetUrl: entry.assetUrl,
+      checksumsUrl: entry.checksumsUrl,
+      fromMenu,
+    })
+  } catch (error) {
+    updateInstalling = false
+    updateProgress = undefined
+    setNotice(error, true)
+    updateChrome()
+    if (tab === 'Settings' && settingsTab === 'game') drawSettingsTabContent()
   }
 }
 
@@ -7217,6 +7303,8 @@ function drawUpdateUi(): void {
       railBtn.title = `TEQUILA v${version} — click to check for updates`
     }
   }
+
+  versionMenu.draw()
 
   const banner = el('update-banner')
   const show = updateInstalling || (Boolean(updateInfo?.updateAvailable) && !updateDismissed)
@@ -7296,6 +7384,8 @@ async function checkForUpdates(manual: boolean): Promise<void> {
     const info = await invoke<UpdateInfo>('check_update')
     if (updateOutdated) return
     updateInfo = info
+    // An update tells of a release candidate only with "Allow dev updates" on. Without it the version menu does.
+    if (!config.launch.allowDevUpdates) void versionMenu.look()
     if (info.updateAvailable) {
       updateDismissed = false
     } else if (manual) {
@@ -7516,6 +7606,7 @@ function wireEvents(): void {
     if (target.dataset.language !== undefined) {
       void setLanguage(target.value).then(() => {
         shareLanguage()
+        versionMenu.draw()
         marketPage.languageChanged()
         // The page has a line of its own in some languages.
         if (tab === 'Mods') renderPane()
@@ -8005,6 +8096,7 @@ function mountShell(): void {
           <button type="button" class="top-ver-btn" id="rail-update-btn" data-action="check-update" title="Check for TEQUILA updates">
             <span class="rail-update-ver">v${esc(boot?.appVersion || packageVersion)}</span>
           </button>
+          ${versionMenuHtml}
           <div class="win-controls" aria-label="Window controls">
             <button type="button" class="win-btn" data-action="win-min" title="Minimize" aria-label="Minimize window">${icons.winMin}</button>
             <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="Maximize" aria-label="Maximize window">${icons.winMax}</button>
@@ -8062,6 +8154,7 @@ function mountShell(): void {
             <div class="update-banner" id="update-banner" role="region" aria-label="TEQUILA update" hidden></div>
             <div class="notice" id="notice" role="status" hidden></div>
             <div class="notice" id="devmode-tip" role="status" hidden></div>
+            <div class="notice" id="smt-tip" role="status" hidden></div>
             <div id="pane" role="tabpanel"></div>
           </div>
         </main>
@@ -8099,6 +8192,7 @@ async function askHardware(): Promise<void> {
     return
   }
   renderDevModeTip()
+  renderSmtTip()
   if (tab === 'Play') {
     updateFactsBar()
     updateQuickGraphics()
@@ -8126,6 +8220,7 @@ async function main(): Promise<void> {
   // picture, and everything below gets ready behind it.
   const frameEl = el('app-frame')
   if (frameEl) playSignatureSplash(frameEl, tequilaLogoUrl, cinemaStageUrl)
+  versionMenu.mount()
   watchHeader()
   const [started, running, benchmark] = await Promise.all([
     invoke<Bootstrap>('bootstrap'),

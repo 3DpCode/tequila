@@ -108,6 +108,7 @@ export const nativeOnlyFields: string[] = [
   'memoryGovernor',
   'sharper_textures',
   'padMenu',
+  'dsPhoneCalls',
   'smoothTurns',
   'fgFillGaps',
   // Upscaling / DLSS / FSR / Neural Rendering (Native)
@@ -302,7 +303,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'frameCap',
     label: 'Total FPS Cap',
-    description: 'Highest number of frames shown per second, generated ones included. With 60 and 2× Frame Generation the game draws 30; where nothing is generated, as on the map, it draws up to 60. Auto stays just below your screen\'s refresh rate, for G-SYNC and FreeSync. The frame rate setting above still limits the game\'s own frames: with RivaTuner or another limiter, pick 240 there and leave this off. From the next start.',
+    description: 'Highest number of frames shown per second, generated ones included. With 60 and 2× Frame Generation the game draws 30; where nothing is generated, as on the map, it draws up to 60. Auto stays just below your screen\'s refresh rate, for G-SYNC and FreeSync. The frame rate setting above still limits the game\'s own frames: with RivaTuner or another limiter, pick 240 there and leave this off. The field takes any whole number from 10 to 1000. From the next start.',
     control: 'segmented',
     choices: [['off', 'Off'], ['auto', 'Auto'], ['30', '30'], ['60', '60'], ['90', '90'], ['120', '120'], ['144', '144'], ['165', '165'], ['180', '180'], ['240', '240']],
   },
@@ -434,8 +435,14 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [
       ['off', 'All off'],
       ['police', 'Only police radio'],
-      ['all', 'All on (radio, phone calls, menu sounds)'],
+      ['all', 'All on (radio, menu sounds)'],
     ],
+  },
+  {
+    key: 'dsPhoneCalls',
+    label: 'Phone Calls on Controller',
+    description: 'Off by default: voices of phone calls play on your main output with the rest of the game. Turn it on to hear them from the controller\'s own speaker instead. Needs DualSense Speaker set to All on.',
+    control: 'toggle',
   },
   {
     key: 'dsPs5Feel',
@@ -507,7 +514,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'allowDevUpdates',
     label: 'Allow dev updates',
-    description: 'On by default. Also offers pre-release and release-candidate test builds from Ememas07/tequila, which can be less stable. Official releases from recompdev/tequila always come first.',
+    description: 'Off by default. Also offers pre-release and release-candidate test builds from Ememas07/tequila, which can be less stable. Official releases from recompdev/tequila always come first.',
     control: 'toggle',
   },
   {
@@ -582,9 +589,9 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'rrPreset',
     label: 'DLSS Ray Reconstruction Preset',
-    description: 'Applies when Ray Reconstruction is on. Auto keeps your in-game choice. With no override, DLSS uses E and requests F for Performance and Ultra Performance where supported.',
+    description: 'Applies when Ray Reconstruction is on. Auto keeps your in-game choice. With no override, DLSS uses preset D.',
     control: 'select',
-    choices: [['default', 'Auto (E · Perf: F)'], ...pairChoices('F', 'E', 'D')],
+    choices: [['default', 'Auto (D)'], ...pairChoices('F', 'E', 'D')],
   },
   {
     key: 'dlssInt8',
@@ -920,6 +927,7 @@ export const dualsenseFields: string[] = [
   'dsHaptics',
   'dsHapticsGainDb',
   'dsSpeaker',
+  'dsPhoneCalls',
   'dsSpeakerGainDb',
   'dsPs5Feel',
   'dsHapticsLog',
@@ -1161,7 +1169,7 @@ export const friendlyDescriptions: Record<string, string> = {
   aspect_ratio: 'Native renderer INI aspect ratio for 2560x1440 (e.g. 21:9 gives 3440x1440). Applies on next launch. The Aspect ratio selector above updates Resolution for both engines.',
   supersampling: 'Renders larger than Resolution and downsamples to fit. Up to 3840x2160 (2560x1440 on Series S). Requires Native; applies on next launch.',
   dlss_preset: 'Native INI override for the DLSS Super Resolution model (K/J/M/L). Changes apply immediately.',
-  rr_preset: 'Native INI override for the Ray Reconstruction model (D/E/F). Auto uses E, or F in Performance modes where supported.',
+  rr_preset: 'Native INI override for the Ray Reconstruction model (D/E/F). Auto uses preset D.',
   mip_bias: 'Native INI texture LOD bias. Below 0 sharpens textures (may shimmer). Stable tracks the upscaler render scale safely. Applies on next launch.',
   skip_intro: 'Native INI intro video setting. On skips videos before the menu; All skips the menu background movies too.',
   nr_passes: 'Runs DLSS 5 Neural Rendering on its own output up to 10 times. Each pass adds GPU time and VRAM usage; changing reloads the model.',

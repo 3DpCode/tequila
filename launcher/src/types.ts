@@ -106,6 +106,7 @@ export interface LaunchOptions {
   xboxTriggers: boolean
   dsHaptics: boolean
   dsSpeaker: 'off' | 'police' | 'all'
+  dsPhoneCalls: boolean
   dsPs5Feel: string
   dsHapticsGainDb: number | null
   dsSpeakerGainDb: number | null
@@ -208,6 +209,9 @@ export interface ReleaseEntry {
   checksumsUrl: string
   source: string
   isCurrent: boolean
+  isNewer: boolean
+  /** A release candidate, by its tag. */
+  candidate: boolean
 }
 
 export interface LaunchCommandPreview {
@@ -272,6 +276,7 @@ export interface Hardware {
   logicalCores: number
   os: string
   developerModeTip: boolean
+  smtTip: { cores: number; logical: number } | null
   cpu: { name: string | null; hybrid: boolean | null; x3d: boolean; logicalCores: number }
   cpuAuto: { profile: string | null; values: CpuProfileValues; reason: string }
   cpuProfiles: CpuProfile[]

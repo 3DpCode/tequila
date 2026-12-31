@@ -694,6 +694,7 @@ const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_HAPTICS_LOG",
     "LARP_DS_SPEAKER",
     "LARP_DS_SPEAKER_GAIN_DB",
+    "LARP_DS_PHONE_CALLS",
     "LARP_DS_POLICE_RADIO",
     "LARP_DS_PS5_FEEL",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -1417,6 +1418,10 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
             _ => "0",
         },
     );
+    // (Native alone knows it; without it the voices stay on the main output.)
+    if launch.ds_phone_calls && launch.ds_speaker == "all" && native::chosen(config) {
+        child.env("LARP_DS_PHONE_CALLS", "1");
+    }
     if matches!(launch.ds_ps5_feel.as_str(), "on" | "off") {
         child.env("LARP_DS_PS5_FEEL", &launch.ds_ps5_feel);
     }
@@ -4540,6 +4545,45 @@ mod tests {
         for (choice, says) in [("all", "1"), ("police", "police"), ("off", "0")] {
             config.launch.ds_speaker = choice.into();
             assert_eq!(speaker_env(&config).as_deref(), Some(says));
+        }
+    }
+
+    #[test]
+    fn phone_calls_go_to_the_controller_only_when_switched_on() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        shader_fixture(&root);
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        assert!(is_managed_larp_env("LARP_DS_PHONE_CALLS"));
+        for (engine, speaker, calls, says) in [
+            (config::ENGINE_NATIVE, "all", false, None),
+            (config::ENGINE_NATIVE, "all", true, Some("1")),
+            (config::ENGINE_NATIVE, "police", true, None),
+            (config::ENGINE_NATIVE, "off", true, None),
+            ("classic", "all", true, None),
+        ] {
+            config.launch.engine = engine.into();
+            config.launch.ds_speaker = speaker.into();
+            config.launch.ds_phone_calls = calls;
+            let child = prepare_command(&config, &root, Kind::Play).unwrap();
+            let value = |name: &str| {
+                child.get_envs().find(|(k, _)| k.eq_ignore_ascii_case(name)).and_then(|(_, v)| v.map(|v| v.to_string_lossy().into_owned()))
+            };
+            assert_eq!(value("LARP_DS_PHONE_CALLS").as_deref(), says, "{engine} {speaker} {calls}");
+            // The speaker's own choice is the same with and without the calls.
+            assert_eq!(value("LARP_DS_SPEAKER").as_deref(), Some(match speaker { "all" => "1", "police" => "police", _ => "0" }));
         }
     }
 

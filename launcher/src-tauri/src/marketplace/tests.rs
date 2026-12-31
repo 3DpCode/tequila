@@ -194,7 +194,7 @@ impl Bench {
             sources: Sources {
                 path: tmp.path().join("marketplace-sources.json"),
                 cache: Cache::new(tmp.path().join("marketplace-cache")),
-                regional: String::new(),
+                regional: Vec::new(),
                 in_region: false,
             },
             places: Places {
@@ -1220,19 +1220,102 @@ fn add_presets_adds_skips_duplicates_and_keeps_going_on_error() {
 }
 
 #[test]
-fn the_regional_source_is_one_for_chinese_alone() {
+fn the_regional_sources_are_for_chinese_alone() {
     assert!(["zh-CN", "zh-TW"].into_iter().all(in_chinese));
     assert!(!["", "auto", "zh", "en", "ja", "ko", "vi", "pt-BR"].into_iter().any(in_chinese));
-    let url = source_url(&sources::regional_source_url()).unwrap();
-    assert_eq!((url.scheme(), url.path().ends_with("/mods.json")), ("https", true));
-    assert!(!sources::default_source_urls().contains(&url.to_string()));
+    let own = sources::regional_sources();
+    let paths = ["/mods.json", "/mods/catalog.json"];
+    assert_eq!(own.len(), paths.len());
+    for (own, path) in own.iter().zip(paths) {
+        let url = source_url(&own.url).unwrap();
+        assert_eq!((url.scheme(), url.path().ends_with(path)), ("https", true));
+        assert!(!sources::default_source_urls().contains(&url.to_string()));
+    }
+    assert_ne!(own[0].name, own[1].name);
 }
 
 /// A launcher in Chinese or not, with the server's catalog as the regional one.
 fn in_language(bench: &Bench, server: &Server, chinese: bool) -> Sources {
-    let sources = Sources { regional: server.at("/r.json"), in_region: chinese, ..bench.sources.clone() };
+    in_language_with(bench, vec![regional(server, "/r.json", sources::REGIONAL_NAME)], chinese)
+}
+
+fn regional(server: &Server, path: &str, name: &'static str) -> sources::Regional {
+    sources::Regional { url: server.at(path), name }
+}
+
+fn in_language_with(bench: &Bench, regional: Vec<sources::Regional>, chinese: bool) -> Sources {
+    let sources = Sources { regional, in_region: chinese, ..bench.sources.clone() };
     sources.offer_regional().unwrap();
     sources
+}
+
+#[test]
+fn a_second_regional_source_comes_to_those_who_have_the_first_or_removed_it() {
+    let page = r#"<link rel="alternate" type="application/json" href="/s.json"><main></main>"#;
+    let server = Server::start(&[("/r.json", json(TWO)), ("/s.json", json(TWO)), ("/", html(page))]);
+    let both = || {
+        vec![
+            regional(&server, "/r.json", sources::REGIONAL_NAME),
+            regional(&server, "/s.json", sources::SECOND_REGIONAL_NAME),
+        ]
+    };
+    let names = |own: &Sources| own.views().unwrap().into_iter().map(|own| own.config.name).collect::<Vec<_>>();
+    let (first, second) = (sources::REGIONAL_NAME, sources::SECOND_REGIONAL_NAME);
+
+    // New: both, once, and neither is asked or shown in another language.
+    let bench = Bench::new();
+    assert!(names(&in_language_with(&bench, both(), false)).is_empty());
+    assert!(!bench.sources.path.exists());
+    for chinese in [true, false, true] {
+        let now = names(&in_language_with(&bench, both(), chinese));
+        assert_eq!(now, if chinese { vec![first, second] } else { vec![] });
+    }
+    let own = in_language_with(&bench, both(), true);
+    let views = own.views().unwrap();
+    assert_ne!(views[0].config.id, views[1].config.id);
+    // One is off and the other gone, and each stays so by itself.
+    own.set_enabled(&views[0].config.id, false).unwrap();
+    own.remove(&views[1].config.id).unwrap();
+    for _ in 0..2 {
+        in_language_with(&bench, both(), false);
+        let now = in_language_with(&bench, both(), true).views().unwrap();
+        assert_eq!((now.len(), now[0].config.enabled, now[0].config.name.as_str()), (1, false, first));
+    }
+
+    // A launcher that knew the first alone: the choice about it is kept.
+    for removed in [false, true] {
+        let bench = Bench::new();
+        let before = in_language(&bench, &server, true);
+        let id = before.views().unwrap()[0].config.id.clone();
+        if removed { before.remove(&id).unwrap() } else { before.set_enabled(&id, false).unwrap() }
+        let now = in_language_with(&bench, both(), true).views().unwrap();
+        assert_eq!(now.len(), if removed { 1 } else { 2 });
+        assert!(removed || !now[0].config.enabled && now[0].config.id == id);
+        assert_eq!(now.last().unwrap().config.name, second);
+    }
+
+    // One the player added, by its address or the site's, is theirs and not doubled.
+    for path in ["/s.json", "/"] {
+        let bench = Bench::new();
+        let own = bench.add(&server.at(path));
+        for chinese in [true, false] {
+            let now = in_language_with(&bench, both(), chinese).views().unwrap();
+            assert_eq!(now.len(), if chinese { 2 } else { 1 });
+            assert_eq!(now[0].config, own.config);
+        }
+        in_language_with(&bench, both(), false).remove(&own.config.id).unwrap();
+        assert_eq!(names(&in_language_with(&bench, both(), true)), [first]);
+
+        // Added by hand after it was given: there already, or theirs out of the language.
+        let bench = Bench::new();
+        let chinese = in_language_with(&bench, both(), true);
+        let wanted = Wanted { url: server.at(path), ..Wanted::default() };
+        let http = http_for(&wanted.url).unwrap();
+        assert!(chinese.add(&http, &wanted).unwrap_err().to_string().contains("there already"));
+        in_language_with(&bench, both(), false).add(&http, &wanted).unwrap();
+        assert_eq!(in_language_with(&bench, both(), true).views().unwrap().len(), 2);
+        assert_eq!(in_language_with(&bench, both(), false).views().unwrap().len(), 1);
+    }
 }
 
 #[test]
@@ -1351,20 +1434,27 @@ fn one_the_player_added_is_theirs_in_every_language() {
 }
 
 #[test]
-#[ignore = "asks the real regional source"]
-fn the_real_regional_source_is_read() {
+#[ignore = "asks the real regional sources"]
+fn the_real_regional_sources_are_read() {
     let mut bench = Bench::new();
-    bench.sources.regional = sources::regional_source_url();
+    bench.sources.regional = sources::regional_sources();
     bench.sources.in_region = true;
     bench.sources.offer_regional().unwrap();
-    let own = bench.sources.views().unwrap().remove(0);
-    let read = bench.sync(&own, false);
-    assert_eq!((read.status, read.message), (HealthStatus::Ok, None));
-    let index = bench.sources.cache.index(&own.config.id);
-    println!("{} mods", read.count);
-    assert!(read.count > 100);
-    assert!(index.mods.iter().all(|own| own.files.iter().all(|file| file.sha256.is_some())));
-    assert!(index.mods.iter().all(|own| own.files.iter().all(|file| matches!(file.delivery, Delivery::Page { .. }))));
+    let views = bench.sources.views().unwrap();
+    assert_eq!(views.len(), 2);
+    for own in views {
+        let read = bench.sync(&own, false);
+        assert_eq!((read.status, read.message), (HealthStatus::Ok, None));
+        let index = bench.sources.cache.index(&own.config.id);
+        let direct = index.mods.iter().flat_map(|own| &own.files).filter(|file| !matches!(file.delivery, Delivery::Page { .. })).count();
+        let files = index.mods.iter().map(|own| own.files.len()).sum::<usize>();
+        println!("{}: {} mods, {files} files, {direct} direct, more: {}", own.config.name, read.count, index.next.is_some());
+        assert!(read.count > 100);
+        // The site's own address leads to the same catalog.
+        let home = source_url(&own.config.url).unwrap().join("/").unwrap();
+        let found = http_for(home.as_str()).and_then(|http| Ok(adapters::probe(&http, "home", home.as_str(), None)?));
+        println!("  by its homepage: {:?}", found.map(|found| (found.format, found.endpoint == own.config.endpoint)).map_err(|error| error.to_string()));
+    }
 }
 
 #[test]

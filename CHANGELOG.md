@@ -1,5 +1,19 @@
 # Changelog — Tequila
 
+## Unreleased
+
+- **Phone calls stay on your main output (native version):** with DualSense Speaker on "All on", voices of phone calls had begun to play on the controller (`Ememas07#121`). That is now a switch of its own, off by default, also for settings you already have: Controls > Controllers > Phone Calls on Controller. The police radio and the menu sounds play where they did.
+- **Dev updates are off by default (`Ememas07#107`, by aa-stdioh):** release candidates are offered as updates only after you turn on "Allow dev updates". Older settings are switched off once, as they had it on without being asked; a later choice of yours stays. The new arrow beside the version number lists the newest versions, marks release candidates as experimental and installs the one you pick.
+- **The Quit Game screen shows the last autosave (native version, English only, `Ememas07#108`, by SkullboyNL).**
+- **A crash when the ground under a wheel is unloaded is fixed (native version, #514, by napfkuchen1):** `0xc0000005` at `+0x26ea7a`. `LARP_WHEEL_GUARD=0` turns the guard off.
+- **Memory over long sessions on Linux (native version under Wine, #515, by BadmanMassive):** command lists give their memory back after 100 uses. Nothing changes on Windows.
+- **With two dedicated graphics cards, Windows' order decides (native version, #486, by ranyery):** before, it was the card with more memory. A card chosen in the menu still goes first.
+- **Photo Mode pictures are without Tequila's own panels (native version, #496, by ranyery).**
+- **Keyboard in the shooting range (#499, by ranyery):** with the automatic pad layout, keys keep their actions there.
+- **Launcher (by ranyery):** Total FPS Cap takes any whole number from 10 to 1000 (#495), PC Setup no longer takes MSI Afterburner alone for an overlay (#488), a notice says when SMT seems to be off on a Ryzen X3D (#503), and the Marketplace reads more lists of pages and offers a mod's archive as one download (#489, #501).
+- **A second mod source where the launcher is in Chinese:** 毛豆6中文网 is there beside Vre+ under Marketplace > Manage sources. It is put in once; switched off or removed it stays so, and one you added yourself is left alone. Its mods are on cloud drives, so they open their page. In other languages it is neither there nor asked.
+- **Texts:** the Ray Reconstruction preset "Auto" says D, which it has been since #121 (`Ememas07#122`, by albiiced), and the pause menu and trophies have better Turkish (#485, by ranyery).
+
 ## v1.0.1-rc2 (2026-12-31)
 
 A quick fix for v1.0.1-rc1. Nothing else changed.
