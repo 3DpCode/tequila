@@ -385,6 +385,7 @@ struct Asked {
     /// AMD's or Intel's, if that is who does it.
     other: Option<Other>,
     refused: Option<SrKey>,
+    sr_retries: u8,
     /// The last picture of Ray Reconstruction's.
     rebuilt: Option<Rebuilt>,
     /// Which made the picture before this one (that with the rays: `true`); none: there is nothing before the next.
@@ -1078,12 +1079,14 @@ impl Asked {
     fn poll_return(&mut self, wanted: SrKey) {
         if self.returning.as_ref().is_some_and(|(active, _)| *active != wanted) {
             self.returning = None;
+            self.sr_retries = 0;
             return;
         }
         let Some((_, rx)) = &self.returning else { return };
         match rx.try_recv() {
             Ok(SrReturn { result: Ok(mut ready), .. }) if self.feature.is_none() => {
                 self.feature = ready.feature.take();
+                self.sr_retries = 0;
                 // Force history reset on the first render with the newly created SR feature.
                 self.last = None;
                 // A toggle back to RR during creation starts a new retention interval.
@@ -1092,11 +1095,18 @@ impl Asked {
                 }
             }
             Ok(SrReturn { key, result: Err(_) }) => {
-                self.refused = Some(key);
+                if self.sr_retries == 0 {
+                    self.sr_retries = 1;
+                } else {
+                    self.refused = Some(key);
+                }
                 self.steady = 0;
             }
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => self.steady = 0,
+            Err(TryRecvError::Disconnected) => {
+                self.refused = Some(wanted);
+                self.steady = 0;
+            }
             Ok(_) => {}
         }
         self.returning = None;
@@ -2238,10 +2248,13 @@ mod tests {
         let mut asked = Asked { steady: UNWANTED, returning: Some((key, rx)), ..Asked::default() };
         asked.poll_return(key);
         assert!(asked.returning.is_some() && asked.feature.is_none());
-        drop(tx);
+        // First explicit failure allows one retry before latching refused.
+        assert!(tx.send(SrReturn { key, result: Err("transient".into()) }).is_ok());
         asked.poll_return(key);
-        assert!(asked.returning.is_none() && asked.steady == 0 && asked.refused.is_none());
+        assert_eq!((asked.refused, asked.sr_retries, asked.steady), (None, 1, 0));
+        assert!(asked.returning.is_none() && asked.feature.is_none());
 
+        // Second failure latches refused.
         let (tx, rx) = mpsc::sync_channel(1);
         asked.returning = Some((key, rx));
         assert!(tx.send(SrReturn { key, result: Err("refused".into()) }).is_ok());
@@ -2249,11 +2262,22 @@ mod tests {
         assert_eq!(asked.refused, Some(key));
         assert!(asked.returning.is_none() && asked.feature.is_none());
 
-        // Changing resolution or model drops a stale in-flight mailbox cleanly.
+        // A disconnected (panicked) worker latches refused immediately so it does not respawn infinitely.
+        let (tx, rx) = mpsc::sync_channel(1);
+        asked.refused = None;
+        asked.sr_retries = 0;
+        asked.returning = Some((key, rx));
+        drop(tx);
+        asked.poll_return(key);
+        assert_eq!((asked.refused, asked.steady), (Some(key), 0));
+        assert!(asked.returning.is_none());
+
+        // Changing resolution or model drops a stale in-flight mailbox cleanly and resets retries.
         let (_tx, rx) = mpsc::sync_channel(1);
+        asked.sr_retries = 1;
         asked.returning = Some((key, rx));
         asked.poll_return(([1920, 1080], [3840, 2160], Some(PRESET_K)));
-        assert!(asked.returning.is_none());
+        assert!(asked.returning.is_none() && asked.sr_retries == 0);
     }
 
     #[test]

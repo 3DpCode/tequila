@@ -73,9 +73,16 @@ static CLAMP_PENDING: AtomicBool = AtomicBool::new(false);
 static GLIDE: Mutex<Glide> = Mutex::new(Glide::new());
 
 pub(crate) fn sharper(value: Option<f64>) {
-    ENABLED.store(value == Some(1.0), Relaxed);
+    let on = value == Some(1.0);
+    let was = ENABLED.swap(on, Relaxed);
+    if on && !was {
+        let mut glide = GLIDE.lock().unwrap_or_else(PoisonError::into_inner);
+        glide.cap = None;
+        glide.episodes = 0;
+        glide.tight = None;
+    }
     super::at_speed::sharper(value);
-    super::finer::want(value == Some(1.0));
+    super::finer::want(on);
 }
 
 /// Immediately clamp texture distance back to 1.0x on the next frame (e.g. queue overflow or low VRAM).
@@ -153,6 +160,9 @@ impl Glide {
     }
 
     fn record_thrift(&mut self, now: Instant, target: f32) {
+        if target <= 0.0 {
+            return;
+        }
         if self.tight.is_none() {
             self.episodes = self.episodes.saturating_add(1);
             let current = self.last.map_or(target, |(was, _)| was);
@@ -399,6 +409,33 @@ mod tests {
         assert!(!ENABLED.load(Relaxed));
         sharper(Some(1.0));
         assert!(ENABLED.load(Relaxed));
+        sharper(if was { Some(1.0) } else { None });
+    }
+
+    #[test]
+    fn pressure_while_off_does_not_latch_cap_and_re_enabling_resets_backoff() {
+        let start = Instant::now();
+        let mut glide = Glide::default();
+        let plenty = Some(4 << 30);
+        // Pressure while target == 0.0 (Sharper Textures OFF) must not record an episode or lower cap.
+        assert_eq!(glide.step(start, 0.0, 1.0, Some(0)), 0.0);
+        assert_eq!((glide.cap, glide.episodes, glide.tight), (None, 0, None));
+        assert_eq!(glide.step(start + Duration::from_secs(3), 1.5, 0.0, plenty), 1.5);
+
+        // Toggle OFF -> ON clears prior backoff/cap in the live GLIDE state.
+        let was = ENABLED.load(Relaxed);
+        {
+            let mut live = GLIDE.lock().unwrap_or_else(PoisonError::into_inner);
+            live.cap = Some(0.0);
+            live.episodes = 3;
+            live.tight = Some(start);
+        }
+        sharper(Some(0.0));
+        sharper(Some(1.0));
+        {
+            let live = GLIDE.lock().unwrap_or_else(PoisonError::into_inner);
+            assert_eq!((live.cap, live.episodes, live.tight), (None, 0, None));
+        }
         sharper(if was { Some(1.0) } else { None });
     }
 

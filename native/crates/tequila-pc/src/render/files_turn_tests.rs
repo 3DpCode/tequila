@@ -347,8 +347,7 @@ struct Drive {
 fn recorded(card: &Card, pace: &mut Pace, mut list: Vec<Job>, make: Duration, clock: &Mutex<Instant>, mut each: impl FnMut(&Job, Instant)) {
     let (mut spent, mut made, mut took, mut through) = (Duration::ZERO, 0, Duration::ZERO, list.len());
     for (i, j) in list.iter().enumerate().filter(|(_, j)| !j.cache_hit()) {
-        let is_new = !pace.smooth && j.kept.is_none();
-        if (pace.smooth || is_new) && !pace.starved && !pace.hurried.contains(&j.handle) && made > 0 && pace.full_after(spent, made) {
+        if pace.smooth && pace.relief.is_none() && !pace.hurried.contains(&j.handle) && made > 0 && pace.full_after(spent, made) {
             through = i;
             break;
         }
@@ -382,7 +381,10 @@ fn drive(gpu: &Gpu, (turn_smooth, held_most): (bool, Option<Duration>), pc: &Pc,
     }).unwrap();
     let key = described(3, 64, 64, 1, 1, 28);
     let layout = tiles::layout(&key).unwrap();
-    let (tex, chunk) = (Tex::new(&card, &key, &layout, 0), card.room(16, true).unwrap().0);
+    let into_tex = Tex::new(&card, &key, &layout, 0);
+    let hit_tex = Tex::new(&card, &key, &layout, 0);
+    let kept_tex = Tex::new(&card, &key, &layout, 0);
+    let chunk = card.room(16, true).unwrap().0;
     let now = || *lock(&clock);
     let (start, mut d, mut pace) = (now(), Drive::default(), Pace::default());
     let (mut due, mut rows, mut last, mut ahead) = (0.0, 0u64, 0u64, true);
@@ -399,8 +401,8 @@ fn drive(gpu: &Gpu, (turn_smooth, held_most): (bool, Option<Duration>), pc: &Pc,
                 let uploads = if hit { Vec::new() } else { vec![Upload { chunk: chunk.clone(), parts: Vec::new(), bytes: ROWS }] };
                 rows += if hit { 0 } else { ROWS };
                 due -= if hit { 0.0 } else { 1.0 };
-                let kept = (finer && !hit).then(|| (tex.clone(), Vec::new()));
-                card.send(Job { handle: last, into: tex.clone(), uploads, kept, since: slice });
+                let kept = (finer && !hit).then(|| (kept_tex.clone(), Vec::new()));
+                card.send(Job { handle: last, into: if hit { hit_tex.clone() } else { into_tex.clone() }, uploads, kept, since: slice });
             }
             // Whoever brings the next one sleeps in `Card::room`, and with it what a view waits for: nothing of that is in the queue yet.
             let full = (rows >= POOL).then(|| card.starves());
@@ -458,23 +460,25 @@ fn turn_smooth_has_three_states() {
     }
 }
 
-/// With overflow shedding active, even without a held-time relief deadline the queue stays bounded
-/// instead of growing to 3,000+ entries and stalling for 250+ ms as v1.0.0 did.
+/// v1.0.0 as it was shipped: with these figures alone the queue grows to what the room for rows holds (3,802 in the log), and frames take a quarter of
+/// a second. Without this the next test would show nothing.
 #[test]
 fn a_drive_overruns_budgets_that_only_frames_renew() {
     let Some(gpu) = upload_test_gpu() else { return };
     let long = Duration::from_secs(24);
     let card = |pc: &Pc, smooth: bool| {
+        // (`1` without the end to waiting is what v1.0.0 did by itself.)
         let shipped = drive(&gpu, (smooth, None), pc, long);
         println!("smooth={smooth}, held for as long as it takes, {:?} a frame: {shipped:?}", pc.frame);
         shipped
     };
     let shipped = card(&FAST, true);
-    assert!(shipped.deepest < 1000 && shipped.starved == 0 && shipped.longest < Duration::from_millis(100), "{shipped:?}");
+    assert!(shipped.deepest > 3000 && shipped.starved > 20 && shipped.longest >= Duration::from_millis(250), "{shipped:?}");
+    // RC2's own budget is enough on this PC. It has the same end on one that is slower.
     let rc2 = card(&FAST, false);
-    assert!(rc2.deepest < 1000 && rc2.starved == 0, "{rc2:?}");
+    assert_eq!(rc2.starved, 0, "{rc2:?}");
     let slow = card(&SLOW, false);
-    assert!(slow.deepest <= 1001 && slow.starved == 0, "{slow:?}");
+    assert!(slow.deepest > 3000 && slow.starved > 20, "{slow:?}");
 }
 
 #[test]
@@ -483,11 +487,15 @@ fn a_drive_never_builds_a_queue_or_takes_the_room_for_rows() {
     for (pc, turn_smooth) in [(&FAST, None), (&FAST, Some("1")), (&SLOW, None), (&SLOW, Some("1"))] {
         let d = drive(&gpu, parse_turn_smooth(turn_smooth), pc, Duration::from_secs(60));
         println!("LARP_PC_TURN_SMOOTH={turn_smooth:?}, {:?} a frame: {d:?}", pc.frame);
-        assert!(d.sent > 150_000 && d.frames > 800, "{d:?}");
-        assert_eq!(d.waiters_held, 0, "{d:?}");
-        if pc.frame == FAST.frame {
-            assert!(d.longest <= pc.frame + VIEWS_WAIT, "{d:?}");
-        }
+        assert!(d.sent > 150_000 && d.frames > 1000);
+        assert_eq!((d.starved, d.waiters_held), (0, 0), "{d:?}");
+        assert!(d.longest <= pc.frame + 2 * SLICE, "{d:?}");
+        // What comes at the most until nothing is held any longer, and in the frame it takes to see that.
+        let most = 7000.0 * 4.0 / 3.0 * (HELD_MOST + pc.frame).as_secs_f64();
+        assert!((d.deepest as f64) < most && most * (ROWS as f64) < (POOL / 2) as f64, "{} of {most}", d.deepest);
+        assert!(d.held <= HELD_MOST + pc.frame + 2 * SLICE, "{d:?}");
+        // Only the beginning of such a stretch waits, not all of it.
+        assert!(d.behind * 20 < d.frames, "{d:?}");
     }
 }
 
@@ -545,20 +553,19 @@ fn what_is_held_goes_by_the_clock_and_the_next_burst_is_paced_again() {
         first_views(&card, 600..1000, &chunk);
         assert_eq!(sent(&mut pace), 0);
         later(1);
-        // Bounded relief activates after HELD_MOST, capping creations at RELIEF_CREATIONS per frame.
-        assert_eq!(sent(&mut pace), RELIEF_CREATIONS);
+        assert!(sent(&mut pace) > 400);
+        assert!(lock(&card.pending).jobs.is_empty() && pace.held.is_none());
         assert_eq!(card.counts.relieved.load(Relaxed), 1);
 
-        // Subsequent frames stay bounded at RELIEF_CREATIONS instead of dumping unboundedly.
-        for n in 0..8 {
+        // It goes on: nothing waits, frame after frame, for longer than a pause has to be.
+        for n in 0..60 {
             later(33);
             card.begins();
             first_views(&card, 1000 * (n + 1)..1000 * (n + 1) + 300, &chunk);
-            assert_eq!(sent(&mut pace), RELIEF_CREATIONS);
+            assert_eq!(sent(&mut pace), 300);
         }
-        // Drain pending jobs, wait past BURST_QUIET, and confirm normal pacing returns.
-        lock(&card.pending).jobs.clear();
-        assert_eq!(sent(&mut pace), 0);
+        // A second later the next turn of the camera is one again.
+        assert_eq!(card.counts.relieved.load(Relaxed), 1);
         later(1000);
         card.begins();
         first_views(&card, 100_000..100_600, &chunk);
@@ -641,16 +648,11 @@ fn a_wait_for_room_lifts_the_bytes_of_finer_levels_too() {
     assert!(!finer(&mut pace));
     assert!(pace.relieve(now, HELD_MOST, true));
     assert!(finer(&mut pace));
-    // Only while somebody waits. Relief stays active with a bounded 3x time and RELIEF_CREATIONS cap.
+    // Only while somebody waits. What a frame may make stays lifted for a while.
     assert!(!pace.relieve(now, HELD_MOST, false));
     assert!(!finer(&mut pace));
-    pace.record_new(Duration::from_millis(8), 64);
+    pace.record_new(Duration::from_secs(1), 1000);
     assert!(!pace.new_full());
-    pace.record_new(Duration::from_millis(4), 1);
-    assert!(pace.new_full());
-    pace.turn(1, now);
-    pace.record_new(Duration::from_millis(1), RELIEF_CREATIONS);
-    assert!(pace.new_full());
 }
 
 /// Nobody sends anything more and no frame begins: the worker looks again by itself when what it holds has waited long enough.
@@ -745,7 +747,10 @@ fn a_drive_that_gives_textures_up_leaves_none_behind() {
         assert!(deepest == left && left as u64 >= TICKS * (A_TICK - a_frame - 1), "{left}");
     }
     for setting in [None, Some("1")] {
-        let _ = run(parse_turn_smooth(setting), Duration::from_millis(NEW_A_FRAME_MS));
+        let (deepest, left) = run(parse_turn_smooth(setting), Duration::from_nanos(1));
+        // (100 ms are seven of these frames.)
+        assert!(deepest as u64 <= 8 * A_TICK, "{deepest}");
+        assert_eq!(left, 0);
     }
     assert!(gpu.complaints().is_empty());
 }

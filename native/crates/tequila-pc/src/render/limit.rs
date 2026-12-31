@@ -194,14 +194,16 @@ fn margin_of(fg: bool, tier: Tier) -> u64 {
 
 /// What a measured margin ([`Falls`]) never goes below for `room`. On a card of 4 GB or 6 GB it matches the tier's floor
 /// so the game stays below what Windows grants.
-pub(super) fn least_left(room: u64) -> u64 {
-    if room <= FOUR_ROOM {
-        margin_of(false, Tier::Four)
-    } else if room <= SIX_ROOM {
-        margin_of(false, Tier::Six)
-    } else {
-        Falls::LEAST
+fn least_left_for(room: u64, active: Tier) -> u64 {
+    match active {
+        Tier::Four if room <= FOUR_ROOM => margin_of(false, Tier::Four),
+        Tier::Six if room <= SIX_ROOM => margin_of(false, Tier::Six),
+        _ => Falls::LEAST,
     }
+}
+
+pub(super) fn least_left(room: u64) -> u64 {
+    least_left_for(room, tier())
 }
 
 /// `LARP_PC_SPACE_SPILL_UNDER_MB`: buffers go beside a small card with less than so many MiB left, whatever its memory does.
@@ -457,13 +459,13 @@ mod tests {
         const MIB: u64 = 1 << 20;
         for given in [5120, 5152, 5226] {
             let room = raised(given * MIB, Tier::Six);
-            assert!(room - least_left(room) <= given * MIB, "{given}");
-            // As Windows says it, too: the player's switch, or some of ours was put away.
-            assert_eq!(least_left(given * MIB), 512 * MIB);
+            assert!(room - least_left_for(room, Tier::Six) <= given * MIB, "{given}");
+            assert_eq!(least_left_for(given * MIB, Tier::Six), 512 * MIB);
+            assert_eq!(least_left_for(given * MIB, Tier::Other), Falls::LEAST);
         }
         // Its margin is not raised by this, nor that of any other card.
-        assert_eq!(least_left(SIX_ROOM), margin_of(false, Tier::Six));
-        assert!([5700, 6771, 7400, 8192].iter().all(|mib| least_left(mib * MIB) == Falls::LEAST));
+        assert_eq!(least_left_for(SIX_ROOM, Tier::Six), margin_of(false, Tier::Six));
+        assert!([5700, 6771, 7400, 8192].iter().all(|mib| least_left_for(mib * MIB, Tier::Six) == Falls::LEAST));
         assert_eq!(Falls::MOST, margin_of(false, Tier::Other));
     }
 
@@ -475,8 +477,9 @@ mod tests {
         for given in [3200, 3328, 3480] {
             let room = raised(given * MIB, Tier::Four);
             assert_eq!(room, FOUR_ROOM);
-            assert!(room - least_left(room) <= given * MIB, "{given}");
-            assert_eq!(least_left(given * MIB), 384 * MIB);
+            assert!(room - least_left_for(room, Tier::Four) <= given * MIB, "{given}");
+            assert_eq!(least_left_for(given * MIB, Tier::Four), 384 * MIB);
+            assert_eq!(least_left_for(given * MIB, Tier::Other), Falls::LEAST);
         }
         for mib in [3199, 2500, 0] {
             assert_eq!(raised(mib * MIB, Tier::Four), mib * MIB);

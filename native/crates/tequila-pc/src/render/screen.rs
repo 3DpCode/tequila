@@ -730,6 +730,7 @@ impl State {
         }
         done?;
         frames::given_with(more);
+        super::rr::sync_glass_rays();
         self.shown += 1;
         Ok(true)
     }

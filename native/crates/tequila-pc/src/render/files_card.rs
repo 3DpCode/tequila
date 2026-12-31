@@ -91,12 +91,10 @@ const HELD_MOST: Duration = Duration::from_millis(100);
 /// `larp_gpu::mips`). However many of them the engine asks for in a frame (`max_tex_upgrades_per_frame`), they do not all come in one.
 const FINER_A_FRAME: u64 = 48 << 20;
 /// Milliseconds of brand-new streamed texture creation (`CreatePlacedResource2`) the card gets in one frame once in-world.
-/// Scales adaptively to `max(4 ms, 12% of last frame)` on slower frames, and stays bounded (`base * 3`, max 128 creations)
-/// during relief. Set `LARP_PC_FILE_NEW_MS=0` or `off` to restore unlimited behavior.
+/// Scales adaptively to `max(4 ms, 12% of last frame)` on slower frames. Set `LARP_PC_FILE_NEW_MS=0` or `off` to restore
+/// unlimited behavior.
 const NEW_A_FRAME_MS: u64 = 4;
-/// Maximum brand-new creations allowed in one frame even while relief is active.
-const RELIEF_CREATIONS: usize = 128;
-/// Pending queue length above which speculative fine-mip promotions are dropped and texture distance clamps to 1.0x.
+/// Pending queue length above which `texture_distance` clamps back to `1.0` while in-world without dropping queued jobs.
 const OVERFLOW_PENDING: usize = 1_000;
 /// The least and the most MiB either of the two byte budgets can be set to.
 const BUDGET_MIB: (u64, u64) = (4, 256);
@@ -976,10 +974,6 @@ pub(super) struct Job {
 impl Job {
     fn cache_hit(&self) -> bool {
         self.uploads.is_empty() && self.kept.is_none()
-    }
-
-    fn is_finer_promotion(&self) -> bool {
-        self.kept.as_ref().is_some_and(|(old, _)| self.into.held < old.held)
     }
 
     fn bytes(&self) -> u64 {
@@ -1929,50 +1923,17 @@ impl Card {
         Some(adaptive_base(base, super::frames::last()))
     }
 
-    /// When pending uploads overflow [`OVERFLOW_PENDING`] or VRAM is short, clamp `texture_distance` back to `1.0`
-    /// and drop queued non-hurried fine-mip promotions whose results are not needed by retained jobs.
-    fn shed_overflow(&self) -> Vec<Job> {
+    /// When in-world and pending uploads overflow [`OVERFLOW_PENDING`] or VRAM is short,
+    /// clamp `texture_distance` back to `1.0` without dropping queued jobs (dropping a
+    /// finer promotion leaves the engine believing the level is resident).
+    fn clamp_on_overflow(&self) {
+        if !self.in_world() {
+            return;
+        }
         let short = card::short() || self.short.load(Relaxed);
-        let mut pending = lock(&self.pending);
-        if pending.jobs.len() <= OVERFLOW_PENDING && !short {
-            return Vec::new();
+        if short || lock(&self.pending).jobs.len() > OVERFLOW_PENDING {
+            crate::engine::texture_distance::clamp_to_game();
         }
-        crate::engine::texture_distance::clamp_to_game();
-        let hurried = lock(&self.hurried).clone();
-        let mut needed_handles: HashSet<u64> = hurried.into_iter().collect();
-        let mut needed_tex: HashSet<*const Tex> = HashSet::default();
-        let mut keep = vec![true; pending.jobs.len()];
-        for (i, j) in pending.jobs.iter().enumerate().rev() {
-            let required = needed_handles.contains(&j.handle) || needed_tex.contains(&Arc::as_ptr(&j.into));
-            if j.is_finer_promotion() && !required {
-                keep[i] = false;
-            } else {
-                if j.cache_hit() {
-                    needed_tex.insert(Arc::as_ptr(&j.into));
-                }
-                if let Some((old, _)) = &j.kept {
-                    needed_tex.insert(Arc::as_ptr(old));
-                }
-                if required {
-                    needed_handles.insert(j.handle);
-                }
-            }
-        }
-        if keep.iter().all(|&k| k) {
-            return Vec::new();
-        }
-        let mut dropped = Vec::new();
-        let mut kept = VecDeque::with_capacity(pending.jobs.len());
-        for (j, stay) in pending.jobs.drain(..).zip(keep) {
-            if stay {
-                kept.push_back(j);
-            } else {
-                j.into.fail_upload();
-                dropped.push(j);
-            }
-        }
-        pending.jobs = kept;
-        dropped
     }
 
     fn now(&self) -> Instant {
@@ -2443,7 +2404,7 @@ fn fill(card: &Card, list: &ID3D12GraphicsCommandList7, jobs: &mut Vec<Job>, fro
         }
         if let Some(started) = started && !job.cache_hit() {
             if !pace.hurried.contains(&job.handle)
-                && !pace.starved
+                && pace.relief.is_none()
                 && (card.frames.load(Relaxed) != pace.frame || (new_made > 0 && pace.full_after(started.elapsed(), new_made)))
             {
                 through = i;
@@ -2455,10 +2416,6 @@ fn fill(card: &Card, list: &ID3D12GraphicsCommandList7, jobs: &mut Vec<Job>, fro
             }
         }
         let is_new = !pace.smooth && job.kept.is_none() && !job.cache_hit() && job.into.allocated().is_none();
-        if is_new && !pace.hurried.contains(&job.handle) && !pace.starved && new_made > 0 && pace.full_after(new_spent, new_made) {
-            through = i;
-            break;
-        }
         let began = is_new.then(Instant::now);
         let Some(into) = job.into.there() else {
             if let Some(began) = began {
@@ -2592,24 +2549,17 @@ impl Pace {
         }
     }
 
-    /// Lets go of what has been held for `most`, or keeps somebody from laying rows out, raising the per-frame budget
-    /// to a bounded `3x` ceiling (`RELIEF_CREATIONS` max) until the burst subsides. Active starvation still bypasses pacing.
+    /// Lets go of what has been held for `most`, or keeps somebody from laying rows out, and of all that comes after it for as long as that is more than
+    /// frames may make. It goes by time and not by frames: those may take so long because of what is held. Whether it begins now.
     fn relieve(&mut self, now: Instant, most: Duration, starved: bool) -> bool {
         let since = |t: Instant| now.saturating_duration_since(t);
         self.starved = starved;
         self.relief = self.relief.filter(|&t| since(t) < BURST_QUIET);
         let goes_on = self.relief.is_some();
-        if starved
-            || self.held.is_some_and(|t| since(t) >= most)
-            || goes_on && (self.over(Duration::ZERO, 0) || self.new_made >= RELIEF_CREATIONS)
-        {
+        if starved || self.held.is_some_and(|t| since(t) >= most) || goes_on && self.over(Duration::ZERO, 0) {
             (self.relief, self.held) = (Some(now), None);
         }
-        let began = self.relief.is_some() && !goes_on;
-        if began {
-            (self.new_spent, self.new_made) = (Duration::ZERO, 0);
-        }
-        began
+        self.relief.is_some() && !goes_on
     }
 
     /// Of a look at the queue: whether something is `held` for a later frame, and whether anything that is paced is `left` in it.
@@ -2626,19 +2576,10 @@ impl Pace {
     }
 
     fn full_after(&self, elapsed: Duration, count: usize) -> bool {
-        if self.starved {
-            return false;
-        }
-        let made = self.new_made + count;
-        if self.relief.is_some() {
-            let Some(base) = self.new_budget else { return false };
-            let budget = base.saturating_mul(3);
-            return made >= RELIEF_CREATIONS || (made > 0 && self.new_spent + elapsed >= budget);
-        }
-        self.over(elapsed, count)
+        self.relief.is_none() && self.over(elapsed, count)
     }
 
-    /// Whether so much is what a normal (non-relief) frame may make, or more.
+    /// Whether so much is what a frame may make, or more.
     fn over(&self, elapsed: Duration, count: usize) -> bool {
         let made = self.new_made + count;
         (self.smooth && made >= UPLOADS_A_FRAME)
@@ -2647,16 +2588,7 @@ impl Pace {
 
     /// Number of ordinary uploads still admissible on one list in a paced frame.
     fn room(&self) -> usize {
-        if self.starved || self.new_budget.is_none() {
-            return UPLOADS_PER_LIST;
-        }
-        if self.relief.is_some() {
-            RELIEF_CREATIONS.saturating_sub(self.new_made).min(UPLOADS_PER_LIST)
-        } else if self.smooth {
-            UPLOADS_A_FRAME.saturating_sub(self.new_made).min(UPLOADS_PER_LIST)
-        } else {
-            UPLOADS_PER_LIST
-        }
+        if self.smooth && self.relief.is_none() { UPLOADS_A_FRAME.saturating_sub(self.new_made).min(UPLOADS_PER_LIST) } else { UPLOADS_PER_LIST }
     }
 
     fn record_new(&mut self, elapsed: Duration, count: usize) {
@@ -2784,9 +2716,7 @@ impl Worker {
         if card.options.trim && card.budget_bytes.load(Relaxed) != 0 {
             self.trimmed.get_or_insert_with(Instant::now);
         }
-        for dropped in card.shed_overflow() {
-            done(Done::Failed(dropped));
-        }
+        card.clamp_on_overflow();
         let mut ahead = true;
         loop {
             let mut jobs = if ahead { card.ahead(&mut self.pace) } else { Vec::new() };
@@ -4098,7 +4028,7 @@ mod tests {
     }
 
     #[test]
-    fn adaptive_base_scales_with_slow_frames_and_bounds_relief() {
+    fn adaptive_base_scales_with_slow_frames() {
         let base = Duration::from_millis(NEW_A_FRAME_MS);
         assert_eq!(adaptive_base(base, Duration::ZERO), base);
         assert_eq!(adaptive_base(base, Duration::from_millis(16)), base);
@@ -4108,18 +4038,12 @@ mod tests {
         // Clamped to FRAME_MOST (250 ms -> 30 ms) so an alt-tab stall cannot create an unbounded budget.
         assert_eq!(adaptive_base(base, Duration::from_secs(10)), Duration::from_millis(30));
 
+        // Relief lifts the per-frame budget so slow frames cannot starve the row pool.
         let now = Instant::now();
         let mut pace = Pace { new_budget: Some(base), relief: Some(now), ..Pace::default() };
         pace.turn(1, now);
-        assert!(!pace.full_after(Duration::from_millis(11), 64));
-        assert!(pace.full_after(Duration::from_millis(12), 64));
-        assert!(pace.full_after(Duration::from_millis(1), RELIEF_CREATIONS));
+        assert!(!pace.full_after(Duration::from_millis(12), 64));
         assert_eq!(pace.room(), UPLOADS_PER_LIST);
-        pace.record_new(Duration::from_millis(2), 100);
-        assert_eq!(pace.room(), 28);
-        pace.record_new(Duration::from_millis(1), 28);
-        assert!(pace.new_full());
-        assert_eq!(pace.room(), 0);
     }
 
     #[test]
@@ -4151,17 +4075,35 @@ mod tests {
     }
 
     #[test]
-    fn overflow_or_short_memory_clamps_texture_distance_and_drops_fine_mip_promotions() {
+    fn overflow_or_short_memory_clamps_texture_distance_without_dropping_jobs() {
         let Some(gpu) = upload_test_gpu() else { return };
-        let card = Card::new(&gpu.device).unwrap();
         let key = described(3, 64, 64, 1, 4, 28);
         let layout = tiles::layout(&key).unwrap();
+        let make_card = |in_world| Card::with(&gpu.device, Options { in_world_override: Some(in_world), ..Options::new() }).unwrap();
+
+        // While loading (not in-world), neither short VRAM nor overflow clamps texture_distance.
+        let loading = make_card(false);
+        let chunk = loading.room(16, true).unwrap().0;
+        let _ = crate::engine::texture_distance::take_clamped();
+        loading.short.store(true, Relaxed);
+        loading.clamp_on_overflow();
+        assert!(!crate::engine::texture_distance::take_clamped());
+        for h in 0..=OVERFLOW_PENDING as u64 {
+            let into = Tex::new(&loading, &key, &layout, 2);
+            loading.send(Job { handle: h, into, uploads: vec![Upload { chunk: chunk.clone(), parts: Vec::new(), bytes: 64 }], kept: None, since: Instant::now() });
+        }
+        loading.clamp_on_overflow();
+        assert!(!crate::engine::texture_distance::take_clamped());
+        lock(&loading.pending).jobs.clear();
+
+        // In-world: short VRAM clamps texture_distance while keeping every queued job intact.
+        let card = make_card(true);
         let chunk = card.room(16, true).unwrap().0;
         let send_job = |handle, into: Arc<Tex>, kept: Option<(Arc<Tex>, Vec<(u32, u32)>)>| {
             card.send(Job {
                 handle,
                 into,
-                uploads: vec![Upload { chunk: chunk.clone(), parts: vec![(0, Default::default())], bytes: 64 }],
+                uploads: vec![Upload { chunk: chunk.clone(), parts: Vec::new(), bytes: 64 }],
                 kept,
                 since: Instant::now(),
             });
@@ -4172,7 +4114,6 @@ mod tests {
         let downgrade = Tex::new(&card, &key, &layout, 3);
         let first_view = Tex::new(&card, &key, &layout, 2);
 
-        // Under short VRAM, fine-mip promotion drops while first view, downgrade, and hurried promotion stay.
         send_job(1, first_view, None);
         send_job(2, fine.clone(), Some((coarse.clone(), Vec::new())));
         send_job(3, downgrade, Some((coarse.clone(), Vec::new())));
@@ -4180,16 +4121,15 @@ mod tests {
         let _hurry = card.hurry(4);
         let _ = crate::engine::texture_distance::take_clamped();
         card.short.store(true, Relaxed);
-        let dropped = card.shed_overflow();
+        card.clamp_on_overflow();
         assert!(crate::engine::texture_distance::take_clamped());
-        assert_eq!(dropped.iter().map(|j| j.handle).collect::<Vec<_>>(), vec![2]);
-        assert!(fine.upload_failed());
+        assert!(!fine.upload_failed());
         assert!(!hurried_fine.upload_failed());
-        assert_eq!(lock(&card.pending).jobs.iter().map(|j| j.handle).collect::<Vec<_>>(), vec![1, 3, 4]);
+        assert_eq!(lock(&card.pending).jobs.iter().map(|j| j.handle).collect::<Vec<_>>(), vec![1, 2, 3, 4]);
         drop(_hurry);
         lock(&card.pending).jobs.clear();
 
-        // Pending queue > OVERFLOW_PENDING also clamps texture_distance and drops queued fine-mip promotions.
+        // In-world: pending queue > OVERFLOW_PENDING also clamps texture_distance without dropping promotions.
         card.short.store(false, Relaxed);
         for h in 0..=OVERFLOW_PENDING as u64 {
             let into = Tex::new(&card, &key, &layout, 2);
@@ -4197,11 +4137,10 @@ mod tests {
         }
         let extra_fine = Tex::new(&card, &key, &layout, 0);
         send_job(9999, extra_fine.clone(), Some((coarse, Vec::new())));
-        let dropped = card.shed_overflow();
+        card.clamp_on_overflow();
         assert!(crate::engine::texture_distance::take_clamped());
-        assert_eq!(dropped.iter().map(|j| j.handle).collect::<Vec<_>>(), vec![9999]);
-        assert!(extra_fine.upload_failed());
-        assert_eq!(lock(&card.pending).jobs.len(), OVERFLOW_PENDING + 1);
+        assert!(!extra_fine.upload_failed());
+        assert_eq!(lock(&card.pending).jobs.len(), OVERFLOW_PENDING + 2);
         lock(&card.pending).jobs.clear();
     }
 

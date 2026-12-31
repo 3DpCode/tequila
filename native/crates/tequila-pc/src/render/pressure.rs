@@ -28,6 +28,7 @@ const BOUNCE_FRAMES: u32 = 300;
 const MOST_BOUNCES: u32 = 3;
 const DEMOTED_LEVEL_THREE: u64 = 256 * MIB;
 const DEMOTED_LEVEL_FOUR: u64 = 1024 * MIB;
+const DEMOTED_HOLD: u64 = 64 * MIB;
 const SUSTAINED_OVERSHOOT_FRAMES: u32 = 120;
 const ZERO_FREE_FRAMES: u32 = 30;
 
@@ -110,6 +111,8 @@ struct Sample {
     overshoot: bool,
     /// Zero free local VRAM (`used >= room` or allocation refused).
     zero_free: bool,
+    /// Card has `< 10 GiB` dedicated VRAM (or budget when dedicated is unknown).
+    tight_card: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,9 +158,10 @@ impl Pressure {
             self.zero_free_frames = 0;
         }
         let mut floor = if s.refused > 0 { MOST_PRESSURE } else { s.card_floor.unwrap_or(0) };
-        if s.demoted > DEMOTED_LEVEL_FOUR || self.zero_free_frames >= ZERO_FREE_FRAMES {
+        let demotion_counts = s.tight_card || s.overshoot || s.card_floor.unwrap_or(0) > 0;
+        if (demotion_counts && s.demoted > DEMOTED_LEVEL_FOUR) || self.zero_free_frames >= ZERO_FREE_FRAMES {
             floor = MOST_PRESSURE;
-        } else if s.demoted > DEMOTED_LEVEL_THREE || self.overshoot_frames >= SUSTAINED_OVERSHOOT_FRAMES {
+        } else if (demotion_counts && s.demoted > DEMOTED_LEVEL_THREE) || self.overshoot_frames >= SUSTAINED_OVERSHOOT_FRAMES {
             floor = floor.max(3);
         }
         if self.level < floor {
@@ -177,7 +181,7 @@ impl Pressure {
             return None;
         }
         self.hot = 0;
-        let full_holds = s.demoted > 0
+        let full_holds = (s.demoted >= DEMOTED_HOLD && (s.tight_card || s.card_floor != Some(0)))
             || (s.pool_milli >= 900
                 && match s.card_floor {
                     None => true,
@@ -379,11 +383,12 @@ pub(crate) fn frame() {
         TIER_COOL.store(0, Relaxed);
     }
 
+    let tight_card = memory.is_some_and(|[_, room]| is_tight_card(dedicated, room));
     let (card_floor, overshoot, zero_free) = match memory {
         Some([used, room]) => {
             let (effective, target) = target_for(room, dedicated);
             let floor = if used > effective {
-                over_budget_floor(is_tight_card(dedicated, room))
+                over_budget_floor(tight_card)
             } else if used > target {
                 CARD_OVER_MOST
             } else {
@@ -406,7 +411,7 @@ pub(crate) fn frame() {
     } else {
         (u128::from(pool_used) * 1000 / u128::from(pool_budget)) as u64
     };
-    if let Some(next) = state.0.step(Sample { refused, pool_milli, card_floor, demoted, overshoot, zero_free }) {
+    if let Some(next) = state.0.step(Sample { refused, pool_milli, card_floor, demoted, overshoot, zero_free, tight_card }) {
         LEVEL.store(next, Relaxed);
         let [used_mb, eff_mb, target_mb] = memory.map_or([0; 3], |[u, r]| {
             let (eff, tgt) = target_for(r, dedicated);
@@ -448,9 +453,9 @@ pub(crate) fn line() -> String {
 mod tests {
     use super::*;
 
-    const PRESSED: Sample = Sample { refused: 100, pool_milli: 1000, card_floor: Some(0), demoted: 0, overshoot: false, zero_free: false };
-    const CALM: Sample = Sample { refused: 0, pool_milli: 700, card_floor: Some(0), demoted: 0, overshoot: false, zero_free: false };
-    const OVER_TARGET: Sample = Sample { card_floor: Some(CARD_OVER_MOST), ..CALM };
+    const PRESSED: Sample = Sample { refused: 100, pool_milli: 1000, card_floor: Some(0), demoted: 0, overshoot: false, zero_free: false, tight_card: false };
+    const CALM: Sample = Sample { refused: 0, pool_milli: 700, card_floor: Some(0), demoted: 0, overshoot: false, zero_free: false, tight_card: false };
+    const OVER_TARGET: Sample = Sample { card_floor: Some(CARD_OVER_MOST), tight_card: true, ..CALM };
 
     fn run(p: &mut Pressure, s: Sample, frames: u32) -> Vec<u32> {
         (0..frames).filter_map(|_| p.step(s)).collect()
@@ -484,19 +489,30 @@ mod tests {
         // Clearing overshoot drops back to level 2 while still over target.
         assert_eq!(run(&mut p, OVER_TARGET, LOWER_FRAMES * 2), [2]);
 
-        // Demoted > 256 MiB escalates to level 3; > 1 GiB escalates to level 4.
+        // Demoted > 256 MiB escalates to level 3; > 1 GiB escalates to level 4 on tight cards.
         let mut p = Pressure::default();
-        let demoted_mid = Sample { demoted: DEMOTED_LEVEL_THREE + 1, ..CALM };
+        let tight_calm = Sample { tight_card: true, ..CALM };
+        let demoted_mid = Sample { demoted: DEMOTED_LEVEL_THREE + 1, ..tight_calm };
         assert_eq!(run(&mut p, demoted_mid, RAISE_FRAMES * 4), [1, 2, 3]);
-        // Cannot step down while any demotion remains (> 0), even if usage is calm.
-        let still_demoted = Sample { demoted: 1, ..CALM };
-        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), [0u32; 0]);
+        // Cannot step down while significant demotion remains (>= DEMOTED_HOLD).
+        let held_demoted = Sample { demoted: DEMOTED_HOLD, ..tight_calm };
+        assert_eq!(run(&mut p, held_demoted, LOWER_FRAMES * 10), [0u32; 0]);
         // Demoted > 1 GiB escalates to level 4.
-        let demoted_high = Sample { demoted: DEMOTED_LEVEL_FOUR + 1, ..CALM };
+        let demoted_high = Sample { demoted: DEMOTED_LEVEL_FOUR + 1, ..tight_calm };
         assert_eq!(run(&mut p, demoted_high, RAISE_FRAMES), [4]);
-        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), [0u32; 0]);
-        // Once demoted reaches 0, calm frames step back down to 0.
-        assert_eq!(run(&mut p, CALM, LOWER_FRAMES * 16), [3, 2, 1, 0]);
+        assert_eq!(run(&mut p, held_demoted, LOWER_FRAMES * 10), [0u32; 0]);
+        // Residual demotion below DEMOTED_HOLD (e.g. after alt-tab) steps cleanly back down to 0.
+        let residual_demoted = Sample { demoted: DEMOTED_HOLD - 1, ..tight_calm };
+        assert_eq!(run(&mut p, residual_demoted, LOWER_FRAMES * 16), [3, 2, 1, 0]);
+        let tiny_demoted = Sample { demoted: 1, ..tight_calm };
+        assert_eq!(run(&mut p, tiny_demoted, LOWER_FRAMES * 4), [0u32; 0]);
+
+        // Roomy >= 10 GiB cards with free VRAM ignore residual demotion bytes for both escalation and hold.
+        let mut large = Pressure::default();
+        let large_demoted = Sample { demoted: DEMOTED_LEVEL_FOUR + 1, tight_card: false, card_floor: Some(0), overshoot: false, ..CALM };
+        assert_eq!(run(&mut large, large_demoted, RAISE_FRAMES * 8), [0u32; 0]);
+        assert_eq!(run(&mut large, PRESSED, RAISE_FRAMES * 2), [1, 2]);
+        assert_eq!(run(&mut large, large_demoted, LOWER_FRAMES * 8), [1, 0]);
 
         // Zero free VRAM for ZERO_FREE_FRAMES consecutive frames escalates to level 4.
         let mut p = Pressure::default();
