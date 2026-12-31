@@ -1,5 +1,35 @@
 # Changelog — Tequila
 
+## v1.1.0 (2026-12-31)
+
+- **Shader compatibility:** Native rebuilds `render.pack` automatically once at the next start, and Classic refreshes changed programs automatically (#502, `tequila-dev#349`). No reinstall is required.
+
+### Regression Fixes & Streaming Overhaul (from v1.0.0 & v1.0.1-rc1)
+- **Mesh packing disabled by default (Classic and Native):** `LARP_MESH_PACK` now defaults to `0` while keeping `LARP_MESH_TRIM` intact, restoring clean vehicle and world geometry after the regressions reported in v1.0.1-rc1.
+- **Safer texture streaming defaults & adaptive pacing (Native):** Sharper Textures (`texture_distance`) defaults to off with escalating calm backoff and VRAM headroom gating (and pressure while off never latches a cap); `model_detail` defaults to `1.0` and `textures_at_speed` defaults to `game`. Brand-new texture creation scales adaptively on slower frames, hurried (awaited) textures drain first, overflow clamps `texture_distance` back to `1.0` while in-world without dropping queued jobs, and relief lifts the frame budget so fast driving never starves the 256 MiB row pool.
+- **VRAM pressure & 4 GiB card tier (Native, #453):** Adds a dedicated 4 GiB card tier alongside 6 GiB and 8 GiB, tracks WDDM demotion and DXGI overage bytes on constrained (`< 10 GiB`) cards with a 64 MiB hold threshold so residual post-alt-tab demotions and roomy 10+ GiB cards step back down cleanly.
+- **View-friendly mip fading (Native, #506):** Quantizes `ResourceMinLODClamp` steps (`1/8` mip, `1/4` under Wine) to avoid descriptor/view exhaustion during heavy streaming.
+- **Safer DLSS SR recreation & glass-ray sync (Native, #491):** Recreates DLSS Super Resolution on a dedicated queue off the engine command list with one retry before refusing and immediate refusal on worker disconnect. Redirected glass-ray parameters now sync once per presented frame regardless of active upscaler (DLSS, FSR, XeSS, or TAAU).
+- **Finer hair defaults to off:** Avoids unwanted shimmer or softness until opted in under Launcher → Upscaling.
+
+### HDR, Shaders & Visuals
+- **RenoDX.4 defaults & LUT fixes (Classic and Native):** Defaults the RenoDX.4 tone-mapper row to Vanilla, uses `white()` in Native `layer_constants()`, bounds `BYTES_IN_HEAP` shifts in Classic even outside table paths, guards the RenoDX.4 LUT baker against invalid `b_lut[0]` entries, and shares `declares_layer_constants` so offline pipeline checks match the runtime root signature.
+- **Bloom negative-channel clamp (Classic and Native, #502):** Prevents negative channels from blowing out bloom on bright highlights.
+- **Radeon lamp shadow barrier fix (Native, `tequila-dev#349`):** Fixes local ray-traced lamp shadow barriers across five compute shaders.
+- **More accurate lighting & RTX 50 guards (Native):** Updates `own_bytes_shown` 16-byte alignment for light estimation (Suspect #179 / Mandy), adds ground-tile, skin-pack, and cloth-on-skin barriers (Darner), disables glass-ray decimation while DLSS Ray Reconstruction is active (Darner), and guards RTX 50 breaking-glass hangs (`LARP_BROKEN_GLASS`, Suspect #151/#158).
+
+### Performance & Stability
+- **OptiScaler + DLSS INT8 mutual exclusion (Classic, Native & Launcher):** Prevents startup crashes by enforcing mutual exclusion in config, launch environment, and UI without deadlocking controls when switching upscalers to FSR, XeSS, or Off.
+- **Upstream peer stability & perf fixes (Native, GPL-3.0):** Adds ADS/scoped-zoom selection range cap (`aim_selection.rs`, #423) and 262,144-slot GPU release lists (`release_lists.rs`, Rum/PengVIn/Coroq); upgrades Streamline FG input copies to a 4-slot ring matching `KEPT=4` with safe cold-slot eviction and lock ordering (Rum); falls back to read-only `pipelines.bin` when locked by antivirus or other tools (Suspect #152); honors Async Compute Off across five recording threads (Darner); and logs caller details on impossible streamed-memory requests (Darner).
+- **Additional integrated fixes:** `Ememas07#96` (title size), `Ememas07#97` (E8 call-hook chain), `Ememas07#100` (frosted-glass F9 micro-pills), `recompdev#480` (saves), `#483` (job room, `PARTS=30`), `#485` (Turkish), `#486` (Windows GPU order), `#487` (`laid_as_light` at all resolutions), `#492` (fast startup flight), `#494` (scope look), `#499` (shooting range KBM, Classic and Native), `#504` (RTX 50 3×/4× tick hold), and `#505` (`scene/go.rs`).
+
+### Launcher, Mod Manager, Input & Translations
+- **Mod Manager v2 upgrades (`Ememas07#95` & UX):** Adds Replace/dedup/mirroring while keeping VISE packages intact, detects externally modified mod files with one-click **Accept changes**, and retains deduplicated shared runtime DLLs in `shared` with automatic handoff so disabling or removing a provider never breaks another enabled mod (with GC and Undo history support plus per-file error tolerance in the overview).
+- **Marketplace & Launcher controls:** Paginated Marketplace (`#489`) and archive filtering (`#501`), MSI Afterburner detection (`#488`), FPS Cap range `10..=1000` (`#495`), Console-Level Detail toggle (`#498`), `OptiScaler.ini` merge preserving cross-vendor routing (`#500`), Ryzen X3D SMT warning (`#503`), one-click Version Rollback with RC release-notes lookup, RTL `.scale-tick` layout fix, and `(AMD Radeon)` hints.
+- **RTX 50 & controller UX:** Streamlined RTX 50 upscaling banner, best-preset logic, and collapsible optional NR runtimes; adds `Triangle/Y + D-Pad Down` first-person camera chord in game settings, Native input, and launcher labels.
+- **100% translations across all 15 launcher languages:** Backfills `ar`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `pl`, `pt-BR`, `pt-PT`, `ru`, `tr`, `vi`, `zh-CN`, and `zh-TW` to 100% coverage (`1,971` keys each, verified placeholder parity).
+- **Attribution:** Updated `ATTRIBUTION.md` for all upstream GPL-3.0 contributions.
+
 ## v1.0.1 (2026-12-30)
 
 - **Shader compatibility:** nothing has to be installed again. The native version makes its `render.pack` anew once at the next start, and Classic prepares its shaders once more (#459, #465). Each takes a few minutes.

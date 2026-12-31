@@ -2,7 +2,7 @@
 
 **[💬 Join Tequila on Fluxer](https://fluxer.gg/bRXXJq3X)** · **[☕ Support on Buy Me a Coffee](https://buymeacoffee.com/recompdev)**
 
-**Tequila v1.0.1** is a Windows D3D12 compatibility runtime with its own desktop launcher, focused on clean visuals, smooth frame pacing, and stability on NVIDIA RTX GPUs (8 GB to 16 GB+) and modern multi-core CPUs.
+**Tequila v1.1.0** is a Windows D3D12 compatibility runtime with its own desktop launcher, focused on clean visuals, smooth frame pacing, and stability on NVIDIA RTX GPUs (8 GB to 16 GB+) and modern multi-core CPUs.
 
 > **GPU support: NVIDIA RTX recommended.** AMD Radeon and Intel Arc are supported since v0.8 as **early support** (with major AMD RDNA layout, probe, and water-sparkle UX improvements in v1.0.0): it does not work on every card yet.
 
@@ -15,6 +15,16 @@
 - **Support development:** [Buy Me a Coffee](https://buymeacoffee.com/recompdev)
 
 ---
+
+## What's New in v1.1.0
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+- **v1.0.0 & RC1 regressions fixed:** `LARP_MESH_PACK` and `finerHair` default off, Sharper Textures defaults off with VRAM-headroom backoff (never latching a cap while off), adaptive texture creation pacing with full relief on slow frames, overflow distance clamping without dropping queued promotions, and `model_detail`/`textures_at_speed` reset to game defaults.
+- **VRAM & DLSS hardening:** 4 GiB card tier, WDDM demotion tracking that cleanly recovers after alt-tab and ignores noise on roomy 10+ GiB cards, quantized `ResourceMinLODClamp` steps (#506), off-list DLSS SR recreation with retry (#491), and per-frame glass-ray sync across all upscalers.
+- **HDR, shaders & stability:** RenoDX.4 defaults to Vanilla with Classic LUT/root-signature fixes, bloom negative-channel clamp (#502), Radeon lamp shadow barriers (`tequila-dev#349`), RTX 50 breaking-glass guard, OptiScaler + DLSS INT8 mutual exclusion, and 10 ported GPL-3.0 peer fixes (Rum, Suspect, Darner).
+- **Mod Manager, Launcher & 15 languages:** automatic shared runtime DLL handoff on mod disable/remove, external-modification detection with **Accept changes**, 1-click Version Rollback, Marketplace pagination/filtering, Ryzen X3D SMT warning, `Triangle/Y + D-Pad Down` chord, RTX 50 upscaling UX, and 100% translations across all 15 shipped locales.
+- **Shader note:** Native rebuilds `render.pack` automatically once on first launch; Classic refreshes changed programs automatically.
 
 ## What's New in v1.0.1
 
