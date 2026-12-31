@@ -402,6 +402,7 @@ export default {
   "Base, shader translator and launcher": "基础、着色器转换器和启动器",
   "Stability, Max Ray Tracing, DualSense audio": "稳定性、Max Ray Tracing、DualSense 音频",
   "Native PC renderer": "原生 PC 渲染器",
+  "Benchmark V2 (Experimental)": "Benchmark V2 (实验性)",
   "Benchmark and test flights": "基准测试与测试飞行",
   "Mod loader and pipeline list": "模组加载器与管线列表",
   "Controller lights": "手柄灯光",

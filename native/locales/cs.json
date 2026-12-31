@@ -728,7 +728,7 @@
         "look.share.export.about": "Zapíše všechna nastavení nabídky F10 do {0} vedle souboru settings.ini a zobrazí soubor v Průzkumníku. Export můžete sdílet. Složky, cesty a nastavení specifická pro tento počítač se vynechají.",
         "look.share.export.label": "Export nastavení",
         "look.share.export.value": "Exportovat",
-        "look.share.export_controls.about": "Zapíše jen vaše přiřazení kláves a ovladače a makra do tequila-controls-export.ini vedle settings.ini a ukáže ho v Průzkumníku, abyste je mohli sdílet.",
+        "look.share.export_controls.about": "Zapíše jen vaše přiřazení kláves a ovladače a makra do tequila-controls-export-*.ini vedle settings.ini a ukáže ho v Průzkumníku, abyste je mohli sdílet.",
         "look.share.export_controls.label": "Exportovat ovládání",
         "look.share.export_controls.value": "Exportovat",
         "look.share.import.about": "Načte a použije exportovaný soubor .ini vybraný v dialogu Windows. Neznámé klíče, neplatné hodnoty, složky a cesty se přeskočí.",

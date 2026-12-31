@@ -728,7 +728,7 @@
         "look.share.export.about": "Grava todos os ajustes do F10 em {0}, ao lado de settings.ini, e o mostra no Explorer para compartilhar. Pastas, caminhos e tudo que é específico deste PC ficam de fora.",
         "look.share.export.label": "Exportar ajustes",
         "look.share.export.value": "Exportar agora",
-        "look.share.export_controls.about": "Grava só suas teclas, os botões do controle e as macros em tequila-controls-export.ini ao lado de settings.ini e mostra no Explorador, para você compartilhar.",
+        "look.share.export_controls.about": "Grava só suas teclas, os botões do controle e as macros em tequila-controls-export-*.ini ao lado de settings.ini e mostra no Explorador, para você compartilhar.",
         "look.share.export_controls.label": "Exportar controles",
         "look.share.export_controls.value": "Exportar agora",
         "look.share.import.about": "Lê um .ini exportado, escolhido na janela do Windows, e o aplica. Chaves desconhecidas são ignoradas; valores inválidos, pastas e caminhos são pulados.",

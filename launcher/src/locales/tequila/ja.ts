@@ -402,6 +402,7 @@ export default {
   "Base, shader translator and launcher": "ベース、シェーダー変換、ランチャー",
   "Stability, Max Ray Tracing, DualSense audio": "安定性、Max Ray Tracing、DualSense オーディオ",
   "Native PC renderer": "ネイティブ PC レンダラー",
+  "Benchmark V2 (Experimental)": "Benchmark V2 (実験的)",
   "Benchmark and test flights": "ベンチマークとテストフライト",
   "Mod loader and pipeline list": "MOD ローダーとパイプライン一覧",
   "Controller lights": "コントローラーのライト",

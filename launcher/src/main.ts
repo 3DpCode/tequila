@@ -21,6 +21,7 @@ import { asyncComputeNote, withoutAsyncOn } from './async-compute'
 import { settleMultiplier, xemfgActive } from './xemfg-multiplier'
 import { MAX_PERCENT, MIN_PERCENT, RENDER_SCALE_PRESETS, customScale, drawnSize, modeOfPercent, percentOfMode, scaleOfMode } from './render-scale'
 import { playSignatureSplash } from './splash'
+import { settingsExportName } from './settings-export'
 import { measureFigures, runTime, runTotals, shownRun, statusPill, type FlickerRun, type FlickerStop } from './flicker-summary'
 import { LENGTH_SCALES, minutes, presetOf, runnableScenes, scaledSeconds, SCENE_PRESETS, storedScale, storedScenes, toggledScenes, type FlickerScene } from './flicker-scenes'
 import {
@@ -4730,10 +4731,10 @@ async function refreshBenchmarkAvailability(): Promise<void> {
 /** Benchmark v2 (the flicker test): a native start that plays one scene on a copy of the saves. */
 function renderFlickerTest(): string {
   return `
-      <div class="card flicker-card" role="group" aria-label="Benchmark v2">
+      <div class="card flicker-card" role="group" aria-label="Benchmark V2 (Experimental)">
         <div class="benchmark-bar">
           <div class="flicker-about">
-            <strong>Benchmark v2</strong>
+            <strong>Benchmark V2 (Experimental)</strong>
             <span class="flicker-note">Camera scenes for lighting, flicker and frame times, apart from the benchmark. Runs on a copy of your save and reads summary.json for each stop.</span>
           </div>
           <details class="flicker-picker" id="flicker-picker"${el<HTMLDetailsElement>('flicker-picker')?.open ? ' open' : ''}>
@@ -5908,10 +5909,9 @@ async function loadPs5PresetValues(): Promise<void> {
 
 async function exportSettings(): Promise<void> {
   if (exportSettingsDisabled()) return
-  const date = new Date().toISOString().slice(0, 10)
   const path = await save({
     title: 'Export settings',
-    defaultPath: `tequila-settings-${date}.json`,
+    defaultPath: settingsExportName(new Date()),
     filters: [{ name: 'Tequila settings', extensions: ['json'] }],
   })
   if (!path) return

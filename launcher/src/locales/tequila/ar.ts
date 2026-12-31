@@ -402,6 +402,7 @@ export default {
   "Base, shader translator and launcher": "الأساس، مترجم المظللات والمشغّل",
   "Stability, Max Ray Tracing, DualSense audio": "الاستقرار، Max Ray Tracing، صوت DualSense",
   "Native PC renderer": "مصيّر PC الأصلي",
+  "Benchmark V2 (Experimental)": "Benchmark V2 (تجريبي)",
   "Benchmark and test flights": "القياس المعياري ورحلات الاختبار",
   "Mod loader and pipeline list": "محمّل التعديلات وقائمة خطوط المعالجة",
   "Controller lights": "أضواء وحدة التحكم",

@@ -402,6 +402,7 @@ export default {
   "Base, shader translator and launcher": "Temel, shader çevirici ve başlatıcı",
   "Stability, Max Ray Tracing, DualSense audio": "Kararlılık, Max Ray Tracing, DualSense sesi",
   "Native PC renderer": "Yerel PC renderer'ı",
+  "Benchmark V2 (Experimental)": "Benchmark V2 (Deneysel)",
   "Benchmark and test flights": "Kıyaslama ve test uçuşları",
   "Mod loader and pipeline list": "Mod yükleyici ve pipeline listesi",
   "Controller lights": "Kontrolcü ışıkları",

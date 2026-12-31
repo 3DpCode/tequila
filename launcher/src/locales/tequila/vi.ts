@@ -401,6 +401,7 @@ export default {
   "Base, shader translator and launcher": "Nền tảng, bộ chuyển đổi shader và trình khởi chạy",
   "Stability, Max Ray Tracing, DualSense audio": "Độ ổn định, Max Ray Tracing, âm thanh DualSense",
   "Native PC renderer": "Trình kết xuất PC native",
+  "Benchmark V2 (Experimental)": "Benchmark V2 (Thử nghiệm)",
   "Benchmark and test flights": "Bài đo và bay thử",
   "Mod loader and pipeline list": "Trình tải mod và danh sách pipeline",
   "Controller lights": "Đèn tay cầm",

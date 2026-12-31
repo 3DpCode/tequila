@@ -728,7 +728,7 @@
         "look.share.export.about": "Ghi mọi cài đặt F10 vào {0} cạnh settings.ini và mở trong Explorer để chia sẻ. Thư mục, đường dẫn và những gì riêng của PC này được bỏ ra.",
         "look.share.export.label": "Xuất cài đặt",
         "look.share.export.value": "Xuất ngay",
-        "look.share.export_controls.about": "Chỉ ghi phím gán, nút gán tay cầm và macro vào tequila-controls-export.ini cạnh settings.ini và mở trong Explorer để chia sẻ.",
+        "look.share.export_controls.about": "Chỉ ghi phím gán, nút gán tay cầm và macro vào tequila-controls-export-*.ini cạnh settings.ini và mở trong Explorer để chia sẻ.",
         "look.share.export_controls.label": "Xuất điều khiển",
         "look.share.export_controls.value": "Xuất ngay",
         "look.share.import.about": "Đọc tệp .ini đã xuất, chọn qua hộp thoại Windows, rồi áp dụng. Khóa lạ bị bỏ qua; giá trị sai, thư mục và đường dẫn cũng vậy.",

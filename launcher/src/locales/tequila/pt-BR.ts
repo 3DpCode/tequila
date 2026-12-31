@@ -133,6 +133,7 @@ export default {
   "Base, shader translator and launcher": "Base, tradutor de shaders e launcher",
   "Beer RR reflections: sharper and cleaner on water, wet roads, glass and cars. Needs a GeForce RTX card, best with 12 GB or more. Turning it on also turns on DLSS and Ray Reconstruction (applies on next launch).": "Reflexos Beer RR: mais nítidos e limpos na água, ruas molhadas, vidros e carros. Requer uma placa GeForce RTX, de preferência com 12 GB ou mais. Ao ativar, DLSS e Ray Reconstruction também são ativados (vale na próxima inicialização).",
   "Beer RR reflections: sharper on water, wet roads, glass and cars. Needs an RTX card, DLSS and Ray Reconstruction.": "Reflexos Beer RR: mais nítidos em água, ruas molhadas, vidro e carros. Precisa de uma placa RTX, DLSS e Ray Reconstruction.",
+  "Benchmark V2 (Experimental)": "Benchmark V2 (Experimental)",
   "Benchmark": "Benchmark",
   "Benchmark and test flights": "Benchmark e voos de teste",
   "Benchmark finished": "Benchmark concluído",
