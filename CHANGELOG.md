@@ -1,5 +1,9 @@
 # Changelog — Tequila
 
+## Unreleased
+
+- **Phone calls stay on your main output (native version):** with DualSense Speaker on "All on", voices of phone calls had begun to play on the controller (`Ememas07#121`). That is now a switch of its own, off by default, also for settings you already have: Controls > Controllers > Phone Calls on Controller. The police radio and the menu sounds play where they did.
+
 ## v1.0.1-rc2 (2026-12-31)
 
 A quick fix for v1.0.1-rc1. Nothing else changed.

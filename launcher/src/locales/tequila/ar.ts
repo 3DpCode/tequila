@@ -331,7 +331,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "ما يُسمع من سماعة وحدة التحكم نفسها عبر USB أو Bluetooth ما دامت لا توجد سماعات رأس موصولة بها. كل ما عدا ذلك يُسمع من مخرج الصوت الرئيسي.",
   "All off": "إيقاف الكل",
   "Only police radio": "راديو الشرطة فقط",
-  "All on (radio, phone calls, menu sounds)": "تشغيل الكل (الراديو والمكالمات وأصوات القوائم)",
+  "All on (radio, menu sounds)": "تشغيل الكل (الراديو وأصوات القوائم)",
   "DualSense PS5 Feel": "إحساس PS5 لـ DualSense",
   "Uses the PS5 build's haptic gain, vehicle engine haptics table, and pad-shake levels.": "يستخدم كسب الاهتزاز وجدول اهتزاز محركات المركبات ومستويات الرجّ من إصدار PS5.",
   "Haptics Gain": "كسب الاهتزاز",

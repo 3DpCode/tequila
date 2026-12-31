@@ -331,7 +331,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "在控制器未插入耳機時，透過 USB 或藍牙從控制器內建喇叭播放的內容。其餘聲音都從主要輸出播放。",
   "All off": "全部關閉",
   "Only police radio": "僅警用無線電",
-  "All on (radio, phone calls, menu sounds)": "全部開啟（無線電、電話、選單音效）",
+  "All on (radio, menu sounds)": "全部開啟（無線電、選單音效）",
   "DualSense PS5 Feel": "DualSense PS5 手感",
   "Uses the PS5 build's haptic gain, vehicle engine haptics table, and pad-shake levels.": "使用 PS5 版的觸覺增益、車輛引擎觸覺表和震動強度。",
   "Haptics Gain": "觸覺增益",

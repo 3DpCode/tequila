@@ -331,7 +331,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "Что звучит из динамика самого контроллера по USB или Bluetooth, пока к нему не подключены наушники. Всё остальное звучит через основной вывод.",
   "All off": "Всё выключено",
   "Only police radio": "Только полицейская рация",
-  "All on (radio, phone calls, menu sounds)": "Всё включено (рация, звонки, звуки меню)",
+  "All on (radio, menu sounds)": "Всё включено (рация, звуки меню)",
   "DualSense PS5 Feel": "Ощущения PS5 для DualSense",
   "Uses the PS5 build's haptic gain, vehicle engine haptics table, and pad-shake levels.": "Использует усиление отдачи, таблицу вибраций двигателей и уровни вибрации из версии для PS5.",
   "Haptics Gain": "Усиление отдачи",

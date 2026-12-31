@@ -569,6 +569,9 @@ function getFieldDimState(key: string): DimState {
   // (First: with the native engine nothing else brings such a row to life.)
   if (config.launch.engine === 'native' && nativeNotes[key]) return { disabled: true, offHint: nativeNotes[key] }
   if (config.launch.engine !== 'native' && nativeOnlyFields.includes(key)) return { disabled: true, offHint: 'Only with the native engine.' }
+  if (key === 'dsPhoneCalls' && config.launch.dsSpeaker !== 'all') {
+    return { disabled: true, offHint: 'Set DualSense Speaker to All on first.' }
+  }
 
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')

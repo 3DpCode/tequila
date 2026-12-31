@@ -106,6 +106,7 @@ export interface LaunchOptions {
   xboxTriggers: boolean
   dsHaptics: boolean
   dsSpeaker: 'off' | 'police' | 'all'
+  dsPhoneCalls: boolean
   dsPs5Feel: string
   dsHapticsGainDb: number | null
   dsSpeakerGainDb: number | null

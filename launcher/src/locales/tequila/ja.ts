@@ -331,7 +331,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "ヘッドホンがコントローラーに接続されていない間、USB または Bluetooth でコントローラーのスピーカーから鳴る音です。それ以外は通常の音声出力から鳴ります。",
   "All off": "すべてオフ",
   "Only police radio": "警察無線のみ",
-  "All on (radio, phone calls, menu sounds)": "すべてオン（無線、通話、メニュー音）",
+  "All on (radio, menu sounds)": "すべてオン（無線、メニュー音）",
   "DualSense PS5 Feel": "DualSense PS5 フィール",
   "Uses the PS5 build's haptic gain, vehicle engine haptics table, and pad-shake levels.": "PS5 版の触覚ゲイン、車両エンジンの触覚テーブル、振動レベルを使用します。",
   "Haptics Gain": "ハプティクスのゲイン",

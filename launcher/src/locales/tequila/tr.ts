@@ -331,7 +331,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "Kontrolcüye kulaklık takılı değilken USB veya Bluetooth üzerinden kontrolcünün kendi hoparlöründen çalanlar. Geri kalan her şey ana çıkışınızdan çalar.",
   "All off": "Tümü kapalı",
   "Only police radio": "Yalnızca polis telsizi",
-  "All on (radio, phone calls, menu sounds)": "Tümü açık (telsiz, aramalar, menü sesleri)",
+  "All on (radio, menu sounds)": "Tümü açık (telsiz, menü sesleri)",
   "DualSense PS5 Feel": "DualSense PS5 hissi",
   "Uses the PS5 build's haptic gain, vehicle engine haptics table, and pad-shake levels.": "PS5 sürümünün dokunsal kazancını, araç motoru titreşim tablosunu ve sarsıntı seviyelerini kullanır.",
   "Haptics Gain": "Dokunsal kazanç",

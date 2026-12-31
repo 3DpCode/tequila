@@ -331,7 +331,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "컨트롤러에 헤드폰이 연결되어 있지 않을 때 USB 또는 Bluetooth로 컨트롤러 자체 스피커에서 나는 소리입니다. 나머지는 모두 기본 출력에서 납니다.",
   "All off": "모두 끄기",
   "Only police radio": "경찰 무전만",
-  "All on (radio, phone calls, menu sounds)": "모두 켜기(무전, 전화, 메뉴 소리)",
+  "All on (radio, menu sounds)": "모두 켜기(무전, 메뉴 소리)",
   "DualSense PS5 Feel": "DualSense PS5 느낌",
   "Uses the PS5 build's haptic gain, vehicle engine haptics table, and pad-shake levels.": "PS5 버전의 햅틱 게인, 차량 엔진 햅틱 표, 진동 세기를 사용합니다.",
   "Haptics Gain": "햅틱 게인",

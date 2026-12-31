@@ -202,6 +202,9 @@ pub struct LaunchOptions {
     /// opt-in default. Missing in 0.6.0 files: checked once by [`review_ds_speaker`].
     #[serde(default)]
     pub ds_speaker_reviewed: bool,
+    /// Voices of phone calls on the DualSense's speaker too, with `ds_speaker` "all" (`LARP_DS_PHONE_CALLS=1`, native). Opt-in.
+    #[serde(default)]
+    pub ds_phone_calls: bool,
     pub ds_ps5_feel: String,
     pub ds_haptics_gain_db: Option<i32>,
     pub ds_speaker_gain_db: Option<i32>,
@@ -380,6 +383,7 @@ impl Default for LaunchOptions {
             ds_haptics: true,
             ds_speaker: "off".into(),
             ds_speaker_reviewed: true,
+            ds_phone_calls: false,
             ds_ps5_feel: "auto".into(),
             ds_haptics_gain_db: None,
             ds_speaker_gain_db: None,
@@ -1707,6 +1711,18 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&old).unwrap()).unwrap();
         assert!(reloaded.launch.ds_speaker_reviewed);
         assert_eq!(reloaded.launch.ds_speaker, "police");
+    }
+
+    #[test]
+    fn phone_calls_on_the_controller_are_opt_in_for_saved_profiles_too() {
+        assert!(!LaunchOptions::default().ds_phone_calls);
+        // Everything on the speaker, saved before there was a switch for the calls.
+        let mut config: Config =
+            serde_json::from_str(r#"{"launch":{"dsSpeaker":"all","dsSpeakerReviewed":true}}"#).unwrap();
+        assert_eq!((config.launch.ds_speaker.as_str(), config.launch.ds_phone_calls), ("all", false));
+        config.launch.ds_phone_calls = true;
+        let reloaded: Config = serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+        assert!(reloaded.launch.ds_phone_calls);
     }
 
     #[test]

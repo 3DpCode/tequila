@@ -161,12 +161,18 @@ type SpchDspAcquire = unsafe extern "system" fn(usize, u32, u32) -> usize;
 /// (non-call ambient and world dialogue lines carry `0xffffffff`).
 const PHONE_ROUTE_HASH: u32 = 0x0008_77b9;
 static PHONE_SLOTS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-/// Subset of `PHONE_SLOTS` actively redirected to route 6 (zero unless `speaker_live() && !ONLY_RADIO`).
+/// Subset of `PHONE_SLOTS` actively redirected to route 6 (zero unless `LARP_DS_PHONE_CALLS=1` and `speaker_live() && !ONLY_RADIO`).
 static PHONE_ROUTING: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static PHONE_ROUTE_ENABLED: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static IN_PHONE_LINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Voices of phone calls leave the main output only where the player asks for it (`LARP_DS_PHONE_CALLS=1`),
+/// and only with all of the controller's sounds on its speaker.
+fn routes_phone_voices(asked: Option<&str>, speaker: bool, only_radio: bool) -> bool {
+    parse_haptics_setting(asked) == HapticsSetting::ForceOn && speaker && !only_radio
 }
 
 fn phone_voices_allowed() -> bool {
@@ -1320,7 +1326,7 @@ fn speech_line_text(info: &SpeechLine, speaker_live: bool, result: u8) -> String
 
 /// The title's line start: marks phone-call lines on this thread so the `SpchDsp`
 /// pool acquire inside it routes their voice slot to the controller speaker when
-/// `dsSpeaker = "all"`. Logs line fields when `LARP_HAPTICS_LOG=1`.
+/// `LARP_DS_PHONE_CALLS=1` and `dsSpeaker = "all"`. Logs line fields when `LARP_HAPTICS_LOG=1`.
 unsafe extern "system" fn line_play(line: usize, params: usize) -> u8 {
     let is_phone = peek_u32(params, 0x60) == Some(PHONE_ROUTE_HASH);
     let prev = IN_PHONE_LINE.with(|flag| flag.replace(is_phone));
@@ -1550,7 +1556,7 @@ pub(super) unsafe fn install(base: usize, size: usize) {
     let speaker = only_radio || speaker_enabled(asked.as_deref());
     SPEAKER.store(speaker, Ordering::Relaxed);
     ONLY_RADIO.store(only_radio, Ordering::Relaxed);
-    let route_phone_voices = should_hook_pad_speaker(speaker, crate::ds4_audio::route().is_some()) && !only_radio;
+    let route_phone_voices = routes_phone_voices(std::env::var("LARP_DS_PHONE_CALLS").ok().as_deref(), speaker, only_radio);
     PHONE_ROUTE_ENABLED.store(route_phone_voices, Ordering::Relaxed);
     if LOG.load(Ordering::Relaxed) || route_phone_voices {
         // SAFETY: the caller's promise.
@@ -3733,6 +3739,17 @@ mod tests {
         for on in [Some("1"), Some("on"), Some("true"), Some("yes")] {
             assert!(speaker_enabled(on), "{on:?}");
         }
+    }
+
+    #[test]
+    fn phone_voices_stay_on_the_main_output_unless_asked_for() {
+        for not_asked in [None, Some(""), Some("0"), Some("off"), Some("auto")] {
+            assert!(!routes_phone_voices(not_asked, true, false), "{not_asked:?}");
+        }
+        assert!(routes_phone_voices(Some("1"), true, false));
+        // Neither with the speaker off nor with the police radio alone on it.
+        assert!(!routes_phone_voices(Some("1"), false, false));
+        assert!(!routes_phone_voices(Some("1"), true, true));
     }
 
     #[test]

@@ -545,7 +545,7 @@ export default {
   "What plays on the controller's own speaker, over USB or Bluetooth, while no headphones are plugged into it. Everything else plays on your main output.": "Âm thanh phát ra loa của tay cầm, qua USB hoặc Bluetooth, khi không cắm tai nghe vào tay cầm. Mọi âm thanh khác phát ở đầu ra chính.",
   "All off": "Tắt hết",
   "Only police radio": "Chỉ radio cảnh sát",
-  "All on (radio, phone calls, menu sounds)": "Bật hết (radio, cuộc gọi, âm thanh menu)",
+  "All on (radio, menu sounds)": "Bật hết (radio, âm thanh menu)",
   "Search mods": "Tìm mod",
   "Sort by": "Sắp xếp theo",
   "Newest": "Mới nhất",

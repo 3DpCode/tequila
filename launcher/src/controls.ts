@@ -108,6 +108,7 @@ export const nativeOnlyFields: string[] = [
   'memoryGovernor',
   'sharper_textures',
   'padMenu',
+  'dsPhoneCalls',
   'smoothTurns',
   'fgFillGaps',
   // Upscaling / DLSS / FSR / Neural Rendering (Native)
@@ -434,8 +435,14 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [
       ['off', 'All off'],
       ['police', 'Only police radio'],
-      ['all', 'All on (radio, phone calls, menu sounds)'],
+      ['all', 'All on (radio, menu sounds)'],
     ],
+  },
+  {
+    key: 'dsPhoneCalls',
+    label: 'Phone Calls on Controller',
+    description: 'Off by default: voices of phone calls play on your main output with the rest of the game. Turn it on to hear them from the controller\'s own speaker instead. Needs DualSense Speaker set to All on.',
+    control: 'toggle',
   },
   {
     key: 'dsPs5Feel',
@@ -920,6 +927,7 @@ export const dualsenseFields: string[] = [
   'dsHaptics',
   'dsHapticsGainDb',
   'dsSpeaker',
+  'dsPhoneCalls',
   'dsSpeakerGainDb',
   'dsPs5Feel',
   'dsHapticsLog',

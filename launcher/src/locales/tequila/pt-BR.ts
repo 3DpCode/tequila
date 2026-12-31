@@ -65,7 +65,7 @@ export default {
   "All good": "Tudo certo",
   "All mods are off": "Todos os mods estão desativados",
   "All off": "Tudo desligado",
-  "All on (radio, phone calls, menu sounds)": "Tudo ligado (rádio, ligações, sons de menu)",
+  "All on (radio, menu sounds)": "Tudo ligado (rádio, sons de menu)",
   "All settings are at their defaults. Undo reset brings yours back.": "Todas as configurações estão no padrão. “Desfazer redefinição” traz as suas de volta.",
   "All sources": "Todas as fontes",
   "All tags": "Todas as tags",
