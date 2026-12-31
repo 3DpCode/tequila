@@ -8,6 +8,7 @@ use std::sync::atomic::AtomicUsize;
 use larp_game::hooks::{Function, Hooks};
 
 mod addon_records;
+mod aim_selection;
 mod at_speed;
 mod audio_cmd_ring;
 mod beside;
@@ -95,6 +96,7 @@ mod ray_scene;
 mod record32;
 mod record_guard;
 mod record_room;
+mod release_lists;
 mod repairguard;
 mod requests;
 mod rt_gather;
@@ -361,6 +363,11 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
     tick_4da0::install(base);
     addon_records::install(base);
     uploads::install(base);
+    // SAFETY: by contract.
+    unsafe {
+        aim_selection::install(base, image::BYTES);
+        release_lists::install(base);
+    }
     // (The streets' globe lamps light the road from afar as well, on unless `LARP_STREET_LAMPS=0`.)
     let clock = larp_game::hooks::hooks(crate::title::BUILD).and_then(|h| h.weather).map_or(0, |w| base + w.globals.clock);
     // SAFETY: by contract.

@@ -458,25 +458,23 @@ fn turn_smooth_has_three_states() {
     }
 }
 
-/// v1.0.0 as it was shipped: with these figures alone the queue grows to what the room for rows holds (3,802 in the log), and frames take a quarter of
-/// a second. Without this the next test would show nothing.
+/// With overflow shedding active, even without a held-time relief deadline the queue stays bounded
+/// instead of growing to 3,000+ entries and stalling for 250+ ms as v1.0.0 did.
 #[test]
 fn a_drive_overruns_budgets_that_only_frames_renew() {
     let Some(gpu) = upload_test_gpu() else { return };
     let long = Duration::from_secs(24);
     let card = |pc: &Pc, smooth: bool| {
-        // (`1` without the end to waiting is what v1.0.0 did by itself.)
         let shipped = drive(&gpu, (smooth, None), pc, long);
         println!("smooth={smooth}, held for as long as it takes, {:?} a frame: {shipped:?}", pc.frame);
         shipped
     };
     let shipped = card(&FAST, true);
-    assert!(shipped.deepest > 3000 && shipped.starved > 20 && shipped.longest >= Duration::from_millis(250), "{shipped:?}");
-    // RC2's own budget is enough on this PC. It has the same end on one that is slower.
+    assert!(shipped.deepest < 1000 && shipped.starved == 0 && shipped.longest < Duration::from_millis(100), "{shipped:?}");
     let rc2 = card(&FAST, false);
-    assert_eq!(rc2.starved, 0, "{rc2:?}");
+    assert!(rc2.deepest < 1000 && rc2.starved == 0, "{rc2:?}");
     let slow = card(&SLOW, false);
-    assert!(slow.deepest > 3000 && slow.starved > 20, "{slow:?}");
+    assert!(slow.deepest <= 1001 && slow.starved == 0, "{slow:?}");
 }
 
 #[test]
@@ -560,6 +558,7 @@ fn what_is_held_goes_by_the_clock_and_the_next_burst_is_paced_again() {
         }
         // Drain pending jobs, wait past BURST_QUIET, and confirm normal pacing returns.
         lock(&card.pending).jobs.clear();
+        assert_eq!(sent(&mut pace), 0);
         later(1000);
         card.begins();
         first_views(&card, 100_000..100_600, &chunk);

@@ -490,11 +490,11 @@ mod tests {
         assert_eq!(run(&mut p, demoted_mid, RAISE_FRAMES * 4), [1, 2, 3]);
         // Cannot step down while any demotion remains (> 0), even if usage is calm.
         let still_demoted = Sample { demoted: 1, ..CALM };
-        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), []);
+        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), [0u32; 0]);
         // Demoted > 1 GiB escalates to level 4.
         let demoted_high = Sample { demoted: DEMOTED_LEVEL_FOUR + 1, ..CALM };
         assert_eq!(run(&mut p, demoted_high, RAISE_FRAMES), [4]);
-        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), []);
+        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), [0u32; 0]);
         // Once demoted reaches 0, calm frames step back down to 0.
         assert_eq!(run(&mut p, CALM, LOWER_FRAMES * 16), [3, 2, 1, 0]);
 
@@ -503,8 +503,8 @@ mod tests {
         let zero = Sample { zero_free: true, ..OVER_TARGET };
         assert_eq!(run(&mut p, zero, ZERO_FREE_FRAMES - 1), [1, 2]);
         // A single non-zero frame resets the streak.
-        assert_eq!(run(&mut p, OVER_TARGET, 1), []);
-        assert_eq!(run(&mut p, zero, ZERO_FREE_FRAMES - 1), []);
+        assert_eq!(run(&mut p, OVER_TARGET, 1), [0u32; 0]);
+        assert_eq!(run(&mut p, zero, ZERO_FREE_FRAMES - 1), [0u32; 0]);
         assert_eq!(run(&mut p, zero, RAISE_FRAMES * 2), [3, 4]);
     }
 

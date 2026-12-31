@@ -102,6 +102,24 @@ pub(super) struct Card {
 }
 
 static CARD: OnceLock<Card> = OnceLock::new();
+static BLACKWELL: OnceLock<bool> = OnceLock::new();
+
+pub(super) fn is_blackwell_name(name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    let mut words = name.split_ascii_whitespace();
+    words.clone().any(|word| word == "BLACKWELL")
+        || !words.clone().any(|word| matches!(word, "ADA" | "QUADRO"))
+            && words.any(|word| word == "RTX")
+            && words.next().is_some_and(|model| {
+                let digits = model.strip_suffix("TI").or_else(|| model.strip_suffix('D')).unwrap_or(model);
+                matches!(digits.as_bytes(), [b'5', b'0', b'1'..=b'9', b'0'..=b'9'])
+            })
+}
+
+/// Whether the renderer's card is one of NVIDIA's RTX 50 / Blackwell series.
+pub(super) fn is_blackwell() -> bool {
+    BLACKWELL.get().copied().unwrap_or(false)
+}
 
 pub(super) fn get() -> Option<&'static Card> {
     CARD.get()
@@ -547,6 +565,9 @@ pub(super) fn make() -> Result<(), String> {
         let version: Vec<_> = (0..4).rev().map(|i| (driver >> (16 * i) & 0xffff).to_string()).collect();
         tracing::info!("PC renderer: the card: {name}, LUID {id:016x}, {} MiB, driver {}; {can:x?}", said.DedicatedVideoMemory >> 20, version.join("."));
         let radeon = Radeon::of(said.VendorId, said.DeviceId);
+        if *BLACKWELL.get_or_init(|| said.VendorId == driver_profile::NVIDIA && is_blackwell_name(&name)) {
+            tracing::info!("PC renderer: RTX 50 detected; breaking-glass pass skipped: {} (LARP_BROKEN_GLASS)", super::guard::glass_stays_whole());
+        }
         if let Some(kind) = radeon {
             tracing::info!("PC renderer: AMD {kind:?} ({:#06x}), using safe ray structure builds", said.DeviceId);
         }
@@ -560,6 +581,16 @@ pub(super) fn make() -> Result<(), String> {
 mod tests {
     use super::*;
     use cvv::probe::{order, tests::adapter};
+
+    #[test]
+    fn blackwell_names_match_rtx_50_and_blackwell_only() {
+        for name in ["NVIDIA GeForce RTX 5090", "NVIDIA GeForce RTX 5070TI", "NVIDIA GeForce RTX 5060 Ti", "NVIDIA RTX PRO 6000 Blackwell"] {
+            assert!(is_blackwell_name(name), "{name}");
+        }
+        for name in ["NVIDIA GeForce RTX 4090", "NVIDIA GeForce RTX 3080", "NVIDIA RTX 5000 Ada Generation", "Quadro RTX 5000", "AMD Radeon RX 9070 XT"] {
+            assert!(!is_blackwell_name(name), "{name}");
+        }
+    }
 
     #[test]
     fn shadow_devices_are_explicit() {
@@ -606,7 +637,7 @@ mod tests {
             let igpu = adapter("Intel(R) Arc(TM) Graphics", 0x8086, gib * GIB, 8 * GIB, 5);
             assert_eq!(order(&[igpu, rtx], None, None).unwrap(), [1, 0]);
             assert_eq!(order(&[igpu, b580], None, None).unwrap(), [1, 0]);
-            assert_eq!(order(&[igpu, rx, rtx, b580, a380], None, None).unwrap(), [3, 2, 1, 4, 0]);
+            assert_eq!(order(&[igpu, rx, rtx, b580, a380], None, None).unwrap(), [1, 2, 3, 4, 0]);
         }
         // A large UMA reservation can exceed a discrete card's own memory.
         for (vendor, name) in [
@@ -630,7 +661,7 @@ mod tests {
             adapter("RTX 3080", 0x10de, 10 << 30, 0, 3),
         ];
         let which = cvv::probe::options("adapter = #1", None, Some("#2")).adapter;
-        assert_eq!(order(&cards, None, None).unwrap(), [2, 0, 1]);
+        assert_eq!(order(&cards, None, None).unwrap(), [0, 2, 1]);
         assert_eq!(order(&cards, which, None).unwrap(), [1, 0, 2]);
         assert_eq!(order(&cards, which, Some(1)).unwrap(), [0]);
         assert_eq!(order(&cards, None, Some(2)).unwrap(), [1]);

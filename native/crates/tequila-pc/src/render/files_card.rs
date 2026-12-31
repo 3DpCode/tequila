@@ -1986,6 +1986,9 @@ impl Card {
     /// Brings `pace` up to date: whether budgets count, the frame, the new-texture budget, and whose jobs somebody waits for. Gives back the time.
     fn look(&self, pace: &mut Pace, jobs: &VecDeque<Job>) -> Instant {
         let now = self.now();
+        if jobs.is_empty() {
+            pace.held = None;
+        }
         if let Some(most) = self.options.held_most
             && pace.relieve(now, most, self.starved.load(Relaxed) > 0)
             && pace.new_budget.is_some()
