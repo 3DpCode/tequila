@@ -1,6 +1,8 @@
 # Changelog — Tequila
 
-## v1.1.0 (2026-12-31)
+## v1.1.0-rc1 (2026-12-31)
+
+The release candidate of Tequila v1.1.0, made by **recompdev** from v1.0.1-rc1. It brings the fork's work since v1.0.1-rc2 together with fixes from other projects. Native renderer changes from `Ememas07#121` and `#124` that are not named here (among them a new way of clearing card memory and larger texture reserves) are not in it. No published version had them.
 
 - **Shader compatibility:** Native rebuilds `render.pack` automatically once at the next start, and Classic refreshes changed programs automatically (#502, `tequila-dev#349`). No reinstall is required.
 
@@ -10,7 +12,7 @@
 - **VRAM pressure & 4 GiB card tier (Native, #453):** Adds a dedicated 4 GiB card tier alongside 6 GiB and 8 GiB, tracks WDDM demotion and DXGI overage bytes on constrained (`< 10 GiB`) cards with a 64 MiB hold threshold so residual post-alt-tab demotions and roomy 10+ GiB cards step back down cleanly.
 - **View-friendly mip fading (Native, #506):** Quantizes `ResourceMinLODClamp` steps (`1/8` mip, `1/4` under Wine) to avoid descriptor/view exhaustion during heavy streaming.
 - **Safer DLSS SR recreation, Ray Reconstruction Auto → D & glass-ray sync (Classic and Native, #491, `Ememas07#113`, `#122`):** Recreates DLSS Super Resolution on a dedicated queue off the engine command list with one retry before refusing and immediate refusal on worker disconnect. Ray Reconstruction `Auto` now defaults to Preset **D** (reducing vehicle and road ghosting), clears stale auto-hold after paced frame-generation presents (`Ememas07#116`), and syncs redirected glass-ray parameters once per presented frame regardless of active upscaler (DLSS, FSR, XeSS, or TAAU).
-- **Finer hair (Darner) on by default (Native):** Enabled by default with DLSS and DLAA for thinner strands and less blur close up; opt out under Launcher → Upscaling or with `LARP_PC_RENDER_HAIR=0`.
+- **Finer hair (Darner) stays on by default (Native):** as since v1.0.1-rc1, with DLSS and DLAA on NVIDIA cards, for thinner strands and less blur close up; opt out under Launcher → Upscaling or with `LARP_PC_RENDER_HAIR=0`.
 
 ### HDR, Shaders & Visuals
 - **RenoDX.4 defaults & LUT fixes (Classic and Native):** Defaults the RenoDX.4 tone-mapper row to Vanilla, uses `white()` in Native `layer_constants()`, bounds `BYTES_IN_HEAP` shifts in Classic even outside table paths, guards the RenoDX.4 LUT baker against invalid `b_lut[0]` entries, and shares `declares_layer_constants` so offline pipeline checks match the runtime root signature.
@@ -30,9 +32,18 @@
 - **Marketplace & Launcher controls:** Paginated Marketplace (`#489`) and archive filtering (`#501`), MSI Afterburner detection (`#488`), FPS Cap range `10..=1000` (`#495`), Console-Level Detail toggle (`#498`), `OptiScaler.ini` merge preserving cross-vendor routing (`#500`) plus full cleanup failure reporting and env removal when off, AMD-only toggles displayed as off on non-AMD GPUs while preserving saved config, Ryzen X3D SMT warning (`#503`), accurate CPU Profile async-compute status note, NR Preset names (`Auto`, `A`, `B`, `#517`), support reports naming the last session's version (`Ememas07#117`), one-click Version Rollback with RC release-notes lookup, RTL `.scale-tick` layout fix, and `(AMD Radeon)` hints.
 - **RTX 50 & controller UX:** Streamlined RTX 50 upscaling banner, best-preset logic, and collapsible optional NR runtimes; configurable **Screenshot** hotkey (`F12`, rebindable or clearable, `Ememas07#115`); opt-in DualSense **Phone Calls on Controller** speaker routing with Bluetooth anti-clipping (off by default, `Ememas07#112`, `LARP_DS_PHONE_CALLS=1`); and `Triangle/Y + D-Pad Down` first-person camera chord in game settings, Native input, and launcher labels.
 - **100% translations across all 15 launcher languages:** Backfills `ar`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `pl`, `pt-BR`, `pt-PT`, `ru`, `tr`, `vi`, `zh-CN`, and `zh-TW` to 100% coverage (`2,047` template keys / `2,049+` per locale, verified placeholder parity).
-- **Attribution:** Updated `ATTRIBUTION.md` for all upstream GPL-3.0 contributions.
+- **Attribution:** Updated `ATTRIBUTION.md` for all upstream GPL-3.0 contributions. The third-person FOV slider of v1.0.1-rc1 is by **WaterFB** (`Ememas07#72`), who was not named then.
 
-## v1.0.1 (2026-12-30)
+Thanks to **recompdev**, **albiiced**, **ranyery**, **WaterFB**, **aa-stdioh**, **SkullboyNL**, **napfkuchen1**, **BadmanMassive**, **dd-drs**, **thefrizzynero**, and everyone named in [ATTRIBUTION.md](ATTRIBUTION.md).
+
+## v1.0.1-rc2 (2026-12-31)
+
+A quick fix for v1.0.1-rc1. Nothing else changed.
+
+- **Flickering on NVIDIA cards fixed (Classic and Native):** the lighter 3D model data of v1.0.1-rc1 (`Ememas07#92`) is now off by default. If you set `LARP_MESH_PACK=0` yourself, you can remove it. `LARP_MESH_PACK=1` turns the feature back on for testing.
+- **Shader compatibility:** nothing has to be installed again and `render.pack` is kept. Shaders that v1.0.1-rc1 made for the lighter data are not used. The affected ones are prepared once more if the cache doesn't have them yet.
+
+## v1.0.1-rc1 (2026-12-30)
 
 - **Shader compatibility:** nothing has to be installed again. The native version makes its `render.pack` anew once at the next start, and Classic prepares its shaders once more (#459, #465). Each takes a few minutes.
 
