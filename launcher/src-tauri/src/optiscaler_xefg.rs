@@ -495,25 +495,47 @@ pub fn install(target_dir: &Path, sources: &Sources, multiplier: u32) -> Result<
 /// Removes every file listed in Tequila's marker file inside `target_dir`, the marker itself, and any empty
 /// subdirectories created for OptiScaler. Does nothing when no Tequila marker is present. An `OptiScaler.ini` with
 /// anything of the player's in it becomes [`SAVED_CONFIG`] instead.
+///
+/// Every file is tried even when one cannot be removed. The error names all that stayed, and the marker is
+/// kept so that a later cleanup tries them again.
 pub fn cleanup(target_dir: &Path) -> Result<()> {
     let Some(owned) = read_marker(target_dir)? else {
         return Ok(());
     };
-    for rel in owned {
-        let path = target_dir.join(&rel);
-        if rel.eq_ignore_ascii_case(CONFIG_FILE)
-            && read_ini(&path)?.is_some_and(|text| !text.trim().is_empty() && !untouched(&text))
-        {
-            fs::rename(&path, target_dir.join(SAVED_CONFIG)).with_context(|| format!("Keeping {}", path.display()))?;
-            continue;
+    let mut failures: Vec<String> = Vec::new();
+    for rel in &owned {
+        let path = target_dir.join(rel);
+        let outcome = if rel.eq_ignore_ascii_case(CONFIG_FILE) {
+            match read_ini(&path) {
+                Ok(Some(text)) if !text.trim().is_empty() && !untouched(&text) => {
+                    fs::rename(&path, target_dir.join(SAVED_CONFIG))
+                        .with_context(|| format!("Keeping {}", path.display()))
+                }
+                Ok(_) => remove_if_exists(&path),
+                Err(error) => Err(error),
+            }
+        } else {
+            remove_if_exists(&path)
+        };
+        if let Err(error) = outcome {
+            failures.push(format!("{error:#}"));
         }
-        remove_if_exists(&path)?;
     }
-    remove_if_exists(&marker_path(target_dir))?;
+    if failures.is_empty()
+        && let Err(error) = remove_if_exists(&marker_path(target_dir))
+    {
+        failures.push(format!("{error:#}"));
+    }
     for rel in MANAGED_DIRS {
         // Only removes the directory when completely empty so player files stay intact.
         let _ = fs::remove_dir(target_dir.join(rel));
     }
+    ensure!(
+        failures.is_empty(),
+        "Could not remove {} OptiScaler file(s), so OptiScaler may still load. Close the game and try again. {}",
+        failures.len(),
+        failures.join("; ")
+    );
     Ok(())
 }
 
@@ -709,6 +731,31 @@ mod tests {
         assert_eq!(value(&after, "DLSSG", "OverrideInterpolationCount"), ["auto"]);
         assert_eq!(value(&after, "DLSSG", "InterpolationCount"), ["5"]);
         assert_eq!(value(&after, "XeFG", "OverrideInterpolationCount"), ["5"]);
+    }
+
+    #[test]
+    fn cleanup_tries_every_file_and_reports_all_that_stayed() {
+        let fx = Fixture::new();
+        install(&fx.target, &fx.sources, 2).unwrap();
+        // A directory in a file's place cannot be removed as a file.
+        for rel in [PROXY_DLL, "OptiScaler/libxess_fg.dll"] {
+            fs::remove_file(fx.target.join(rel)).unwrap();
+            fs::create_dir(fx.target.join(rel)).unwrap();
+        }
+
+        let error = format!("{:#}", cleanup(&fx.target).unwrap_err());
+        assert!(error.contains("Could not remove 2 "), "{error}");
+        assert!(error.contains(PROXY_DLL) && error.contains("libxess_fg.dll"), "{error}");
+        for rel in [CONFIG_FILE, "OptiScaler/libxell.dll", PLUGIN_REL] {
+            assert!(!fx.target.join(rel).exists(), "{rel} should be removed despite earlier failures");
+        }
+        assert!(marker_path(&fx.target).is_file(), "the marker stays so cleanup can be retried");
+
+        for rel in [PROXY_DLL, "OptiScaler/libxess_fg.dll"] {
+            fs::remove_dir(fx.target.join(rel)).unwrap();
+        }
+        cleanup(&fx.target).unwrap();
+        assert!(!fx.target.join(OPTI_FOLDER).exists());
     }
 
     #[test]

@@ -210,6 +210,9 @@ export interface ReleaseEntry {
   checksumsUrl: string
   source: string
   isCurrent: boolean
+  isNewer: boolean
+  /** A release candidate, by its tag. */
+  candidate: boolean
 }
 
 export interface LaunchCommandPreview {

@@ -21,6 +21,9 @@ import { asyncComputeNote, withoutAsyncOn } from './async-compute'
 import { settleMultiplier, xemfgActive } from './xemfg-multiplier'
 import { MAX_PERCENT, MIN_PERCENT, RENDER_SCALE_PRESETS, customScale, drawnSize, modeOfPercent, percentOfMode, scaleOfMode } from './render-scale'
 import { playSignatureSplash } from './splash'
+import { settingsExportName } from './settings-export'
+import { measureFigures, runTime, runTotals, shownRun, statusPill, type FlickerRun, type FlickerStop } from './flicker-summary'
+import { LENGTH_SCALES, minutes, presetOf, runnableScenes, scaledSeconds, SCENE_PRESETS, storedScale, storedScenes, toggledScenes, type FlickerScene } from './flicker-scenes'
 import {
   advancedEngineFields,
   advancedGroup,
@@ -150,6 +153,7 @@ import { createTrophiesPage } from './trophies/trophies'
 import { createSettingsSearch, SETTING_ROWS } from './settings-search'
 import './debug-tab.css'
 import { createDebugTab } from './debug-tab'
+import { createVersionMenu, versionMenuHtml } from './version-menu'
 
 type Config = Omit<BaseConfig, 'launch'> & { launch: LaunchOptions }
 type Bootstrap = Omit<BaseBootstrap, 'config' | 'defaultLaunch'> & { config: Config; defaultLaunch: LaunchOptions }
@@ -241,6 +245,14 @@ let releasesList: ReleaseEntry[] | null = null
 let releasesLoading = false
 let releasesError = ''
 let selectedReleaseTag = ''
+const versionMenu = createVersionMenu({
+  installed: () => boot?.appVersion || packageVersion,
+  // (The header is there before the settings.)
+  allowDevUpdates: () => config?.launch.allowDevUpdates ?? false,
+  locked: () => updateInstalling,
+  pick: entry => void switchRelease(entry, true),
+  showAll: () => void showAllVersions(),
+})
 let autoPlayTriggered = false
 let customResOpen = false
 let customResDraftW: string | null = null
@@ -304,6 +316,18 @@ let outsideGame = false
 /** Only a development build has a benchmark beside its launcher. */
 let benchmarkAvailable = false
 let benchmarkResult: string | null = null
+/** The newest runs of Benchmark V2 (Experimental), the newest first. */
+let flickerRuns: FlickerRun[] = []
+/** The run whose stops are shown: undefined, the newest; null, none. */
+let flickerChosen: string | null | undefined
+/** A scene file of the player's own for the flicker test; null: the built-in one. */
+let flickerScene: string | null = null
+const FLICKER_SCENES_KEY = 'tequila.benchmarkScenes'
+/** The scenes Benchmark v2 can run, and the ids of those chosen. */
+let flickerScenes: FlickerScene[] = []
+let flickerSelected = storedScenes(localStorage.getItem(FLICKER_SCENES_KEY))
+const FLICKER_LENGTH_KEY = 'tequila.benchmarkLength'
+let flickerLength = storedScale(localStorage.getItem(FLICKER_LENGTH_KEY))
 /** Where the native engine would find MFGUnlocker.dll. Not looked for while the classic one is chosen. */
 let mfgStatus: MfgStatus | undefined
 let mfgRequest = 0
@@ -385,6 +409,11 @@ function optiscalerXefgVendor(): 'nvidia' | 'amd' | 'intel' | 'unknown' {
 
 function isAmdGpu(): boolean {
   return Boolean(hardware?.gpu && /\bamd\b|\bradeon\b/i.test(hardware.gpu))
+}
+
+/** AMD-only switches show as off on other cards; the saved choice is kept. */
+function notForThisGpu(key: string): boolean {
+  return (key === 'amdFoliageFix' || key === 'rdna2ShadowFix') && Boolean(hardware?.gpu) && !isAmdGpu()
 }
 
 function isIntelGpu(): boolean {
@@ -615,7 +644,7 @@ function getFieldDimState(key: string): DimState {
   if (key === 'beer_rr' && !isNvidiaGpu()) {
     return { disabled: true, offHint: 'Needs a GeForce RTX card: it runs on DLSS Ray Reconstruction.' }
   }
-  if ((key === 'amdFoliageFix' || key === 'rdna2ShadowFix') && hardware?.gpu && !isAmdGpu()) {
+  if (notForThisGpu(key)) {
     return { disabled: true, offHint: 'Only for AMD Radeon GPUs.' }
   }
   if (key === 'upscaler_sharpener') {
@@ -1000,7 +1029,10 @@ function saveConfig(flashLabel?: string): Promise<void> {
   const snapshot = structuredClone(config)
   savingCount++
   updateSyncPill()
-  const write = configQueue.then(() => invoke<void>('save_config', { config: snapshot }))
+  const write = configQueue.then(async () => {
+    const warning = await invoke<string | null>('save_config', { config: snapshot })
+    if (warning) setNotice(warning, true)
+  })
   configQueue = write
     .then(() => {
       if (flashLabel) flashSaved(`Saved · ${flashLabel}`)
@@ -1373,6 +1405,7 @@ function updatePaletteTrigger(): void {
 function updateChrome(): void {
   el('app-frame')?.setAttribute('data-tab', tab)
   updateBenchmark()
+  updateFlickerTest()
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
     const selected = btn.dataset.tab === tab
     btn.setAttribute('aria-selected', String(selected))
@@ -2778,7 +2811,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
         value="${esc(val)}" placeholder="stable" aria-label="Mip bias mode or numeric offset">
       <datalist id="bias-modes">${field.choices?.map(([v]) => `<option value="${esc(v)}"></option>`).join('')}</datalist>`
   } else if (field.control === 'toggle') {
-    const on = field.words ? val === field.words[1] : !!val
+    const on = !notForThisGpu(field.key) && (field.words ? val === field.words[1] : !!val)
     controlHtml = `
       ${extraAction}
       <label class="switch">
@@ -3973,12 +4006,30 @@ function renderVersionRollbackSection(): string {
       </div>`
 }
 
+/** From the version menu, which has only the newest ones, to the section with every release. */
+async function showAllVersions(): Promise<void> {
+  capturingBind = null
+  search = ''
+  const box = el<HTMLInputElement>('setting-search')
+  if (box) box.value = ''
+  settingsTab = 'game'
+  if (tab === 'Settings') drawSettingsTabContent()
+  else selectTab('Settings')
+  const show = () => el('version-rollback-section')?.scrollIntoView({ block: 'center' })
+  show()
+  if (!releasesList) await runAction('load-releases')
+  if (tab !== 'Settings' || settingsTab !== 'game') return
+  show()
+  const section = el('version-rollback-section')
+  section?.querySelector<HTMLElement>('select, button')?.focus({ preventScroll: true })
+}
+
 function askBeforeVersionSwitch(entry: ReleaseEntry): Promise<boolean> {
   const dialog = document.createElement('dialog')
   dialog.className = 'ask-dialog'
   dialog.tabIndex = -1
   dialog.setAttribute('aria-labelledby', 'rollback-title')
-  dialog.setAttribute('aria-describedby', 'rollback-body')
+  dialog.setAttribute('aria-describedby', entry.candidate ? 'rollback-body rollback-experimental' : 'rollback-body')
   dialog.innerHTML = `
     <h2 id="rollback-title" data-no-i18n>${esc(t('Switch to TEQUILA v{0}?', entry.version))}</h2>
     <p id="rollback-body" data-no-i18n>${esc(
@@ -3988,6 +4039,7 @@ function askBeforeVersionSwitch(entry: ReleaseEntry): Promise<boolean> {
         entry.source,
       ),
     )}</p>
+    ${entry.candidate ? `<p id="rollback-experimental" class="ask-experimental" data-no-i18n>${esc(t('This is an experimental test version, not a finished release. It can have bugs or crash.'))}</p>` : ''}
     <div class="ask-buttons">
       <button type="button" class="btn ghost" data-answer="cancel">Cancel</button>
       <button type="button" class="btn primary" data-answer="confirm">Switch &amp; Restart</button>
@@ -4719,7 +4771,7 @@ function syncReportButtons(): void {
 function renderConsole(): string {
   const counts = logFilterCounts()
   return `
-    <div class="console-shell">${renderBenchmark()}
+    <div class="console-shell">${renderBenchmark()}${renderFlickerTest()}
       <div class="console-toolbar">
         <div class="pill-bar" role="group" aria-label="Console output filter">
           <button type="button" class="filter-pill" data-log-filter="all" aria-pressed="${logFilter === 'all'}">
@@ -4791,6 +4843,199 @@ async function refreshBenchmarkAvailability(): Promise<void> {
   else benchmarkResult = null
   if (changed && tab === 'Console') renderPane()
   else updateBenchmark()
+}
+
+/** Benchmark v2 (the flicker test): a native start that plays one scene on a copy of the saves. */
+function renderFlickerTest(): string {
+  return `
+      <div class="card flicker-card" role="group" aria-label="Benchmark V2 (Experimental)">
+        <div class="benchmark-bar">
+          <div class="flicker-about">
+            <strong>Benchmark V2 (Experimental)</strong>
+            <span class="flicker-note">Camera scenes for lighting, flicker and frame times, apart from the benchmark. Runs on a copy of your save and reads summary.json for each stop.</span>
+          </div>
+          <details class="flicker-picker" id="flicker-picker"${el<HTMLDetailsElement>('flicker-picker')?.open ? ' open' : ''}>
+            <summary><span class="chevron">${icons.chevron}</span><strong>Scenes</strong><span class="flicker-chosen" id="flicker-chosen" data-no-i18n></span></summary>
+            <div class="flicker-picker-body" id="flicker-picker-body" data-no-i18n></div>
+          </details>
+          <div class="flicker-hint" id="flicker-hint" role="status" hidden>Select at least one scene to run Benchmark v2.</div>
+          <div class="console-actions">
+            <button type="button" class="btn sm primary" id="start-flicker-test" data-action="start-flicker-test">Run Benchmark v2</button>
+            <button type="button" class="btn sm" data-action="pick-flicker-scene">Custom scene file</button>
+            <button type="button" class="btn sm" data-action="clear-flicker-scene" id="clear-flicker-scene" hidden>Use built-in scene</button>
+            <button type="button" class="btn sm" data-action="refresh-flicker-test">Refresh</button>
+            <button type="button" class="btn sm" data-action="open-flicker-folder">${icons.folder}<span>Open folder</span></button>
+          </div>
+        </div>
+        <div class="flicker-result" id="flicker-result" data-no-i18n></div>
+      </div>`
+}
+
+function flickerPill(status: string): string {
+  const pill = statusPill(status)
+  return `<span class="flicker-pill" data-tone="${pill.tone}">${esc(t(pill.label))}</span>`
+}
+
+function flickerStopHtml(run: FlickerRun, stop: FlickerStop): string {
+  const figures = stop.measures.map(measure => {
+    const f = measureFigures(measure)
+    if (!f) return ''
+    return `<div class="flicker-figures">${[
+      measure.name,
+      t('{0} FPS', f.fps),
+      t('avg {0} ms', f.avgMs),
+      t('p99 {0} ms', f.p99Ms),
+      t('longest {0} ms', f.worstMs),
+      t('{0} frames', f.frames),
+    ].filter(Boolean).map(text => `<span>${esc(text)}</span>`).join('')}</div>`
+  }).join('')
+  const shots = stop.shots.map(shot => `<button type="button" class="flicker-shot" data-action="open-flicker-shot" data-run="${esc(run.run)}" data-shot="${esc(shot)}">${esc(shot)}</button>`).join('')
+  return `<li class="flicker-stop">
+    <div class="flicker-line"><strong>${esc(stop.name)}</strong>${flickerPill(stop.status)}${stop.unfocused ? `<span class="flicker-pill" data-tone="neutral">${esc(t('Unfocused'))}</span>` : ''}</div>
+    ${stop.error ? `<div class="flicker-error">${esc(stop.error)}</div>` : ''}${figures}
+    ${shots ? `<div class="flicker-shots">${shots}</div>` : ''}
+  </li>`
+}
+
+function flickerRunHtml(run: FlickerRun, shown: boolean): string {
+  const totals = runTotals(run)
+  const facts = [
+    totals.total ? t('{0}/{1} stops passed', totals.passed, totals.total) : '',
+    totals.fps === null ? '' : t('avg {0} FPS', totals.fps.toFixed(1)),
+  ].filter(Boolean)
+  const row = `<button type="button" class="flicker-run-row" data-action="toggle-flicker-run" data-run="${esc(run.run)}" aria-expanded="${shown}">
+    <span class="chevron">${icons.chevron}</span><span class="flicker-time">${esc(runTime(run.run))}</span>${flickerPill(run.outcome)}
+    <span class="flicker-facts">${facts.map(esc).join(' &middot; ')}</span>
+  </button>`
+  if (!shown) return `<div class="flicker-run">${row}</div>`
+  const meta = [
+    run.scenes?.length ? run.scenes.map(flickerSceneName).join(', ') : (run.benchmark ?? ''),
+    totals.frames ? t('Measured {0} frames in {1} s', totals.frames, (totals.durationMs / 1000).toFixed(1)) : '',
+  ].filter(Boolean)
+  const error = run.outcome === 'missing' ? t('No readable summary.json') : run.error
+  return `<div class="flicker-run is-open">${row}
+    <div class="flicker-detail">
+      <div class="flicker-meta">
+        <span title="${esc(run.path)}">${meta.map(esc).join(' &middot; ')}</span>
+        <button type="button" class="btn sm" data-action="open-flicker-run" data-run="${esc(run.run)}">${icons.folder}<span>${esc(t('Open run'))}</span></button>
+      </div>
+      ${error ? `<div class="flicker-error">${esc(error)}</div>` : ''}
+      <ul class="flicker-stops">${run.stops.map(stop => flickerStopHtml(run, stop)).join('')}</ul>
+    </div>
+  </div>`
+}
+
+function flickerHistoryHtml(): string {
+  const scene = flickerScene ? `<div class="flicker-scene">${esc(t('Scene: {0}', flickerScene))}</div>` : ''
+  const [newest, ...older] = flickerRuns
+  if (!newest) return `${scene}<div class="flicker-empty">${esc(t('No Benchmark v2 runs yet. Each run and its summary is listed here.'))}</div>`
+  const shown = shownRun(flickerRuns, flickerChosen)
+  const html = (run: FlickerRun) => flickerRunHtml(run, run.run === shown)
+  return `${scene}${html(newest)}${older.length ? `<div class="flicker-heading">${esc(t('Previous runs'))}</div>${older.map(html).join('')}` : ''}`
+}
+
+function flickerSceneName(id: string): string {
+  const scene = flickerScenes.find(s => s.id === id)
+  return scene ? (scene.custom ? scene.name : t(scene.name)) : id
+}
+
+function flickerChosenHtml(ids: string[]): string {
+  if (flickerScene) return esc(t('Custom scene file'))
+  const chosen = flickerScenes.filter(scene => ids.includes(scene.id))
+  if (!chosen.length) return ids.map(esc).join(', ')
+  const names = chosen.map(scene => flickerSceneName(scene.id)).join(', ')
+  const tags = [...new Set(chosen.map(scene => scene.tag))].map(tag => `<span class="flicker-tag">${esc(tag)}</span>`).join('')
+  const total = chosen.reduce((sum, scene) => sum + scaledSeconds(scene, flickerLength), 0)
+  return `<span class="flicker-names" title="${esc(names)}">${esc(names)}</span>${tags}${flickerLength === 1 ? '' : `<span>${flickerLength}&times;</span>`}<span>${esc(t('about {0} min', minutes(total)))}</span>`
+}
+
+function flickerPickerHtml(ids: string[]): string {
+  const preset = presetOf(flickerSelected)
+  const locked = flickerScene ? ' disabled' : ''
+  const presets = SCENE_PRESETS.map(p => `<button type="button" class="btn sm" data-action="flicker-preset" data-suite="${p.id}" aria-pressed="${p.id === preset}"${locked}>${esc(t(p.label))}</button>`).join('')
+  const rows = flickerScenes.map(scene => `<label class="flicker-option" title="${esc(scene.error ?? (scene.custom ? scene.description : t(scene.description)))}">
+    <input type="checkbox" data-flicker-scene="${esc(scene.id)}"${ids.includes(scene.id) ? ' checked' : ''}${scene.error ? ' disabled' : locked}>
+    <span>${esc(flickerSceneName(scene.id))}</span>
+    <span class="flicker-tag">${esc(scene.tag)}</span>
+    <span class="flicker-duration">${esc(scene.error ? t('Invalid') : t('about {0} min', minutes(scaledSeconds(scene, flickerLength))))}</span>
+  </label>`).join('')
+  const lengths = LENGTH_SCALES.map(scale => `<button type="button" class="btn sm" data-action="flicker-length" data-scale="${scale}" aria-pressed="${scale === flickerLength}"${locked}>${scale}&times;</button>`).join('')
+  return `<div class="flicker-presets flicker-length" role="group" aria-label="${esc(t('Scene length'))}"><span>${esc(t('Scene length'))}</span>${lengths}</div><div class="flicker-presets">${presets}</div><div class="flicker-options">${rows}</div>`
+}
+
+function setFlickerSelected(ids: string[]): void {
+  flickerSelected = ids
+  localStorage.setItem(FLICKER_SCENES_KEY, JSON.stringify(ids))
+  updateFlickerTest()
+}
+
+/** What each element was last filled with: it is not filled again with the same. */
+const flickerDrawn = new WeakMap<HTMLElement, string>()
+
+/** The summary line and the list of the scene picker. A pressed preset or box keeps the keyboard. */
+function updateFlickerPicker(ids: string[]): void {
+  const fill = (id: string, html: string) => {
+    const element = el(id)
+    if (!element || flickerDrawn.get(element) === html) return
+    flickerDrawn.set(element, html)
+    const held = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement.dataset : null
+    const focused = held ? { scene: held.flickerScene, suite: held.suite, scale: held.scale } : null
+    element.innerHTML = html
+    if (focused) {
+      Array.from(element.querySelectorAll<HTMLElement>('input, button'))
+        .find(e => e.dataset.flickerScene === focused.scene && e.dataset.suite === focused.suite && e.dataset.scale === focused.scale)
+        ?.focus({ preventScroll: true })
+    }
+  }
+  fill('flicker-chosen', flickerChosenHtml(ids))
+  fill('flicker-picker-body', flickerPickerHtml(ids))
+}
+
+function updateFlickerTest(): void {
+  const ids = runnableScenes(flickerScenes, flickerSelected)
+  const none = !flickerScene && !ids.length
+  const start = el<HTMLButtonElement>('start-flicker-test')
+  if (start) start.disabled = !ready || isBusyProcess() || gameRuns() || runtimeBusy || updateInstalling || none
+  const hint = el('flicker-hint')
+  if (hint) hint.hidden = !none
+  updateFlickerPicker(ids)
+  const clear = el<HTMLButtonElement>('clear-flicker-scene')
+  if (clear) clear.hidden = !flickerScene
+  const result = el('flicker-result')
+  if (!result) return
+  const html = flickerHistoryHtml()
+  if (flickerDrawn.get(result) === html) return
+  flickerDrawn.set(result, html)
+  // A row that was pressed keeps the keyboard, and the list its place.
+  const focused = document.activeElement instanceof HTMLElement && result.contains(document.activeElement) ? document.activeElement : null
+  const top = result.scrollTop
+  result.innerHTML = html
+  result.scrollTop = top
+  if (focused) {
+    const { action, run, shot } = focused.dataset
+    Array.from(result.querySelectorAll<HTMLElement>('button'))
+      .find(b => b.dataset.action === action && b.dataset.run === run && b.dataset.shot === shot)
+      ?.focus({ preventScroll: true })
+  }
+}
+
+async function refreshFlickerTest(): Promise<void> {
+  const [runs, scenes] = await Promise.all([
+    invoke<FlickerRun[]>('flicker_test_history').catch(() => []),
+    invoke<FlickerScene[]>('flicker_test_scenes', { dataDir: config.paths.dataDir || null }).catch(() => []),
+  ])
+  flickerScenes = scenes
+  // A new run is the one to look at.
+  if (runs[0]?.run !== flickerRuns[0]?.run) flickerChosen = undefined
+  flickerRuns = runs
+  updateFlickerTest()
+}
+
+async function pickFlickerScene(): Promise<void> {
+  const chosen = await open({ title: 'Select a scene file', multiple: false, filters: [{ name: 'Scene', extensions: ['txt'] }] })
+  if (typeof chosen !== 'string') return
+  flickerScene = chosen
+  updateFlickerTest()
 }
 
 function appendConsoleLines(lines: StoredLogLine[], reset = false): void {
@@ -5322,7 +5567,7 @@ async function mayPlayWithoutMaxRt(): Promise<boolean> {
   }
 }
 
-async function launchProcess(kind: ProcessKind, benchmark = false): Promise<void> {
+async function launchProcess(kind: ProcessKind, benchmark = false, flicker = false): Promise<void> {
   if (isBusyProcess() || runtimeBusy) return
   if (kind === 'play' && !ready) return
   if (kind === 'play' && !await mayPlayWithoutMaxRt()) return
@@ -5335,7 +5580,13 @@ async function launchProcess(kind: ProcessKind, benchmark = false): Promise<void
     settleXemfgMultiplier()
     await flushSettingWrites()
     await Promise.all([configQueue, settingsQueue])
-    await invoke<void>('start_process', { config, kind, changes: {}, benchmark })
+    if (flicker) await invoke<void>('start_flicker_test', {
+      config,
+      scenePath: flickerScene,
+      sceneIds: flickerScene ? null : runnableScenes(flickerScenes, flickerSelected),
+      lengthScale: flickerScene ? null : flickerLength,
+    })
+    else await invoke<void>('start_process', { config, kind, changes: {}, benchmark })
   } catch (error) {
     telemetry.startedAt = null
     setNotice(error, true)
@@ -5783,10 +6034,9 @@ async function loadPs5PresetValues(): Promise<void> {
 
 async function exportSettings(): Promise<void> {
   if (exportSettingsDisabled()) return
-  const date = new Date().toISOString().slice(0, 10)
   const path = await save({
     title: 'Export settings',
-    defaultPath: `tequila-settings-${date}.json`,
+    defaultPath: settingsExportName(new Date()),
     filters: [{ name: 'Tequila settings', extensions: ['json'] }],
   })
   if (!path) return
@@ -6884,6 +7134,34 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (benchmarkAvailable && !gameRuns() && !updateInstalling) await launchProcess('play', true)
       break
     case 'benchmark-results': await invoke<void>('open_benchmark_results'); break
+    case 'start-flicker-test':
+      if (!gameRuns() && !updateInstalling) await launchProcess('play', false, true)
+      break
+    case 'pick-flicker-scene': await pickFlickerScene(); break
+    case 'flicker-preset': {
+      const preset = SCENE_PRESETS.find(p => p.id === triggerBtn?.dataset.suite)
+      if (preset) setFlickerSelected([...preset.scenes])
+      break
+    }
+    case 'flicker-length':
+      flickerLength = storedScale(triggerBtn?.dataset.scale ?? null)
+      localStorage.setItem(FLICKER_LENGTH_KEY, String(flickerLength))
+      updateFlickerTest()
+      break
+    case 'clear-flicker-scene':
+      flickerScene = null
+      updateFlickerTest()
+      break
+    case 'open-flicker-folder': await invoke<void>('open_flicker_test_folder'); break
+    case 'open-flicker-run': await invoke<void>('open_flicker_test_folder', { run: triggerBtn?.dataset.run }); break
+    case 'open-flicker-shot': await invoke<void>('open_flicker_test_folder', { run: triggerBtn?.dataset.run, shot: triggerBtn?.dataset.shot }); break
+    case 'refresh-flicker-test': await refreshFlickerTest(); break
+    case 'toggle-flicker-run': {
+      const run = triggerBtn?.dataset.run
+      flickerChosen = shownRun(flickerRuns, flickerChosen) === run ? null : run
+      updateFlickerTest()
+      break
+    }
     case 'open-logs':
       await invoke<void>('open_logs')
       break
@@ -7185,40 +7463,46 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     }
     case 'switch-release': {
-      if (updateInstalling) break
-      if (isBusyProcess()) {
-        setNotice('Stop TEQUILA before switching versions.', true)
-        break
-      }
-      if (runtimeBusy) {
-        setNotice('Wait for runtime installation to finish before switching versions.', true)
-        break
-      }
       const entry = releasesList?.find(r => r.tag === selectedReleaseTag) ?? releasesList?.[0]
-      if (!entry || entry.isCurrent) break
-      if (!(await askBeforeVersionSwitch(entry))) break
-      closeReleaseNotes()
-      updateInstalling = true
-      updateDismissed = false
-      updateProgress = { stage: 'checking', message: `Switching to TEQUILA v${entry.version}…`, bytes: 0, total: null }
-      updateChrome()
-      try {
-        await configQueue
-        await invoke<UpdateInfo>('install_release', {
-          larpExe: config.paths.larpExe,
-          tag: entry.tag,
-          assetUrl: entry.assetUrl,
-          checksumsUrl: entry.checksumsUrl,
-        })
-      } catch (error) {
-        updateInstalling = false
-        updateProgress = undefined
-        setNotice(error, true)
-        updateChrome()
-        if (tab === 'Settings' && settingsTab === 'game') drawSettingsTabContent()
-      }
+      if (entry) await switchRelease(entry, false)
       break
     }
+  }
+}
+
+/** Installs a listed release after a question. `fromMenu`: picked in the version menu, which offers dev builds to all. */
+async function switchRelease(entry: ReleaseEntry, fromMenu: boolean): Promise<void> {
+  if (updateInstalling) return
+  if (isBusyProcess()) {
+    setNotice('Stop TEQUILA before switching versions.', true)
+    return
+  }
+  if (runtimeBusy) {
+    setNotice('Wait for runtime installation to finish before switching versions.', true)
+    return
+  }
+  if (entry.isCurrent) return
+  if (!(await askBeforeVersionSwitch(entry))) return
+  closeReleaseNotes()
+  updateInstalling = true
+  updateDismissed = false
+  updateProgress = { stage: 'checking', message: `Switching to TEQUILA v${entry.version}…`, bytes: 0, total: null }
+  updateChrome()
+  try {
+    await configQueue
+    await invoke<UpdateInfo>('install_release', {
+      larpExe: config.paths.larpExe,
+      tag: entry.tag,
+      assetUrl: entry.assetUrl,
+      checksumsUrl: entry.checksumsUrl,
+      fromMenu,
+    })
+  } catch (error) {
+    updateInstalling = false
+    updateProgress = undefined
+    setNotice(error, true)
+    updateChrome()
+    if (tab === 'Settings' && settingsTab === 'game') drawSettingsTabContent()
   }
 }
 
@@ -7262,6 +7546,8 @@ function drawUpdateUi(): void {
         : `TEQUILA v${version} — click to check for updates`
     }
   }
+
+  versionMenu.draw()
 
   const banner = el('update-banner')
   const show = updateInstalling || (Boolean(updateInfo?.updateAvailable) && !updateDismissed)
@@ -7341,6 +7627,8 @@ async function checkForUpdates(manual: boolean): Promise<void> {
     const info = await invoke<UpdateInfo>('check_update')
     if (updateOutdated) return
     updateInfo = info
+    // An update tells of a release candidate only with "Allow dev updates" on. Without it the version menu does.
+    if (!config.launch.allowDevUpdates) void versionMenu.look()
     if (info.updateAvailable) {
       updateDismissed = false
     } else if (manual) {
@@ -7560,9 +7848,14 @@ function wireEvents(): void {
   app.addEventListener('change', event => {
     const target = event.target as HTMLInputElement | HTMLSelectElement
     if (marketPage.change(target)) return
+    if (target.dataset.flickerScene !== undefined) {
+      setFlickerSelected(toggledScenes(flickerSelected, target.dataset.flickerScene, (target as HTMLInputElement).checked))
+      return
+    }
     if (target.dataset.language !== undefined) {
       void setLanguage(target.value).then(() => {
         shareLanguage()
+        versionMenu.draw()
         marketPage.languageChanged()
         // The page has a line of its own in some languages.
         if (tab === 'Mods') renderPane()
@@ -8052,6 +8345,7 @@ function mountShell(): void {
           <button type="button" class="top-ver-btn" id="rail-update-btn" data-action="check-update" title="Check for TEQUILA updates">
             <span class="rail-update-ver">v${esc(boot?.appVersion || packageVersion)}</span>
           </button>
+          ${versionMenuHtml}
           <div class="win-controls" aria-label="Window controls">
             <button type="button" class="win-btn" data-action="win-min" title="Minimize" aria-label="Minimize window">${icons.winMin}</button>
             <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="Maximize" aria-label="Maximize window">${icons.winMax}</button>
@@ -8175,6 +8469,7 @@ async function main(): Promise<void> {
   // picture, and everything below gets ready behind it.
   const frameEl = el('app-frame')
   if (frameEl) playSignatureSplash(frameEl, tequilaLogoUrl, cinemaStageUrl)
+  versionMenu.mount()
   watchHeader()
   const [started, running, benchmark] = await Promise.all([
     invoke<Bootstrap>('bootstrap'),
@@ -8195,6 +8490,7 @@ async function main(): Promise<void> {
   syncPlaytimeTicker()
   updatePlaytimeUi()
   void refreshBenchmark()
+  void refreshFlickerTest()
   syncGameRunning()
 
   await Promise.all([
@@ -8229,6 +8525,7 @@ async function main(): Promise<void> {
         }
         if (process.kind === 'play') {
           void refreshBenchmark()
+          void refreshFlickerTest()
           void refreshSettings()
           if (tab === 'Setup') void refreshSetup()
         } else if (process.kind === 'shaders' && tab === 'Setup') {

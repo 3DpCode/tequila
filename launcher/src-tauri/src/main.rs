@@ -9,6 +9,7 @@ mod cpu_profile;
 mod debug_vars;
 mod devmode;
 mod discord_rpc;
+mod flicker_test;
 mod foreground;
 mod game_state;
 mod hardware;
@@ -175,16 +176,19 @@ fn read_debug_vars(text: String) -> debug_vars::Read {
 }
 
 #[tauri::command(async)]
-fn save_config(state: State<'_, Launcher>, config: Config) -> Reply<()> {
+fn save_config(state: State<'_, Launcher>, config: Config) -> Reply<Option<String>> {
     let _lock = state.settings_io.lock().unwrap();
     reply(config.save(&state.base))?;
+    // Saved either way. The page is told when OptiScaler is off and its files would not go.
+    let mut left_behind = None;
     if let Ok(root) = process::runtime_dir(&config.paths.larp_exe) {
         if let Some(warning) = process::sync_optiscaler_xefg(&root, &config, hardware::detect().vendor_id) {
             eprintln!("OptiScaler XeFG: {warning}");
+            left_behind = (!config.launch.optiscaler_xefg).then_some(warning);
         }
     }
     state.discord.update_config(config.discord);
-    Ok(())
+    Ok(left_behind)
 }
 
 /// The controller combination as it is now, after the game's menu may have changed it: `(on, combination)`, or nothing new.
@@ -358,7 +362,31 @@ fn start_process(
         .try_lock()
         .map_err(|_| "Another launcher operation is in progress".to_owned())?;
     let _settings = state.settings_io.lock().unwrap();
-    reply(state.runner.start(app, &state.base, config, kind, changes, benchmark.unwrap_or(false)))
+    reply(state.runner.start(app, &state.base, config, kind, changes, benchmark.unwrap_or(false), None))
+}
+
+/// Off the main thread: the player's data is copied first.
+#[tauri::command]
+async fn start_flicker_test(
+    app: AppHandle,
+    state: State<'_, Launcher>,
+    config: Config,
+    scene_path: Option<PathBuf>,
+    scene_ids: Option<Vec<String>>,
+    length_scale: Option<f32>,
+) -> Reply<()> {
+    let state = state.inner().clone();
+    async_runtime::spawn_blocking(move || {
+        let _operation = state
+            .operations
+            .try_lock()
+            .map_err(|_| "Another launcher operation is in progress".to_owned())?;
+        let _settings = state.settings_io.lock().unwrap();
+        let request = flicker_test::Request { scene: scene_path, scene_ids, length_scale };
+        reply(state.runner.start(app, &state.base, config, process::Kind::Play, Values::default(), false, Some(&request)))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -700,9 +728,10 @@ async fn install_update(
 }
 
 #[tauri::command]
-async fn list_releases(state: State<'_, Launcher>) -> Reply<Vec<updater::ReleaseEntry>> {
+async fn list_releases(state: State<'_, Launcher>, for_menu: Option<bool>) -> Reply<Vec<updater::ReleaseEntry>> {
     let state = state.inner().clone();
-    async_runtime::spawn_blocking(move || reply(updater::list_releases(allow_dev_updates(&state))))
+    let for_menu = for_menu.unwrap_or(false);
+    async_runtime::spawn_blocking(move || reply(updater::list_releases(allow_dev_updates(&state), for_menu)))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -715,6 +744,7 @@ async fn install_release(
     tag: String,
     asset_url: String,
     checksums_url: String,
+    from_menu: Option<bool>,
 ) -> Reply<updater::UpdateInfo> {
     let state = state.inner().clone();
     async_runtime::spawn_blocking(move || {
@@ -739,6 +769,7 @@ async fn install_release(
                 asset_url,
                 checksums_url,
                 allow_dev_updates(&state),
+                from_menu.unwrap_or(false),
             )
         })())
     })
@@ -1258,7 +1289,7 @@ fn play_saved(app: &AppHandle, config: Result<Config>) -> Result<()> {
         }
     });
     config
-        .and_then(|config| state.runner.start(app.clone(), &state.base, config, process::Kind::Play, Values::new(), false))
+        .and_then(|config| state.runner.start(app.clone(), &state.base, config, process::Kind::Play, Values::new(), false, None))
         .inspect_err(|error| log_play_error(&state.base, error))
         .context("The game could not be started. Open the launcher without --play to check its settings")?;
     // (What fails from here on is in the log already.)
@@ -1471,6 +1502,10 @@ fn main() {
             benchmark::benchmark_available,
             benchmark::open_benchmark_results,
             benchmark::latest_benchmark_result,
+            start_flicker_test,
+            flicker_test::flicker_test_history,
+            flicker_test::flicker_test_scenes,
+            flicker_test::open_flicker_test_folder,
         ])
         .run(tauri::generate_context!())
         .expect("LARP Launcher failed to start");

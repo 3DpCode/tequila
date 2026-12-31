@@ -231,7 +231,7 @@ pub struct LaunchOptions {
     /// The Debug tab's text ([`crate::debug_vars`]), one variable to a line.
     pub debug_vars: String,
     /// Updates may also be the dev and release-candidate builds of [`crate::updater::DEV_REPO`]. Opt-in. Off: no
-    /// update is offered from that repository.
+    /// update is offered from that repository, and only the version menu lists its builds.
     pub allow_dev_updates: bool,
     /// Missing in older files, which had it on by default: those are switched off once by [`review_dev_updates`].
     #[serde(default)]
@@ -334,7 +334,7 @@ impl Default for LaunchOptions {
             prewarm_reviewed: true,
             rain_barriers: None,
             amd_foliage_fix: false,
-            fine_hair: false,
+            fine_hair: true,
             rdna2_shadow_fix: true,
             memory_governor: false,
             fsr_fg_motion: amd,

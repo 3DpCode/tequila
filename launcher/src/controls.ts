@@ -577,7 +577,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'fineHair',
     label: 'Finer hair',
-    description: 'Off by default. Thinner hair strands and less blur on hair close up, with DLSS or DLAA in Native. No effect with FSR or XeSS. Changing it remakes two shaders at the next start; hair may shimmer more in motion.',
+    description: 'On by default. Thinner hair strands and less blur on hair close up, with DLSS or DLAA in Native. No effect with FSR or XeSS. Changing it remakes two shaders at the next start; hair may shimmer more in motion.',
     control: 'toggle',
   },
   {
