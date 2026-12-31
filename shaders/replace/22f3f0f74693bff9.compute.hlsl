@@ -180,7 +180,7 @@ bool shadowCommits(float t, uint id, uint contribution, uint geometry,
     bool commit;
     if ((header.y & 32u) == 0u)
     {
-        commit = sun_leaf_commits((header.x & 7u) == 3u, min(slot, 999999u), record, _67);
+        commit = sun_leaf_commits((header.x & 7u) == 3u, min(slot, 999999u), record, SUN_LEAF_SAMPLER(_67, samp));
     }
     else
     {

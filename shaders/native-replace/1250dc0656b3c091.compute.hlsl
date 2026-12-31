@@ -226,7 +226,7 @@ bool shadowCommits(inout ShadowQuery rq, ShadowView materials, ShadowView instan
     if ((header.y & 32u) == 0u)
     {
         sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace(), rq.CandidateTriangleRayT());
-        return sun_leaf_commits((header.x & 7u) == 3u, materials >> 4u, record, _67);
+        return sun_leaf_commits((header.x & 7u) == 3u, materials >> 4u, record, SUN_LEAF_SAMPLER(_67, _68));
     }
 
     uint id = rq.CandidateInstanceID();

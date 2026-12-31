@@ -5,18 +5,21 @@
 // - (R & 7) == 3, a card of leaves: it takes the whole triangle for a shadow, so trees throw angular blocks and not the shape of their leaves.
 // - every other kind is let through by the ray: a chain-link fence or a grating has no shadow at all.
 // The lamps' shadows look at the triangle's own texture for the last two. So does sun_leaf_commits, with the same reads:
-// - no shadow where R & 0x3c000 is not 0, as on the PS5 Pro; no test, and the console's answer, where the cutoff at R +84 is not above 0;
+// - no test, and the console's answer, where R & 0x3c000 is not 0 or the cutoff at R +84 is not above 0;
 // - the three corners from the buffer at R +12, their UVs from that at R +16, the scale and offset of the UV at R +68, the texture at R +52;
 // - a hit where alpha is at least the cutoff, and with R bit 18 where that of a second texture is at least 0.125 too: one of 64 rows by the second byte
-//   of the first corner's colour, in the table of layers at entry 6 of the frame's inputs (+0x210 and +0x290 its UV, +0x790 its texture).
+//   of the first corner's colour, in the table of layers at entry 6 of the frame's inputs (+0x210 and +0x290 its UV, +0x790 its texture). Only with
+//   LARP_PRO_LEAVES.
 // A kind the console lets through counts as in the game's own pass over such hits (3d121c93c7f9a057): never with R bit 9, and from behind only where
 // bit 8 says that the material has two sides. Without that a road marking, whose back the ray from the road meets, would shadow the road.
 //
-// The textures are looked at as the PS5 Pro does in its programs of the same names (as AyyLMAO reads them, GPL-3.0-or-later) and both consoles do for the
+// LARP_PRO_LEAVES: the second build of these programs (shaders/leaf-shadows), which runs with LARP_PRO_LEAF_SHADOWS=1. No shadow there where R & 0x3c000 is
+// not 0, and the textures are looked at as the PS5 Pro does in its programs of the same names (as AyyLMAO reads them, GPL-3.0-or-later) and both consoles do for the
 // lamps: at a level by how wide the sun's light is where the ray meets the leaf, at the most down to 64 texels. Gaps far narrower than the soft edge
 // of the shadow are closed there, so rays side by side agree: a soft shape in the place of grain, for no ray more.
 //
-// sun_leaf_mark: the console's. A block all of whose hits are leaves is marked for the next frame, which then traces fewer of its pixels.
+// sun_leaf_mark: the console's. A block all of whose hits are leaves is marked for the next frame, which then traces fewer of its pixels. That can show as
+// blots for leaves in the wind, so the usual build does not mark it.
 //
 // SUN_LEAF_SOFTER in the first of the constants, which none of these programs reads ("Softer shadow noise" in the native renderer's menu): the shadows
 // of leaves are blurred two and a half times as wide, and such a block is not marked. It takes the grain away that is left, for a little of the shape.
@@ -39,7 +42,14 @@ void sun_leaf_told(uint word)
     sun_leaf_here = false;
 }
 
+#ifdef LARP_PRO_LEAVES
 uint sun_leaf_mark() { return sun_leaf_softer ? 0u : 16u; }
+// The sampler: one that repeats, or the one of the console's own test of a card.
+#define SUN_LEAF_SAMPLER(pro, usual) pro
+#else
+uint sun_leaf_mark() { return 0u; }
+#define SUN_LEAF_SAMPLER(pro, usual) usual
+#endif
 
 // The most rays a pixel's light is made of, as the bits of a float: one where what throws the shadow moves or is a leaf.
 uint sun_leaf_count(bool moves, bool leaves, uint usual)
@@ -71,7 +81,11 @@ static float sun_leaf_level;
 
 // `cosine`: of half the sun's width, from which the program makes the ray's way. The light is four times the angle wide (as small as it is, its sine),
 // and the level 7 + log2 of that: once for a pixel, as only the logarithm of the way is another for each leaf.
+#ifdef LARP_PRO_LEAVES
 void sun_leaf_width(float cosine) { sun_leaf_level = 9.0f + 0.5f * log2(saturate(1.0f - cosine * cosine)); }
+#else
+void sun_leaf_width(float cosine) {}
+#endif
 
 bool sun_leaf_candidate(uint primitive, float2 bary, bool front, float far)
 {
@@ -123,11 +137,19 @@ bool sun_leaf_commits(bool whole, uint materials, uint record, SamplerState s)
 {
     ByteAddressBuffer material = sun_leaf_buffer(materials);
     uint kind = material.Load(record);
+#ifdef LARP_PRO_LEAVES
     if ((kind & 0x3c000u) != 0u || (!whole && ((kind & 0x200u) != 0u || (!sun_leaf_front && (kind & 0x100u) == 0u))))
         return false;
     float cutoff = asfloat(material.Load(record + 84u));
     if (!(cutoff > 0.0f))
         return whole;
+#else
+    float cutoff = asfloat(material.Load(record + 84u));
+    if ((kind & 0x3c000u) != 0u || !(cutoff > 0.0f))
+        return whole;
+    if (!whole && ((kind & 0x200u) != 0u || (!sun_leaf_front && (kind & 0x100u) == 0u)))
+        return false;
+#endif
 
     uint2 streams = material.Load2(record + 12u);
     uint slot = sun_leaf_slot(streams.x);
@@ -149,6 +171,10 @@ bool sun_leaf_commits(bool whole, uint materials, uint record, SamplerState s)
     shift = sun_leaf_shift(slot);
     float2 uv = sun_leaf_at(uvs, shift, uvs.Load(shift + 12u), corner);
     float4 fit = asfloat(material.Load4(record + 68u));
+#ifndef LARP_PRO_LEAVES
+    uint image = sun_leaf_slot(material.Load(record + 52u));
+    return sun_leaf_texture(NonUniformResourceIndex(image)).SampleLevel(s, frac(uv * fit.xy + fit.zw), 0.0f).w >= cutoff;
+#else
     uint2 images = material.Load2(record + 52u);
     Texture2D<float4> leaf = sun_leaf_texture(NonUniformResourceIndex(sun_leaf_slot(images.x)));
     uint wide, high;
@@ -169,6 +195,7 @@ bool sun_leaf_commits(bool whole, uint materials, uint record, SamplerState s)
     uv = sun_leaf_at(uvs, shift, uvs.Load(shift + 16u), corner);
     Texture2D<float4> second = sun_leaf_texture(NonUniformResourceIndex(sun_leaf_slot(layers.Load(row + 0x790u))));
     return second.SampleLevel(s, float2(dot(u.xy, uv) + u.z, dot(v.xy, uv) + v.z), level).w >= 0.125f;
+#endif
 }
 
 #endif
