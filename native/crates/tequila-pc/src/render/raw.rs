@@ -185,7 +185,7 @@ pub(super) unsafe fn install(base: usize, pack: &Pack, device: &ID3D12Device) ->
     if !on {
         return Ok(());
     }
-    for name in ["LARP_RR_RAW_KEEP", "LARP_RR_RAW_GUIDES", "LARP_RR_RAW_SPECMV"] {
+    for name in ["LARP_RR_RAW_KEEP", "LARP_RR_RAW_GUIDES"] {
         if of(name).is_some_and(|v| !v.trim().is_empty()) {
             tracing::warn!("Max Ray Tracing: {name} does nothing here");
         }
@@ -562,6 +562,30 @@ fn finite_only() -> bool {
     *ON.get_or_init(|| super::dlss_inputs::says("LARP_RR_RAW_FINITE"))
 }
 
+/// `LARP_RR_RAW_GLASS=0`: leaves the engine's glass reflection resolve untouched instead of writing raw samples into it.
+fn raw_glass() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = super::dlss_inputs::says("LARP_RR_RAW_GLASS");
+        if !on {
+            tracing::info!("Max Ray Tracing: LARP_RR_RAW_GLASS=0, leaving the engine's glass reflection resolve");
+        }
+        on
+    })
+}
+
+/// `LARP_RR_RAW_SPECMV=1`: drives camera-only specular motion vectors from the raw hit-distance guide.
+pub(super) fn specmv() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = super::dlss_inputs::asks("LARP_RR_RAW_SPECMV");
+        if on {
+            tracing::info!("Max Ray Tracing: LARP_RR_RAW_SPECMV=1, using camera-only specular motion vectors");
+        }
+        on
+    })
+}
+
 fn energy(device: &ID3D12Device, list: &ID3D12GraphicsCommandList7, e: &Energy) -> Result<(), String> {
     let mut passes = held(&PASSES);
     let pass = &mut passes.as_mut().ok_or("no programs of ours")?.energy;
@@ -579,16 +603,17 @@ fn energy(device: &ID3D12Device, list: &ID3D12GraphicsCommandList7, e: &Energy) 
     let buffers = [e.scales, e.frame, e.counted.unwrap_or(e.scales)];
     let [samples, rays, surfaces] = e.reads;
     let reads = [Some(samples), Some(rays), Some(surfaces), e.exposure];
-    written(list, [first.0, second.0], || pass.run_with(device, &Batch::new(list), &words, &reads, &e.writes, &buffers, e.size.map(|n| n.div_ceil(16))));
+    written(list, [first.0, second.0], || pass.run_with(device, &Batch::new(list), &words, &reads, &e.writes, &buffers, e.size.map(|n| n.div_ceil(32))));
     Ok(())
 }
 
 /// The samples of what water or glass mirrors, and whose they are, go into the two targets of the engine's. `counted`: as [`Energy::counted`];
-/// `nothing`: an address of noughts.
-fn layer(device: &ID3D12Device, list: &ID3D12GraphicsCommandList7, reads: [Seen; 2], writes: [Seen; 2], size: [u32; 2], counted: Option<u64>, nothing: u64) -> Result<(), String> {
+/// `nothing`: an address of noughts; `water`: keeps the engine's result where a water pixel was filled from history.
+fn layer(device: &ID3D12Device, list: &ID3D12GraphicsCommandList7, reads: [Seen; 2], writes: [Seen; 2], size: [u32; 2], counted: Option<u64>, nothing: u64, water: bool) -> Result<(), String> {
     let mut passes = held(&PASSES);
     let pass = &mut passes.as_mut().ok_or("no programs of ours")?.layers;
-    let words = [size[0], size[1], (writes[0].0 != writes[1].0).into(), counted.is_some().into()];
+    let flags = u32::from(counted.is_some()) | (u32::from(water) << 1);
+    let words = [size[0], size[1], (writes[0].0 != writes[1].0).into(), flags];
     written(list, [writes[0].0, writes[1].0], || pass.run_with(device, &Batch::new(list), &words, &reads.map(Some), &writes, &[counted.unwrap_or(nothing)], size.map(|n| n.div_ceil(8))));
     Ok(())
 }
@@ -904,7 +929,12 @@ impl Recorder {
                 (Some(OPAQUE), ..) => self.remember_rays(pipe),
                 (Some(CULL), ..) => self.keep_words(),
                 (Some(RESOLVE), ..) => self.raw_solid(pipe, counted),
-                (Some(c), ..) if LAYERS.contains(&c) => self.raw_layer(pipe, counted),
+                (Some(c), ..) if LAYERS.contains(&c) => {
+                    if c == LAYERS[1] && !raw_glass() {
+                        return;
+                    }
+                    self.raw_layer(pipe, counted, c == LAYERS[0])
+                }
                 (Some(BEHIND), ..) => self.keep_trace(pipe, TRACE),
                 (None, Some(v), Some(p)) if v == BEHIND_DRAWN.0 && BEHIND_DRAWN.1.contains(&p) => self.keep_trace(pipe, TRACE_DRAWN),
                 _ => return,
@@ -932,7 +962,10 @@ impl Recorder {
         let size = [rays.title.width as u32, rays.title.height];
         let ours = held(&FRAMES).place_words(&r.device, size, now)?;
         // SAFETY: as above; ours stays while a list may use it.
-        let done = unsafe { self.aside_at(std::slice::from_ref(&rays), &[], |list| super::rr_hit::copy(list, &rays.resource, &ours, size)) };
+        let done = unsafe {
+            let (reads, record) = (std::slice::from_ref(&rays), |list: &ID3D12GraphicsCommandList7| super::rr_hit::copy(list, &rays.resource, &ours, size));
+            if self.raw_inline { self.inline_copy(reads, &[], record) } else { self.aside_at(reads, &[], record) }
+        };
         if done { Ok(()) } else { Err("no list to be had".into()) }
     }
 
@@ -956,9 +989,9 @@ impl Recorder {
                 return Err(format!("the rays are {size:?} and {:?} for a picture of {:?}", owners.size(), depth.size()));
             }
             let ours = held(&FRAMES).place_trace(&r.device, size, depth.tex.id, r.space.frames())?;
-            let done = self.aside_at(&[far.tex.clone(), owners.tex.clone()], &[], |list| {
-                super::rr_hit::copies(list, [(&far.tex.resource, &ours[0]), (&owners.tex.resource, &ours[1])], size);
-            });
+            let reads = [far.tex.clone(), owners.tex.clone()];
+            let record = |list: &ID3D12GraphicsCommandList7| super::rr_hit::copies(list, [(&far.tex.resource, &ours[0]), (&owners.tex.resource, &ours[1])], size);
+            let done = if self.raw_inline { self.inline_copy(&reads, &[], record) } else { self.aside_at(&reads, &[], record) };
             if done { Ok(()) } else { Err("no list to be had".into()) }
         }
     }
@@ -1016,7 +1049,9 @@ impl Recorder {
             };
             let mut done = Err("no list to be had".to_owned());
             let buffers = [(scales, 8), (frame, u64::from(FRAME_BYTES)), (counted.unwrap_or(0), 12)];
-            self.aside_reading(&read, &written, &buffers[..2 + usize::from(counted.is_some())], |list| done = energy(&r.device, list, &what));
+            let buffers = &buffers[..2 + usize::from(counted.is_some())];
+            let record = |list: &ID3D12GraphicsCommandList7| done = energy(&r.device, list, &what);
+            if self.raw_inline { self.inline_compute(&read, &written, buffers, record) } else { self.aside_reading(&read, &written, buffers, record) };
             done.inspect(|()| {
                 if BACKOFF.reset(rr::recover().then_some(now)) {
                     tracing::info!("Max Ray Tracing: active again");
@@ -1026,7 +1061,7 @@ impl Recorder {
         }
     }
 
-    unsafe fn raw_layer(&mut self, pipe: Pipe, counted: Option<u64>) -> Result<(), String> {
+    unsafe fn raw_layer(&mut self, pipe: Pipe, counted: Option<u64>, water: bool) -> Result<(), String> {
         let r = self.shared();
         // SAFETY: as above.
         unsafe {
@@ -1052,7 +1087,8 @@ impl Recorder {
             let (read, written) = ([samples.tex.clone(), owners.tex.clone()], outputs.map(|t| t.tex.clone()));
             let mut done = Err("no list to be had".to_owned());
             let buffers = counted.map(|va| (va, 12));
-            self.aside_reading(&read, &written, buffers.as_slice(), |list| done = layer(&r.device, list, [samples.seen(), owners.seen()], [outputs[0].seen(), outputs[1].seen()], size, counted, nothing));
+            let record = |list: &ID3D12GraphicsCommandList7| done = layer(&r.device, list, [samples.seen(), owners.seen()], [outputs[0].seen(), outputs[1].seen()], size, counted, nothing, water);
+            if self.raw_inline { self.inline_compute(&read, &written, buffers.as_slice(), record) } else { self.aside_reading(&read, &written, buffers.as_slice(), record) };
             done
         }
     }

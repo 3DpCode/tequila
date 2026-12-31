@@ -117,7 +117,6 @@ In addition to Tequila's own development (**recompdev**, **Xmarc**), Tequila bui
 - **Tequila v0.8.0** adds from **Marc Mas** (GPL-3.0-or-later): #94 (build variables restored after a build, `-BuildId`), #122 (search over all launcher settings), #146 (Homestead loaded first), #147 (story save events for mods), #148 (MFG-Unlocker 1.8.2 and its settings folder), #153 (texture and memory threads before the engine's spinning workers), #155 (upload buffers given back after a rush), #156 (659 more pipelines compiled before play), `d8216710` (Direct3D 12 component for a new folder, and the error behind a failed start), `d0448716` (views written while a texture is taken over) and `e1b81152` (short waits without a timer). #146, #147, `d0448716` and `e1b81152` are by **albiiced**, from the Story patches.
 - **EngineHook** `dfd0ad8` (GPL-3.0-or-later, `crates/enginehook-adapter/src/wide_clear`, `sites/wide-clear.toml`): when the target of the projected decals still holds the zero of an earlier clear, the clear and the search for tiles left out then, the seven places in the game's code for it, and how that is tested, in the native version (`native/crates/tequila-pc/src/engine/wide_clear.rs`, `LARP_WIDE_CLEAR`).
 - **Fidelity** by 808squigg (`git.gtahub.st/808squigg/Fidelity`, `b294d0d`, GPL-3.0-or-later): file textures that are not kept without being counted (`native/crates/tequila-pc/src/render/files.rs`).
-- **PengVIn** (radicle `z2K8fticzSEZb5PF9YDFk2GHY3V3b`, `c9d6c639`, GPL-3.0-or-later): power cables that keep their own width, and their pixels but far away, for an upscaler (`crates/larp-shader/src/emit/by_hash/code.rs`; the places were found anew in the programs Tequila translates).
 - **PengVIn** (radicle `z2K8fticzSEZb5PF9YDFk2GHY3V3b`, patch `8ac24572`, GPL-3.0-or-later): the switch that takes the split of colours out of the lens of binoculars and scopes and out of the blurs under menus (`LARP_CHROMATIC_ABERRATION=0`, `crates/larp-shader/src/emit/by_hash.rs`; the places were found anew in the programs Tequila translates).
 - **Beer** 0.15.6 by Beer-XOF (`git.gtahub.st/Beer-XOF/Beer`, GPL-3.0-or-later): the yellow filter, which takes back a share of the warm tint the game works out for each frame (`native/crates/tequila-pc/src/engine/color_filter.rs` and its counterpart in the classic version).
 - **Beer** 0.15.6 by Beer-XOF (`git.gtahub.st/Beer-XOF/Beer`, GPL-3.0-or-later): the choice of the four levels of DLSS 5 neural rendering in the menus.
@@ -314,3 +313,23 @@ THE SOFTWARE.
 - **EngineHook** (`git.gtahub.st/EngineHook/EngineHook`, `dfd0ad8`, GPL-3.0-or-later): the approach of starting reads together as soon as their places are known, and of keeping it only for programs that were timed with it (`crates/enginehook-shader-tuning/src/early_reads.rs`), followed by hand in the mesh programs `18bbb989c875c8fb`, `5cde73a584c9955a` and `b7a81f5b96f4ca93` (`shaders/native`). By its `NOTICE`, EngineHook descends from **Leila**, **larp** and **VIctory** (GPL-3.0-or-later).
 - **EngineHook** (`dfd0ad8`, `crates/enginehook-shader-tuning/src/early_reads.rs`, GPL-3.0-or-later): the antialiasing resolve's reads at known places started together, `reads-antialias`, adapted in `shaders/native/df11dcd012cd7382.compute.hlsl`.
 - **EngineHook** (`shader-tuning` crate, GPL-3.0-or-later): Native's screen trace (`cb6adcc6da2613ff`) and contact-shadow march (`191ecaed66eea3b1`) read four steps together after its `sun_march`; the light loop (`5cf00dc39042edaf`) and the sun's cascade rows (`191ecaed66eea3b1`) start the reads with known places together after its `early_reads`; the probe gather (`6bb493a39685ddcc`) reads its best ray only where that is used, after its `late_lines`. Written anew in HLSL, with the same output bits.
+
+## OpenRage (`or-io`)
+
+The launcher reads the game's RPF9 archives with `or-io` from <https://github.com/ragetools/openrage> (revision `5f5c0d5d`), without its bundled key
+snapshots. `launcher/src-tauri/src/mods/library/rpf9.rs` follows its in-place patch planner (`rpf9/gta6_patch.rs`).
+
+MIT License
+
+Copyright (c) 2026 OpenRage contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

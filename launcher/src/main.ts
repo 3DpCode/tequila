@@ -17,9 +17,11 @@ import { CUSTOM_RES_BOUNDS, parseCustomResolution } from './custom-resolution'
 import { closeReleaseNotes, openReleaseNotes } from './release-notes-dialog'
 import { askBeforeReset } from './reset-dialog'
 import { allowsNative, parseResolution, recommendedPresetFor, upscalerModeChoices } from './preset'
+import { asyncComputeNote, withoutAsyncOn } from './async-compute'
 import { settleMultiplier, xemfgActive } from './xemfg-multiplier'
 import { MAX_PERCENT, MIN_PERCENT, RENDER_SCALE_PRESETS, customScale, drawnSize, modeOfPercent, percentOfMode, scaleOfMode } from './render-scale'
 import { playSignatureSplash } from './splash'
+import { measureFigures, runTime, runTotals, shownRun, statusPill, type FlickerRun, type FlickerStop } from './flicker-summary'
 import {
   advancedEngineFields,
   advancedGroup,
@@ -66,7 +68,7 @@ import {
   type LaunchOptions,
   type SegmentedOption,
 } from './controls'
-import { HOTKEYS, hotkeyProblem } from './hotkeys'
+import { HOTKEYS, boundKeys, hotkeyProblem } from './hotkeys'
 import { PAD_BUTTONS, chordProblem, createChordCapture, heldButtons, parseChord, toggleChordButton } from './pad-chord'
 import {
   applyThemeToDocument,
@@ -301,6 +303,12 @@ let outsideGame = false
 /** Only a development build has a benchmark beside its launcher. */
 let benchmarkAvailable = false
 let benchmarkResult: string | null = null
+/** The newest runs of Benchmark v2, the newest first. */
+let flickerRuns: FlickerRun[] = []
+/** The run whose stops are shown: undefined, the newest; null, none. */
+let flickerChosen: string | null | undefined
+/** A scene file of the player's own for the flicker test; null: the built-in one. */
+let flickerScene: string | null = null
 /** Where the native engine would find MFGUnlocker.dll. Not looked for while the classic one is chosen. */
 let mfgStatus: MfgStatus | undefined
 let mfgRequest = 0
@@ -381,6 +389,11 @@ function optiscalerXefgVendor(): 'nvidia' | 'amd' | 'intel' | 'unknown' {
 
 function isAmdGpu(): boolean {
   return Boolean(hardware?.gpu && /\bamd\b|\bradeon\b/i.test(hardware.gpu))
+}
+
+/** AMD-only switches show as off on other cards; the saved choice is kept. */
+function notForThisGpu(key: string): boolean {
+  return (key === 'amdFoliageFix' || key === 'rdna2ShadowFix') && Boolean(hardware?.gpu) && !isAmdGpu()
 }
 
 function isIntelGpu(): boolean {
@@ -601,7 +614,7 @@ function getFieldDimState(key: string): DimState {
   if (key === 'beer_rr' && !isNvidiaGpu()) {
     return { disabled: true, offHint: 'Needs a GeForce RTX card: it runs on DLSS Ray Reconstruction.' }
   }
-  if ((key === 'amdFoliageFix' || key === 'rdna2ShadowFix') && hardware?.gpu && !isAmdGpu()) {
+  if (notForThisGpu(key)) {
     return { disabled: true, offHint: 'Only for AMD Radeon GPUs.' }
   }
   if (key === 'upscaler_sharpener') {
@@ -929,7 +942,10 @@ function saveConfig(flashLabel?: string): Promise<void> {
   const snapshot = structuredClone(config)
   savingCount++
   updateSyncPill()
-  const write = configQueue.then(() => invoke<void>('save_config', { config: snapshot }))
+  const write = configQueue.then(async () => {
+    const warning = await invoke<string | null>('save_config', { config: snapshot })
+    if (warning) setNotice(warning, true)
+  })
   configQueue = write
     .then(() => {
       if (flashLabel) flashSaved(`Saved · ${flashLabel}`)
@@ -1302,6 +1318,7 @@ function updatePaletteTrigger(): void {
 function updateChrome(): void {
   el('app-frame')?.setAttribute('data-tab', tab)
   updateBenchmark()
+  updateFlickerTest()
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
     const selected = btn.dataset.tab === tab
     btn.setAttribute('aria-selected', String(selected))
@@ -2531,21 +2548,27 @@ function nativeMfgNote(): string {
 function cpuProfileNotes(): string {
   const id = config.launch.cpuProfile
   let detail: string
+  let asyncNote = ''
+  const note = (workers: number, on: boolean): string => asyncComputeNote(workers, on, settingValue('async_compute_enabled') === 'default' ? undefined : settingValue('async_compute_enabled'))
   if (config.launch.engine === 'native' && config.launch.waterSparkles) {
     detail = 'The water sparkle workaround keeps async compute off for this profile.'
   } else if (id === 'custom') {
     detail = 'Uses your manual Subrender Workers and Async Compute settings.'
+    asyncNote = note(config.launch.subrenderWorkers, config.launch.asyncCompute)
   } else if (id === 'auto') {
+    if (hardware) asyncNote = note(hardware.cpuAuto.values.workers, hardware.cpuAuto.values.asyncCompute)
     detail = hardware
-      ? hardware.cpuAuto.reason
+      ? withoutAsyncOn(hardware.cpuAuto.reason)
       : 'Detecting your CPU…'
   } else {
     const p = hardware?.cpuProfiles.find(profile => profile.id === id)
-    detail = p ? `Applies ${describeCpuValues(p.workers, p.asyncCompute)}.` : ''
+    detail = p ? withoutAsyncOn(`Applies ${describeCpuValues(p.workers, p.asyncCompute)}.`) : ''
+    if (p) asyncNote = note(p.workers, p.asyncCompute)
   }
   return `
         <p class="setting-desc exp-note">Experimental — values are still being tuned with tester feedback. Switch back to Custom if anything gets worse.</p>
-        ${detail ? `<p class="setting-desc cpu-detect">${esc(detail)}</p>` : ''}`
+        ${detail ? `<p class="setting-desc cpu-detect">${esc(detail)}</p>` : ''}
+        ${asyncNote ? `<p class="setting-desc cpu-detect">${esc(asyncNote)}</p>` : ''}`
 }
 
 function renderLaunchFieldRow(field: LaunchFieldMeta): string {
@@ -2664,7 +2687,7 @@ function renderLaunchFieldRow(field: LaunchFieldMeta): string {
         value="${esc(val)}" placeholder="stable" aria-label="Mip bias mode or numeric offset">
       <datalist id="bias-modes">${field.choices?.map(([v]) => `<option value="${esc(v)}"></option>`).join('')}</datalist>`
   } else if (field.control === 'toggle') {
-    const on = field.words ? val === field.words[1] : !!val
+    const on = !notForThisGpu(field.key) && (field.words ? val === field.words[1] : !!val)
     controlHtml = `
       ${extraAction}
       <label class="switch">
@@ -3100,7 +3123,7 @@ function commitCapturedKey(token: string): void {
     )
     return
   }
-  const current = [...(bindingsState.keys[action] ?? [])]
+  const current = [...boundKeys(action, bindingsState.keys)]
   const existingIdx = current.findIndex(k => k.toLowerCase() === token.toLowerCase())
   if (index === null) {
     if (existingIdx === -1) current.push(token)
@@ -3496,7 +3519,7 @@ function renderKeybindsTab(): string {
       const rowsHtml = group.actions
         .map(action => {
           const prompt = HOTKEYS.includes(action.key) ? t('Press key…') : t('Press key / mouse…')
-          const bound = b.keys[action.key] ?? []
+          const bound = boundKeys(action.key, b.keys)
           const isCapturingHere = capturingBind?.action === action.key
           const pillsHtml = bound
             .map((token, idx) => {
@@ -4550,7 +4573,7 @@ function syncReportButtons(): void {
 function renderConsole(): string {
   const counts = logFilterCounts()
   return `
-    <div class="console-shell">${renderBenchmark()}
+    <div class="console-shell">${renderBenchmark()}${renderFlickerTest()}
       <div class="console-toolbar">
         <div class="pill-bar" role="group" aria-label="Console output filter">
           <button type="button" class="filter-pill" data-log-filter="all" aria-pressed="${logFilter === 'all'}">
@@ -4622,6 +4645,131 @@ async function refreshBenchmarkAvailability(): Promise<void> {
   else benchmarkResult = null
   if (changed && tab === 'Console') renderPane()
   else updateBenchmark()
+}
+
+/** Benchmark v2 (the flicker test): a native start that plays one scene on a copy of the saves. */
+function renderFlickerTest(): string {
+  return `
+      <div class="card flicker-card" role="group" aria-label="Benchmark v2">
+        <div class="benchmark-bar">
+          <div class="flicker-about">
+            <strong>Benchmark v2</strong>
+            <span class="flicker-note">Fixed-camera lighting and flicker check at sunny noon, apart from the benchmark. Runs on a copy of your save and reads summary.json for each stop.</span>
+          </div>
+          <div class="console-actions">
+            <button type="button" class="btn sm primary" id="start-flicker-test" data-action="start-flicker-test">Run Benchmark v2</button>
+            <button type="button" class="btn sm" data-action="pick-flicker-scene">Custom scene file</button>
+            <button type="button" class="btn sm" data-action="clear-flicker-scene" id="clear-flicker-scene" hidden>Use built-in scene</button>
+            <button type="button" class="btn sm" data-action="refresh-flicker-test">Refresh</button>
+            <button type="button" class="btn sm" data-action="open-flicker-folder">${icons.folder}<span>Open folder</span></button>
+          </div>
+        </div>
+        <div class="flicker-result" id="flicker-result" data-no-i18n></div>
+      </div>`
+}
+
+function flickerPill(status: string): string {
+  const pill = statusPill(status)
+  return `<span class="flicker-pill" data-tone="${pill.tone}">${esc(t(pill.label))}</span>`
+}
+
+function flickerStopHtml(run: FlickerRun, stop: FlickerStop): string {
+  const figures = stop.measures.map(measure => {
+    const f = measureFigures(measure)
+    if (!f) return ''
+    return `<div class="flicker-figures">${[
+      measure.name,
+      t('{0} FPS', f.fps),
+      t('avg {0} ms', f.avgMs),
+      t('p99 {0} ms', f.p99Ms),
+      t('longest {0} ms', f.worstMs),
+      t('{0} frames', f.frames),
+    ].filter(Boolean).map(text => `<span>${esc(text)}</span>`).join('')}</div>`
+  }).join('')
+  const shots = stop.shots.map(shot => `<button type="button" class="flicker-shot" data-action="open-flicker-shot" data-run="${esc(run.run)}" data-shot="${esc(shot)}">${esc(shot)}</button>`).join('')
+  return `<li class="flicker-stop">
+    <div class="flicker-line"><strong>${esc(stop.name)}</strong>${flickerPill(stop.status)}${stop.unfocused ? `<span class="flicker-pill" data-tone="neutral">${esc(t('Unfocused'))}</span>` : ''}</div>
+    ${stop.error ? `<div class="flicker-error">${esc(stop.error)}</div>` : ''}${figures}
+    ${shots ? `<div class="flicker-shots">${shots}</div>` : ''}
+  </li>`
+}
+
+function flickerRunHtml(run: FlickerRun, shown: boolean): string {
+  const totals = runTotals(run)
+  const facts = [
+    totals.total ? t('{0}/{1} stops passed', totals.passed, totals.total) : '',
+    totals.fps === null ? '' : t('avg {0} FPS', totals.fps.toFixed(1)),
+  ].filter(Boolean)
+  const row = `<button type="button" class="flicker-run-row" data-action="toggle-flicker-run" data-run="${esc(run.run)}" aria-expanded="${shown}">
+    <span class="chevron">${icons.chevron}</span><span class="flicker-time">${esc(runTime(run.run))}</span>${flickerPill(run.outcome)}
+    <span class="flicker-facts">${facts.map(esc).join(' &middot; ')}</span>
+  </button>`
+  if (!shown) return `<div class="flicker-run">${row}</div>`
+  const meta = [
+    run.benchmark ?? '',
+    totals.frames ? t('Measured {0} frames in {1} s', totals.frames, (totals.durationMs / 1000).toFixed(1)) : '',
+  ].filter(Boolean)
+  const error = run.outcome === 'missing' ? t('No readable summary.json') : run.error
+  return `<div class="flicker-run is-open">${row}
+    <div class="flicker-detail">
+      <div class="flicker-meta">
+        <span title="${esc(run.path)}">${meta.map(esc).join(' &middot; ')}</span>
+        <button type="button" class="btn sm" data-action="open-flicker-run" data-run="${esc(run.run)}">${icons.folder}<span>${esc(t('Open run'))}</span></button>
+      </div>
+      ${error ? `<div class="flicker-error">${esc(error)}</div>` : ''}
+      <ul class="flicker-stops">${run.stops.map(stop => flickerStopHtml(run, stop)).join('')}</ul>
+    </div>
+  </div>`
+}
+
+function flickerHistoryHtml(): string {
+  const scene = flickerScene ? `<div class="flicker-scene">${esc(t('Scene: {0}', flickerScene))}</div>` : ''
+  const [newest, ...older] = flickerRuns
+  if (!newest) return `${scene}<div class="flicker-empty">${esc(t('No Benchmark v2 runs yet. Each run and its summary is listed here.'))}</div>`
+  const shown = shownRun(flickerRuns, flickerChosen)
+  const html = (run: FlickerRun) => flickerRunHtml(run, run.run === shown)
+  return `${scene}${html(newest)}${older.length ? `<div class="flicker-heading">${esc(t('Previous runs'))}</div>${older.map(html).join('')}` : ''}`
+}
+
+/** What each result element was last filled with: it is not filled again with the same. */
+const flickerDrawn = new WeakMap<HTMLElement, string>()
+
+function updateFlickerTest(): void {
+  const start = el<HTMLButtonElement>('start-flicker-test')
+  if (start) start.disabled = !ready || isBusyProcess() || gameRuns() || runtimeBusy || updateInstalling
+  const clear = el<HTMLButtonElement>('clear-flicker-scene')
+  if (clear) clear.hidden = !flickerScene
+  const result = el('flicker-result')
+  if (!result) return
+  const html = flickerHistoryHtml()
+  if (flickerDrawn.get(result) === html) return
+  flickerDrawn.set(result, html)
+  // A row that was pressed keeps the keyboard, and the list its place.
+  const focused = document.activeElement instanceof HTMLElement && result.contains(document.activeElement) ? document.activeElement : null
+  const top = result.scrollTop
+  result.innerHTML = html
+  result.scrollTop = top
+  if (focused) {
+    const { action, run, shot } = focused.dataset
+    Array.from(result.querySelectorAll<HTMLElement>('button'))
+      .find(b => b.dataset.action === action && b.dataset.run === run && b.dataset.shot === shot)
+      ?.focus({ preventScroll: true })
+  }
+}
+
+async function refreshFlickerTest(): Promise<void> {
+  const runs = await invoke<FlickerRun[]>('flicker_test_history').catch(() => [])
+  // A new run is the one to look at.
+  if (runs[0]?.run !== flickerRuns[0]?.run) flickerChosen = undefined
+  flickerRuns = runs
+  updateFlickerTest()
+}
+
+async function pickFlickerScene(): Promise<void> {
+  const chosen = await open({ title: 'Select a scene file', multiple: false, filters: [{ name: 'Scene', extensions: ['txt'] }] })
+  if (typeof chosen !== 'string') return
+  flickerScene = chosen
+  updateFlickerTest()
 }
 
 function appendConsoleLines(lines: StoredLogLine[], reset = false): void {
@@ -5153,7 +5301,7 @@ async function mayPlayWithoutMaxRt(): Promise<boolean> {
   }
 }
 
-async function launchProcess(kind: ProcessKind, benchmark = false): Promise<void> {
+async function launchProcess(kind: ProcessKind, benchmark = false, flicker = false): Promise<void> {
   if (isBusyProcess() || runtimeBusy) return
   if (kind === 'play' && !ready) return
   if (kind === 'play' && !await mayPlayWithoutMaxRt()) return
@@ -5166,7 +5314,8 @@ async function launchProcess(kind: ProcessKind, benchmark = false): Promise<void
     settleXemfgMultiplier()
     await flushSettingWrites()
     await Promise.all([configQueue, settingsQueue])
-    await invoke<void>('start_process', { config, kind, changes: {}, benchmark })
+    if (flicker) await invoke<void>('start_flicker_test', { config, scenePath: flickerScene })
+    else await invoke<void>('start_process', { config, kind, changes: {}, benchmark })
   } catch (error) {
     telemetry.startedAt = null
     setNotice(error, true)
@@ -6690,6 +6839,24 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (benchmarkAvailable && !gameRuns() && !updateInstalling) await launchProcess('play', true)
       break
     case 'benchmark-results': await invoke<void>('open_benchmark_results'); break
+    case 'start-flicker-test':
+      if (!gameRuns() && !updateInstalling) await launchProcess('play', false, true)
+      break
+    case 'pick-flicker-scene': await pickFlickerScene(); break
+    case 'clear-flicker-scene':
+      flickerScene = null
+      updateFlickerTest()
+      break
+    case 'open-flicker-folder': await invoke<void>('open_flicker_test_folder'); break
+    case 'open-flicker-run': await invoke<void>('open_flicker_test_folder', { run: triggerBtn?.dataset.run }); break
+    case 'open-flicker-shot': await invoke<void>('open_flicker_test_folder', { run: triggerBtn?.dataset.run, shot: triggerBtn?.dataset.shot }); break
+    case 'refresh-flicker-test': await refreshFlickerTest(); break
+    case 'toggle-flicker-run': {
+      const run = triggerBtn?.dataset.run
+      flickerChosen = shownRun(flickerRuns, flickerChosen) === run ? null : run
+      updateFlickerTest()
+      break
+    }
     case 'open-logs':
       await invoke<void>('open_logs')
       break
@@ -7239,7 +7406,7 @@ function wireEvents(): void {
       } else if (button.dataset.kbRemove && button.dataset.kbIndex !== undefined && bindingsState) {
         const action = button.dataset.kbRemove
         const idx = Number.parseInt(button.dataset.kbIndex, 10)
-        const list = [...(bindingsState.keys[action] ?? [])]
+        const list = [...boundKeys(action, bindingsState.keys)]
         if (idx >= 0 && idx < list.length) {
           list.splice(idx, 1)
           bindingsState.keys[action] = list
@@ -7979,6 +8146,7 @@ async function main(): Promise<void> {
   syncPlaytimeTicker()
   updatePlaytimeUi()
   void refreshBenchmark()
+  void refreshFlickerTest()
   syncGameRunning()
 
   await Promise.all([
@@ -8013,6 +8181,7 @@ async function main(): Promise<void> {
         }
         if (process.kind === 'play') {
           void refreshBenchmark()
+          void refreshFlickerTest()
           void refreshSettings()
           if (tab === 'Setup') void refreshSetup()
         } else if (process.kind === 'shaders' && tab === 'Setup') {
