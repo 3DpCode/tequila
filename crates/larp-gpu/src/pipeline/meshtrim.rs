@@ -46,25 +46,17 @@ fn asked(value: &str) -> u32 {
 
 /// Pairs that hold fewer groups at a time than this take their packed form, in which the 16-bit
 /// values go from one program to the other two to a dword (`larp_shader::emit::translate_packed`).
-/// `LARP_MESH_PACK`: those below [`ENOUGH`] unset or with `1`, none with `0`, every pair that gets
-/// more of them with `all`; the Native version has the same. NVIDIA only, as [`below`], and like it
-/// not a runtime-only switch.
+/// `LARP_MESH_PACK` has the values of `LARP_MESH_TRIM` ([`asked`]): none unset, for pictures
+/// flickered with it; the Native version has the same. NVIDIA only, as [`below`], and like it not a
+/// runtime-only switch.
 fn packs_below(host: &crate::host::Host) -> u32 {
     static BELOW: OnceLock<u32> = OnceLock::new();
     *BELOW.get_or_init(|| {
-        let asked = asked_to_pack(&std::env::var("LARP_MESH_PACK").unwrap_or_default());
+        let asked = asked(&std::env::var("LARP_MESH_PACK").unwrap_or_default());
         let below = if host.nr_adapter().is_some_and(|a| a.VendorId == 0x10de) { asked } else { 0 };
         tracing::info!(below, "groups at a time below which a mesh hands on its 16-bit values two to a dword (LARP_MESH_PACK)");
         below
     })
-}
-
-fn asked_to_pack(value: &str) -> u32 {
-    match value.trim() {
-        "0" | "off" | "false" => 0,
-        "all" => u32::MAX,
-        _ => ENOUGH,
-    }
 }
 
 /// Whether a mesh program has so little room that its packed form is worth a look.
@@ -1483,8 +1475,8 @@ mod tests {
     }
 
     #[test]
-    fn pairs_are_packed_unless_that_is_turned_off() {
-        assert_eq!(["", "1", "0", "off", "all"].map(asked_to_pack), [ENOUGH, ENOUGH, 0, 0, u32::MAX]);
+    fn pairs_are_packed_only_when_that_is_asked_for() {
+        assert_eq!(["", "0", "off", "false", "2", "1", " on ", "true", "all"].map(asked), [0, 0, 0, 0, 0, ENOUGH, ENOUGH, ENOUGH, u32::MAX]);
     }
 
     /// `TEQUILA_TEST_CREATED`: a folder with a copy of somebody's created-pipelines.bin and

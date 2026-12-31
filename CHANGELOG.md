@@ -1,5 +1,12 @@
 # Changelog — Tequila
 
+## v1.0.1-rc2 (2026-12-31)
+
+A quick fix for v1.0.1-rc1. Nothing else changed.
+
+- **Flickering on NVIDIA cards fixed (Classic and Native):** the lighter 3D model data of v1.0.1-rc1 (`Ememas07#92`) is now off by default. If you set `LARP_MESH_PACK=0` yourself, you can remove it. `LARP_MESH_PACK=1` turns the feature back on for testing.
+- **Shader compatibility:** nothing has to be installed again and `render.pack` is kept. Shaders that v1.0.1-rc1 made for the lighter data are not used. The affected ones are prepared once more if the cache doesn't have them yet.
+
 ## v1.0.1-rc1 (2026-12-30)
 
 - **Shader compatibility:** nothing has to be installed again. The native version makes its `render.pack` anew once at the next start, and Classic prepares its shaders once more (#459, #465). Each takes a few minutes.
