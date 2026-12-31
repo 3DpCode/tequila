@@ -70,6 +70,7 @@ mod masked_stores;
 mod node_lock;
 mod node_wait;
 pub(crate) mod jobs;
+pub(crate) mod job_room;
 mod tick_cscene_b;
 pub(crate) mod object_room;
 pub(crate) mod order;
@@ -266,6 +267,7 @@ pub unsafe fn install(base: usize) -> Result<(), String> {
             job_wake::install(base);
         }
         object_room::install(base)?;
+        job_room::install(base)?;
         distance_start = draw_distance::install(base, hooks)?;
         view_watch::install(base);
         // Check the ordered loop before order::install redirects its wait for deferred wakes.

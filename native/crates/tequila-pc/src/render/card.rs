@@ -168,6 +168,13 @@ struct LookCache {
 }
 
 static LOOK_CACHE: LookCache = LookCache { sample: Mutex::new(None), invalid: AtomicBool::new(false) };
+static NONLOCAL_CACHE: LookCache = LookCache { sample: Mutex::new(None), invalid: AtomicBool::new(false) };
+/// Maximum of DXGI Local and NonLocal budget overages from the latest frame-end sample.
+static OVERAGE: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn memory_overage() -> u64 {
+    OVERAGE.load(Relaxed)
+}
 
 impl LookCache {
     fn poll(&self, now: Instant, enabled: bool, query: impl FnOnce() -> Option<[u64; 2]>) -> Option<[u64; 2]> {
@@ -195,6 +202,7 @@ impl LookCache {
 
 pub(super) fn invalidate_look_cache() {
     LOOK_CACHE.invalidate();
+    NONLOCAL_CACHE.invalidate();
 }
 
 /// A frame ended: whether the card's memory is short is looked at anew.
@@ -206,7 +214,12 @@ pub(super) fn look() {
     }
     // Apply changes to the player's limit and run the pressure and RR policies every frame, even on a cache hit.
     let now = Instant::now();
-    let memory = LOOK_CACHE.poll(now, cache, || memory_of(DXGI_MEMORY_SEGMENT_GROUP_LOCAL)).map(limited);
+    let raw_local = LOOK_CACHE.poll(now, cache, || memory_of(DXGI_MEMORY_SEGMENT_GROUP_LOCAL));
+    let raw_nonlocal = NONLOCAL_CACHE.poll(now, true, || memory_of(DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL));
+    let local_over = raw_local.filter(|&[_, room]| room != 0).map_or(0, |[used, room]| used.saturating_sub(room));
+    let nonlocal_over = raw_nonlocal.filter(|&[_, room]| room != 0).map_or(0, |[used, room]| used.saturating_sub(room));
+    OVERAGE.store(local_over.max(nonlocal_over), Relaxed);
+    let memory = raw_local.map(limited);
     governor::frame(now, memory);
     let refused = {
         let until = REFUSED.lock().unwrap_or_else(PoisonError::into_inner);

@@ -1325,7 +1325,8 @@ With Windows HDR enabled the title gets the screen's luminance range and the win
 If Windows refuses the colour space twice, the renderer presents SDR and withdraws HDR capability from the title. The refusal survives
 SDR buffers. A new ten-bit chain can retry. The saved request and the Windows switch stay as they were.
 `LARP_HDR_PAPER_WHITE` (80 to 500 nits, 150 by itself) is how bright the interface's white is, `LARP_HDR_MAX_NITS` stands for the screen's brightest.
-`LARP_HDR_PEAK_NITS`, `LARP_HDR_BRIGHTNESS` and `LARP_HDR_UI_LIGHT` are Tequila's.
+`LARP_HDR_PEAK_NITS`, `LARP_HDR_BRIGHTNESS` and `LARP_HDR_UI_LIGHT` are Tequila's. Here the last is on at every size of the picture: the interface is
+laid over it as light, and its white is `LARP_HDR_PAPER_WHITE` if that is set, else the title's own. `LARP_HDR_UI_LIGHT=0` mixes the encoded colours instead.
 
 `dolby_vision` (`LARP_DOLBY_VISION`: `off`, `auto`, `on`; off by default, read at the start) is Windows Dolby Vision compatibility
 (`render/hdr/dolby.rs`). The game puts out PQ over BT.2020 as before, and Windows does the Dolby processing. Engaged, the swap chain is told
@@ -1341,8 +1342,8 @@ frame heaps and the thread that draws to the one that feeds the card. The settin
 how often and how long the driver slept, and how many presents had a tick's number. While DLSS generates frames the driver gets On
 even if the saved choice is Off. That choice takes effect again when generation stops.
 
-`tickhold.rs`: with no generated pictures or one a frame (up to three on an RTX 40 with its gate opened, unless the INT8 proxy makes them), and presents the screen does not hold, we hold the tick ourselves instead (`LARP_SL_REFLEX_SLEEP`:
-`1` leaves it to the driver). It follows on a fence when the card is done with each submission, and lets a tick begin just so early that its lists come as the card runs out of work.
+`tickhold.rs`: with no generated pictures or one a frame (up to three on an RTX 40 with its gate opened, unless the INT8 proxy makes them, and as many as an RTX 50 makes by itself), and presents the screen does not hold, we hold the tick ourselves instead (`LARP_SL_REFLEX_SLEEP`:
+`1` leaves it to the driver; `LARP_PC_REFLEX_MFG_HOLD=0` leaves it what an RTX 50 makes above 2x). It follows on a fence when the card is done with each submission, and lets a tick begin just so early that its lists come as the card runs out of work.
 Where a limit of the frame rate holds the pictures, a tick begins as much later as they wait for its clock, in DLSS's 3x and 4x (not XeMFG's) over some frames
 (`LARP_TICK_HOLD_CAP=0`: not, and the driver may take the ticks there but with XeMFG, as with `LARP_PC_TICKHOLD_TRANSITIONS=0`). `LARP_TICK_HOLD_...` are Tequila's switches for trying. Where presents stand however late the ticks begin, the hold gives up for half a minute, twice as
 long each time. On a loading screen or in the front end that says nothing of the world, so there it ends as the world comes and makes no later one longer
@@ -1929,6 +1930,16 @@ first one, and with the figures how many there were and how it stands. Nobody ha
 The engine traces reflections in water, on glass and on solid things on half the grid, except at Ultra. `full_reflections` (or `LARP_FULL_REFLECTIONS=1`;
 off by default) takes the three switches for it from the qualities low, medium and high, before the engine runs (`engine/ultra.rs`), so it counts from the
 next start. Nothing else of Ultra comes with it and no program changes. With Max Ray Tracing the whole grid is there already.
+
+## Ray-traced lamp shadows
+
+The five normal lamp traces share `shaders/native-replace/07c93bfb77fecebb.compute.hlsl`. One group covers four 8 × 8 tiles in
+`96ccb14ef981fd85`, two in `0e64f14fae060d04` and one in each of the other three. All tiles finish the first ray before any tile decides
+whether to trace three more. Only the two waves of a tile share its vote. Every wave in the group must reach the same barriers, even when
+neighbouring tiles take different numbers of rays. Run `python shaders/native/test_lamp_shadows.py` with DXC to check the traces and both blurs.
+
+These are form 0 programs in `render.pack`. Rebuild `tequila.exe` with `native-pack` so the pack recipe picks up the changed DXIL at startup.
+Replacing `tequila_native.dll` alone leaves the previous programs in the pack. Form 81 has separate sources.
 
 ## Raw rays for Ray Reconstruction
 

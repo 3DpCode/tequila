@@ -166,10 +166,23 @@ fn room_of(mesh: &[u8], pixel: &[u8]) -> Option<u32> {
     Some(holds(&mut read.iter().map(|r| r.1)))
 }
 
-/// Whether a pair has so little room that its packed form is worth a look. `LARP_MESH_PACK` has the values of `LARP_MESH_TRIM` ([`below`]).
+fn wanted_pack(switch: &str) -> u32 {
+    let nvidia = super::card::get().is_none_or(|c| c.vendor == 0x10de);
+    if nvidia { asked_pack(&std::env::var(switch).unwrap_or_default()) } else { 0 }
+}
+
+fn asked_pack(value: &str) -> u32 {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "on" | "true" => ENOUGH,
+        "all" => u32::MAX,
+        _ => 0,
+    }
+}
+
+/// Whether a pair has so little room that its packed form is worth a look. `LARP_MESH_PACK` is off by default (`1`/`on`/`true` enables below [`ENOUGH`], `all` enables every pair).
 pub(super) fn packs(mesh: &[u8], pixel: &[u8]) -> bool {
     static BELOW: OnceLock<u32> = OnceLock::new();
-    let below = *BELOW.get_or_init(|| wanted("LARP_MESH_PACK"));
+    let below = *BELOW.get_or_init(|| wanted_pack("LARP_MESH_PACK"));
     below != 0 && !says_vertices() && room(mesh, pixel).is_some_and(|room| room < below)
 }
 
@@ -2064,6 +2077,10 @@ mod tests {
     #[test]
     fn the_switch_says_which_pairs_take_part() {
         assert_eq!(["", "0", "1", " on ", "all"].map(asked), [ENOUGH, 0, ENOUGH, ENOUGH, u32::MAX]);
+        assert_eq!(
+            ["", "0", "off", "false", "1", " on ", "TRUE", "all"].map(asked_pack),
+            [0, 0, 0, 0, ENOUGH, ENOUGH, ENOUGH, u32::MAX]
+        );
     }
 
     #[test]

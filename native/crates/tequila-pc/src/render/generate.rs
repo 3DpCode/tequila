@@ -158,6 +158,11 @@ pub(super) fn unlocked() -> bool {
     count > 0 && who == Generator::Dlss && super::unlock::at_work(wanted().unwrap_or(0), super::streamline::most(BY_ITSELF.load(Relaxed)))
 }
 
+/// How many pictures to a frame the driver offers for the card by itself.
+pub(super) fn by_itself() -> u32 {
+    BY_ITSELF.load(Relaxed)
+}
+
 /// DLSS's pictures are asked for, and the player's library makes them with Intel's XeSS instead.
 pub(super) fn by_xemfg() -> bool {
     let (count, who) = asked();

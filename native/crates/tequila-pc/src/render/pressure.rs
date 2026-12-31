@@ -26,6 +26,10 @@ const RAISE_FRAMES: u32 = 8;
 const LOWER_FRAMES: u32 = 150;
 const BOUNCE_FRAMES: u32 = 300;
 const MOST_BOUNCES: u32 = 3;
+const DEMOTED_LEVEL_THREE: u64 = 256 * MIB;
+const DEMOTED_LEVEL_FOUR: u64 = 1024 * MIB;
+const SUSTAINED_OVERSHOOT_FRAMES: u32 = 120;
+const ZERO_FREE_FRAMES: u32 = 30;
 
 /// Whether the dynamic VRAM pressure & tier guard is active (`LARP_VRAM_GUARD=0` or `PROSECCO_STREAM6=0` disables).
 pub(crate) fn enabled() -> bool {
@@ -100,6 +104,12 @@ struct Sample {
     refused: u64,
     pool_milli: u64,
     card_floor: Option<u32>,
+    /// WDDM demoted or DXGI Local/NonLocal budget-overage bytes (`0` when none).
+    demoted: u64,
+    /// Dedicated usage exceeds the effective streaming ceiling.
+    overshoot: bool,
+    /// Zero free local VRAM (`used >= room` or allocation refused).
+    zero_free: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +120,8 @@ struct Pressure {
     calm: u32,
     bounces: u32,
     since_lower: u32,
+    overshoot_frames: u32,
+    zero_free_frames: u32,
 }
 
 impl Default for Pressure {
@@ -126,11 +138,28 @@ impl Pressure {
         calm: 0,
         bounces: 0,
         since_lower: u32::MAX,
+        overshoot_frames: 0,
+        zero_free_frames: 0,
     };
 
     fn step(&mut self, s: Sample) -> Option<u32> {
         self.since_lower = self.since_lower.saturating_add(1);
-        let floor = if s.refused > 0 { MOST_PRESSURE } else { s.card_floor.unwrap_or(0) };
+        if s.overshoot {
+            self.overshoot_frames = self.overshoot_frames.saturating_add(1);
+        } else {
+            self.overshoot_frames = 0;
+        }
+        if s.zero_free {
+            self.zero_free_frames = self.zero_free_frames.saturating_add(1);
+        } else {
+            self.zero_free_frames = 0;
+        }
+        let mut floor = if s.refused > 0 { MOST_PRESSURE } else { s.card_floor.unwrap_or(0) };
+        if s.demoted > DEMOTED_LEVEL_FOUR || self.zero_free_frames >= ZERO_FREE_FRAMES {
+            floor = MOST_PRESSURE;
+        } else if s.demoted > DEMOTED_LEVEL_THREE || self.overshoot_frames >= SUSTAINED_OVERSHOOT_FRAMES {
+            floor = floor.max(3);
+        }
         if self.level < floor {
             self.calm = 0;
             self.hot += 1;
@@ -148,12 +177,13 @@ impl Pressure {
             return None;
         }
         self.hot = 0;
-        let full_holds = s.pool_milli >= 900
-            && match s.card_floor {
-                None => true,
-                Some(0) => false,
-                Some(_) => self.level <= self.refused_level.max(CARD_OVER_MOST),
-            };
+        let full_holds = s.demoted > 0
+            || (s.pool_milli >= 900
+                && match s.card_floor {
+                    None => true,
+                    Some(0) => false,
+                    Some(_) => self.level <= self.refused_level.max(CARD_OVER_MOST),
+                });
         if full_holds || self.level == floor {
             self.calm = 0;
             return None;
@@ -198,7 +228,7 @@ fn step_tier(old: u32, cool: u32, now: u32) -> (u32, u32) {
 
 #[inline]
 fn over_budget_floor(tight_card: bool) -> u32 {
-    // On < 10 GiB cards, keep nearest camera band whole unless the title's streaming pool actually refuses.
+    // On < 10 GiB cards, start at level 2 and escalate to 3/4 on sustained overshoot, demotion, or zero free VRAM.
     if tight_card { CARD_OVER_MOST } else { MOST_PRESSURE }
 }
 
@@ -349,16 +379,23 @@ pub(crate) fn frame() {
         TIER_COOL.store(0, Relaxed);
     }
 
-    let card_floor = memory.map(|[used, room]| {
-        let (effective, target) = target_for(room, dedicated);
-        if used > effective {
-            over_budget_floor(is_tight_card(dedicated, room))
-        } else if used > target {
-            CARD_OVER_MOST
-        } else {
-            0
+    let (card_floor, overshoot, zero_free) = match memory {
+        Some([used, room]) => {
+            let (effective, target) = target_for(room, dedicated);
+            let floor = if used > effective {
+                over_budget_floor(is_tight_card(dedicated, room))
+            } else if used > target {
+                CARD_OVER_MOST
+            } else {
+                0
+            };
+            (Some(floor), used > effective, used >= room || card::refused())
         }
-    });
+        None => (None, false, card::refused()),
+    };
+    let demoted = card::governor::demoted()
+        .max(super::strayed::known())
+        .max(card::memory_overage());
 
     let [pool_used, pool_budget, refused_total] = crate::system::streamed_pressure_sample().unwrap_or([0; 3]);
     let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
@@ -369,7 +406,7 @@ pub(crate) fn frame() {
     } else {
         (u128::from(pool_used) * 1000 / u128::from(pool_budget)) as u64
     };
-    if let Some(next) = state.0.step(Sample { refused, pool_milli, card_floor }) {
+    if let Some(next) = state.0.step(Sample { refused, pool_milli, card_floor, demoted, overshoot, zero_free }) {
         LEVEL.store(next, Relaxed);
         let [used_mb, eff_mb, target_mb] = memory.map_or([0; 3], |[u, r]| {
             let (eff, tgt) = target_for(r, dedicated);
@@ -381,6 +418,7 @@ pub(crate) fn frame() {
             used_mb,
             target_mb,
             effective_budget_mb = eff_mb,
+            demoted_mb = demoted >> 20,
             pool_mb = pool_used >> 20,
             pool_budget_mb = pool_budget >> 20,
             refused,
@@ -410,8 +448,8 @@ pub(crate) fn line() -> String {
 mod tests {
     use super::*;
 
-    const PRESSED: Sample = Sample { refused: 100, pool_milli: 1000, card_floor: Some(0) };
-    const CALM: Sample = Sample { refused: 0, pool_milli: 700, card_floor: Some(0) };
+    const PRESSED: Sample = Sample { refused: 100, pool_milli: 1000, card_floor: Some(0), demoted: 0, overshoot: false, zero_free: false };
+    const CALM: Sample = Sample { refused: 0, pool_milli: 700, card_floor: Some(0), demoted: 0, overshoot: false, zero_free: false };
     const OVER_TARGET: Sample = Sample { card_floor: Some(CARD_OVER_MOST), ..CALM };
 
     fn run(p: &mut Pressure, s: Sample, frames: u32) -> Vec<u32> {
@@ -434,6 +472,40 @@ mod tests {
         assert_eq!(run(&mut p, PRESSED, RAISE_FRAMES * 2), [3, 4]);
         assert_eq!(run(&mut p, OVER_TARGET, LOWER_FRAMES * 4), [3, 2]);
         assert_eq!(run(&mut p, CALM, LOWER_FRAMES * 8), [1, 0]);
+    }
+
+    #[test]
+    fn tight_card_escalates_on_sustained_overshoot_demotion_and_zero_free() {
+        // Sustained overshoot above effective budget escalates level 2 -> 3.
+        let mut p = Pressure::default();
+        let overshoot = Sample { overshoot: true, ..OVER_TARGET };
+        assert_eq!(run(&mut p, overshoot, SUSTAINED_OVERSHOOT_FRAMES - 1), [1, 2]);
+        assert_eq!(run(&mut p, overshoot, RAISE_FRAMES), [3]);
+        // Clearing overshoot drops back to level 2 while still over target.
+        assert_eq!(run(&mut p, OVER_TARGET, LOWER_FRAMES * 2), [2]);
+
+        // Demoted > 256 MiB escalates to level 3; > 1 GiB escalates to level 4.
+        let mut p = Pressure::default();
+        let demoted_mid = Sample { demoted: DEMOTED_LEVEL_THREE + 1, ..CALM };
+        assert_eq!(run(&mut p, demoted_mid, RAISE_FRAMES * 4), [1, 2, 3]);
+        // Cannot step down while any demotion remains (> 0), even if usage is calm.
+        let still_demoted = Sample { demoted: 1, ..CALM };
+        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), []);
+        // Demoted > 1 GiB escalates to level 4.
+        let demoted_high = Sample { demoted: DEMOTED_LEVEL_FOUR + 1, ..CALM };
+        assert_eq!(run(&mut p, demoted_high, RAISE_FRAMES), [4]);
+        assert_eq!(run(&mut p, still_demoted, LOWER_FRAMES * 10), []);
+        // Once demoted reaches 0, calm frames step back down to 0.
+        assert_eq!(run(&mut p, CALM, LOWER_FRAMES * 16), [3, 2, 1, 0]);
+
+        // Zero free VRAM for ZERO_FREE_FRAMES consecutive frames escalates to level 4.
+        let mut p = Pressure::default();
+        let zero = Sample { zero_free: true, ..OVER_TARGET };
+        assert_eq!(run(&mut p, zero, ZERO_FREE_FRAMES - 1), [1, 2]);
+        // A single non-zero frame resets the streak.
+        assert_eq!(run(&mut p, OVER_TARGET, 1), []);
+        assert_eq!(run(&mut p, zero, ZERO_FREE_FRAMES - 1), []);
+        assert_eq!(run(&mut p, zero, RAISE_FRAMES * 2), [3, 4]);
     }
 
     #[test]

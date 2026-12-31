@@ -881,7 +881,7 @@ pub(crate) struct Shown {
 fn layer_default(target: Target) -> Option<&'static str> {
     match target {
         Target::UpscalerScale => Some("quality"),
-        Target::SharperTextures if engine::texture_distance::automatic() => Some("auto"),
+        Target::SharperTextures if engine::texture_distance::automatic() => Some("off"),
         _ => target.layer_default(),
     }
 }
@@ -2002,7 +2002,17 @@ mod tests {
         let def = setting("pad_first_person");
         assert_eq!(def.env, Some("LARP_PAD_FIRST_PERSON"));
         assert_eq!(when_of(def), When::Now);
-        for (text, index) in [("off", 0), ("x_dpad_down", 1), ("3", 1), ("1", 2), ("2", 3), ("steam_grip", 3)] {
+        for (text, index) in [
+            ("off", 0),
+            ("x_dpad_down", 1),
+            ("3", 1),
+            ("1", 2),
+            ("2", 3),
+            ("steam_grip", 3),
+            ("triangle_dpad_down", 4),
+            ("y_dpad_down", 4),
+            ("4", 4),
+        ] {
             assert_eq!(choice(def, text), Some(Some(index)));
             assert_eq!(meant(def, text), Some(index as f64));
         }
