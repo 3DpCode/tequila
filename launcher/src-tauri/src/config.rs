@@ -30,6 +30,12 @@ pub const FG_CAMERA_PROJECTION: &str = "projection";
 /// screen's refresh, or so many a second.
 pub const FRAME_CAP_OFF: &str = "off";
 pub const FRAME_CAPS: [&str; 10] = [FRAME_CAP_OFF, "auto", "30", "60", "90", "120", "144", "165", "180", "240"];
+
+/// One of [`FRAME_CAPS`], or a whole number of the player's own: both engines take any rate from 10 to 1000.
+fn frame_cap_supported(value: &str) -> bool {
+    let own = value.parse::<u32>().is_ok_and(|rate| (10..=1000).contains(&rate) && rate.to_string() == value);
+    own || FRAME_CAPS.contains(&value)
+}
 /// The engines of the DLSS INT8 package's frame generation, in the words `LARP_DLSS_INT8_FG_ENGINE` takes.
 pub const FG_ENGINE_DLSS: &str = "dlss";
 pub const FG_ENGINE_XESS: &str = "xess";
@@ -165,6 +171,9 @@ pub struct LaunchOptions {
     /// Cars and pedestrians enter ray-traced reflections from farther away (`LARP_RT_FAR_OBJECTS`). Opt-in, native only.
     #[serde(default)]
     pub rt_far_objects: bool,
+    /// The native version draws and loads as far and as fine as the game itself does, not more (`CONSOLE_DETAIL` in process.rs). Off by default, native only.
+    #[serde(default)]
+    pub console_detail: bool,
     /// The dynamic weather fix (`LARP_WEATHER_FIX`), on by default from 0.4.4.
     pub weather_fix: bool,
     /// Opt-in sharp sun (CSM) and nighttime local shadows (`LARP_SHADOW_FIX=1`, Peacerabbit).
@@ -214,7 +223,7 @@ pub struct LaunchOptions {
     pub optiscaler_xefg_multiplier: u32,
     /// [`FG_CAMERA_REAL`] or [`FG_CAMERA_PROJECTION`]. Missing in files from before 0.7.0: real.
     pub fg_camera: String,
-    /// One of [`FRAME_CAPS`]. Missing in files from before 0.8.2-rc5: off.
+    /// One of [`FRAME_CAPS`], or a whole number from 10 to 1000. Missing in files from before 0.8.2-rc5: off.
     pub frame_cap: String,
     /// The Debug tab's text ([`crate::debug_vars`]), one variable to a line.
     pub debug_vars: String,
@@ -319,7 +328,7 @@ impl Default for LaunchOptions {
             prewarm_reviewed: true,
             rain_barriers: None,
             amd_foliage_fix: false,
-            fine_hair: true,
+            fine_hair: false,
             rdna2_shadow_fix: true,
             memory_governor: false,
             fsr_fg_motion: amd,
@@ -357,6 +366,7 @@ impl Default for LaunchOptions {
             steady_light: false,
             steady_light_reviewed: true,
             rt_far_objects: false,
+            console_detail: false,
             weather_fix: true,
             sharp_shadows: false,
             weather_fix_reviewed: true,
@@ -745,13 +755,16 @@ impl Config {
             launch.fog_filter = defaults.fog_filter;
         }
         if !dlss_int8_supported(&launch.dlss_int8) {
-            launch.dlss_int8 = defaults.dlss_int8;
+            launch.dlss_int8 = defaults.dlss_int8.clone();
         }
         if !fg_engine_supported(&launch.dlss_int8_fg_engine) {
             launch.dlss_int8_fg_engine = defaults.dlss_int8_fg_engine;
         }
         if !crate::optiscaler_xefg::valid_multiplier(launch.optiscaler_xefg_multiplier) {
             launch.optiscaler_xefg_multiplier = defaults.optiscaler_xefg_multiplier;
+        }
+        if launch.optiscaler_xefg && launch.dlss_int8 != "off" {
+            launch.dlss_int8 = defaults.dlss_int8;
         }
         if !prepare_mode_supported(&launch.prepare_mode) {
             launch.prepare_mode = defaults.prepare_mode;
@@ -765,7 +778,7 @@ impl Config {
         if !fg_camera_supported(&launch.fg_camera) {
             launch.fg_camera = defaults.fg_camera;
         }
-        if !FRAME_CAPS.contains(&launch.frame_cap.as_str()) {
+        if !frame_cap_supported(&launch.frame_cap) {
             launch.frame_cap = defaults.frame_cap;
         }
         if !TROPHY_SIZES.contains(&launch.trophy_size.as_str()) {
@@ -811,6 +824,10 @@ impl Config {
             "Choose an OptiScaler XeFG multiplier between 2x and 6x"
         );
         ensure!(
+            !(options.optiscaler_xefg && options.dlss_int8 != "off"),
+            "OptiScaler + dlssg-to-xefg MFG cannot be used together with DLSS INT8 Acceleration"
+        );
+        ensure!(
             matches!(options.rt.as_str(), "hardware" | "off"),
             "Choose a ray tracing mode"
         );
@@ -830,7 +847,7 @@ impl Config {
             "Choose a supported CPU profile"
         );
         ensure!(fg_camera_supported(&options.fg_camera), "Choose a supported Frame Generation camera");
-        ensure!(FRAME_CAPS.contains(&options.frame_cap.as_str()), "Choose a supported total FPS cap");
+        ensure!(frame_cap_supported(&options.frame_cap), "Choose a supported total FPS cap");
         ensure!(pad_chord(&options.pad_menu_chord).is_some(), "Choose controller buttons for the menu combination");
         ensure!(
             TROPHY_SIZES.contains(&options.trophy_size.as_str())
@@ -1490,6 +1507,16 @@ mod tests {
     }
 
     #[test]
+    fn console_detail_is_off_in_older_files_and_kept_once_chosen() {
+        let mut old: Config = serde_json::from_str(r#"{"launch":{"rtFarObjects":true}}"#).unwrap();
+        assert!(!old.launch.console_detail && !Config::default().launch.console_detail);
+        old.launch.console_detail = true;
+        let saved = serde_json::to_string(&old).unwrap();
+        assert!(saved.contains(r#""consoleDetail":true"#));
+        assert!(serde_json::from_str::<Config>(&saved).unwrap().launch.console_detail);
+    }
+
+    #[test]
     fn cpu_profile_defaults_to_custom_and_rejects_unknown_ids() {
         // A 0.4.0 file has no cpuProfile: it stays on the manual settings.
         let mut cfg: Config =
@@ -1550,14 +1577,16 @@ mod tests {
         // An older file has no frameCap.
         let mut config: Config = serde_json::from_str(r#"{"launch":{"useMfgUnlocker":true}}"#).unwrap();
         assert_eq!(config.launch.frame_cap, FRAME_CAP_OFF);
-        for cap in FRAME_CAPS {
+        for cap in FRAME_CAPS.into_iter().chain(["10", "33", "35", "50", "115", "1000"]) {
             config.launch.frame_cap = cap.into();
             config.validate().unwrap();
             let saved = serde_json::to_string(&config).unwrap();
             assert_eq!(serde_json::from_str::<Config>(&saved).unwrap().launch.frame_cap, cap, "{saved}");
         }
-        config.launch.frame_cap = "5".into();
-        assert_eq!(config.validate().unwrap_err().to_string(), "Choose a supported total FPS cap");
+        for no in ["5", "9", "1001", "33.5", "033", "+33", " 33", "-35", "fast", ""] {
+            config.launch.frame_cap = no.into();
+            assert_eq!(config.validate().unwrap_err().to_string(), "Choose a supported total FPS cap", "{no:?}");
+        }
     }
 
     #[test]
@@ -1616,6 +1645,21 @@ mod tests {
             config.validate().unwrap_err().to_string(),
             "Choose a supported DLSS INT8 mode"
         );
+    }
+
+    #[test]
+    fn optiscaler_xefg_and_dlss_int8_are_mutually_exclusive() {
+        let mut config = Config::default();
+        config.launch.optiscaler_xefg = true;
+        config.launch.dlss_int8 = "auto-precision".into();
+        assert_eq!(
+            config.validate().unwrap_err().to_string(),
+            "OptiScaler + dlssg-to-xefg MFG cannot be used together with DLSS INT8 Acceleration"
+        );
+        assert!(config.repair_values());
+        assert!(config.launch.optiscaler_xefg);
+        assert_eq!(config.launch.dlss_int8, "off");
+        config.validate().unwrap();
     }
 
     #[test]

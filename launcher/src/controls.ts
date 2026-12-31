@@ -101,6 +101,7 @@ export const nativeOnlyFields: string[] = [
   'steadyLight',
   'fineHair',
   'rtFarObjects',
+  'consoleDetail',
   'rdna2ShadowFix',
   'fsrFgMotion',
   'waterSparkles',
@@ -236,25 +237,25 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'amdFoliageFix',
     label: 'AMD Foliage Fix (RX 6000)',
-    description: 'Reduces dark, jagged outlines around trees on AMD GPUs in Classic and Native. Tested on RX6000 series, support for 7000 and 9000 series is experimental. Changing this setting can rebuild shaders, turn it off if the driver crashes.',
+    description: '(AMD Radeon) Reduces dark, jagged outlines around trees on AMD GPUs in Classic and Native. Tested on RX6000 series, support for 7000 and 9000 series is experimental. Changing this setting can rebuild shaders, turn it off if the driver crashes.',
     control: 'toggle',
   },
   {
     key: 'rdna2ShadowFix',
     label: 'AMD RT shadow fix',
-    description: 'Keeps the existing RX 6000 daytime and nighttime fixes. Support for RX 7000 and selected RX 9000 cards is experimental. Tested on RX6000 series.',
+    description: '(AMD Radeon) Keeps the existing RX 6000 daytime and nighttime fixes. Support for RX 7000 and selected RX 9000 cards is experimental. Tested on RX6000 series.',
     control: 'toggle',
   },
   {
     key: 'fsrFgMotion',
     label: 'FSR car ghosting reduction',
-    description: 'On by default on AMD. Reduces trails and shadow flicker under cars with FSR 3.1 frame generation. May soften nearby road detail. Tested on RX6000 series.',
+    description: '(AMD Radeon) On by default on AMD. Reduces trails and shadow flicker under cars with FSR 3.1 frame generation. May soften nearby road detail. Tested on RX6000 series.',
     control: 'toggle',
   },
   {
     key: 'waterSparkles',
     label: 'Water sparkle workaround',
-    description: 'Off by default. Disables async compute during Native play and shader preparation to prevent flashing water reflections. May reduce performance. Tested on RX6000 series.',
+    description: '(AMD Radeon) Off by default. Disables async compute during Native play and shader preparation to prevent flashing water reflections. May reduce performance. Tested on RX6000 series.',
     control: 'toggle',
   },
   {
@@ -302,7 +303,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'frameCap',
     label: 'Total FPS Cap',
-    description: 'Highest number of frames shown per second, generated ones included. With 60 and 2× Frame Generation the game draws 30; where nothing is generated, as on the map, it draws up to 60. Auto stays just below your screen\'s refresh rate, for G-SYNC and FreeSync. The frame rate setting above still limits the game\'s own frames: with RivaTuner or another limiter, pick 240 there and leave this off. From the next start.',
+    description: 'Highest number of frames shown per second, generated ones included. With 60 and 2× Frame Generation the game draws 30; where nothing is generated, as on the map, it draws up to 60. Auto stays just below your screen\'s refresh rate, for G-SYNC and FreeSync. The frame rate setting above still limits the game\'s own frames: with RivaTuner or another limiter, pick 240 there and leave this off. The field takes any whole number from 10 to 1000. From the next start.',
     control: 'segmented',
     choices: [['off', 'Off'], ['auto', 'Auto'], ['30', '30'], ['60', '60'], ['90', '90'], ['120', '120'], ['144', '144'], ['165', '165'], ['180', '180'], ['240', '240']],
   },
@@ -505,6 +506,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'consoleDetail',
+    label: 'Console-Level Detail',
+    description: 'Native draws and loads more than a console does: finer models above 1080p, finer textures for DLSS, FSR and XeSS and at driving speed, trees farther into reflections, longer fades. On keeps the game\'s own distances and fades, which is lighter on the PC and loads less. Sharper Textures and the Debug tab keep their say. Requires Native (applies on next launch).',
+    control: 'toggle',
+  },
+  {
     key: 'allowDevUpdates',
     label: 'Allow dev updates',
     description: 'On by default. Also offers pre-release and release-candidate test builds from Ememas07/tequila, which can be less stable. Official releases from recompdev/tequila always come first.',
@@ -563,7 +570,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'fineHair',
     label: 'Finer hair',
-    description: 'On by default. Thinner hair strands and less blur on hair close up, with DLSS or DLAA in Native. No effect with FSR or XeSS. Changing it remakes two shaders at the next start; hair may shimmer more in motion.',
+    description: 'Off by default. Thinner hair strands and less blur on hair close up, with DLSS or DLAA in Native. No effect with FSR or XeSS. Changing it remakes two shaders at the next start; hair may shimmer more in motion.',
     control: 'toggle',
   },
   {
@@ -950,6 +957,7 @@ export const worldFields: string[] = [
   'crowd_density',
   'traffic_density',
   'texture_detail',
+  'consoleDetail',
   'sharper_textures',
   'mip_bias',
 ]
@@ -1436,6 +1444,19 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
 
 export function isBinarySwitchDef(def: Definition): boolean {
   return def.choices.length === 2 && def.choices[0] === 'off' && def.choices[1] === 'on'
+}
+
+/** Friendly labels for select-rendered choices (such as pad_first_person, whose 5 verbose options stay in a <select>). */
+export const choiceLabels: Record<string, string> = {
+  square_dpad_down: 'Square/X + D-Pad Down',
+  triangle_dpad_down: 'Triangle/Y + D-Pad Down',
+  stick_clicks: 'L3 + R3',
+  steam_grip: 'Steam Grip',
+}
+
+/** Display order override for select-rendered settings so related chords sit together. */
+export const choiceOrder: Record<string, readonly string[]> = {
+  pad_first_person: ['off', 'square_dpad_down', 'triangle_dpad_down', 'stick_clicks', 'steam_grip'],
 }
 
 export function advancedGroup({ key }: Definition): string {

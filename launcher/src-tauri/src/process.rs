@@ -767,6 +767,31 @@ fn pass_language(child: &mut Command, language: &str, user_value: Option<&std::f
     }
 }
 
+/// What the native version draws farther or finer than the game does on a console, each with the value that takes it back.
+/// `0` for the two texture ones is the rule of before v1.0.0, which leaves the player's Sharper Textures its say (`game` would not).
+/// Not here: `LARP_PC_STATIC_ANISO`, which gives pipelines another name and so has them prepared again.
+const CONSOLE_DETAIL: [(&str, &str); 10] = [
+    ("LARP_MODEL_DETAIL", "0"),
+    ("LARP_PEOPLE_DETAIL", "0"),
+    ("LARP_TEXTURE_DISTANCE", "0"),
+    ("LARP_TEXTURES_AT_SPEED", "0"),
+    ("LARP_RT_TREE_DISTANCE", "0"),
+    ("LARP_TREE_CHANGE", "0"),
+    ("LARP_TREE_FADE", "0"),
+    ("LARP_TREE_FAR_FADE", "0"),
+    ("LARP_LOD_GRADIENT", "0"),
+    ("LARP_FADE_IN", "0"),
+];
+
+/// Sets [`CONSOLE_DETAIL`]. The launcher does not own these variables: one the player gave keeps its value.
+fn apply_console_detail(child: &mut Command, user_value: impl Fn(&str) -> Option<std::ffi::OsString>) {
+    for (name, value) in CONSOLE_DETAIL {
+        if user_value(name).is_none() {
+            child.env(name, value);
+        }
+    }
+}
+
 // Older runtimes accept these Full and Fast spellings too. Balanced needs
 // a newer runtime and must never silently run a different preparation mode.
 fn prepare_args(mode: &str) -> &'static [&'static str] {
@@ -1243,7 +1268,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if launch.rr_preset != DEFAULT {
         child.env("LARP_DLSS_RR_PRESET", &launch.rr_preset).env("LARP_RR_PRESET", &launch.rr_preset);
     }
-    if launch.dlss_int8 != "off" && !own_int8 {
+    if launch.dlss_int8 != "off" && !own_int8 && !launch.optiscaler_xefg {
         let dir = resolve_runtime_dir(root, &paths.game_dir, "dlss-int8", "dlssg_sm86.dll")
             .unwrap_or_else(|| root.join("dlss-int8"));
         child
@@ -1390,6 +1415,9 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         child
             .env("LARP_STEADY_INDIRECT_LIGHT", if launch.steady_light { "1" } else { "0" })
             .env("LARP_RT_FAR_OBJECTS", if launch.rt_far_objects { "1" } else { "0" });
+        if launch.console_detail {
+            apply_console_detail(&mut child, |name| crate::debug_vars::given(&debug, name));
+        }
         if launch.fsr_fg_motion {
             child.env("LARP_FSR_FG_MOTION", "1");
         }
@@ -3548,6 +3576,40 @@ mod tests {
     }
 
     #[test]
+    fn optiscaler_xefg_suppresses_dlss_int8_env_vars() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        config.launch.engine = config::ENGINE_NATIVE.into();
+        config.launch.dlss_int8 = "auto-precision".into();
+        config.launch.dlss_int8_fg_engine = config::FG_ENGINE_XESS.into();
+        config.launch.optiscaler_xefg = true;
+        let has_env = |config: &Config, name: &str| {
+            let child = prepare_command_inner(config, &root, Kind::Play, true).unwrap();
+            child.get_envs().any(|(key, value)| key == name && value.is_some())
+        };
+        for key in ["LARP_DLSS_INT8", "LARP_DLSS_INT8_DIR", "LARP_DLSS_INT8_FG_ENGINE"] {
+            assert!(!has_env(&config, key), "{key} must not be emitted while OptiScaler XeFG is enabled");
+        }
+        config.launch.optiscaler_xefg = false;
+        assert!(has_env(&config, "LARP_DLSS_INT8"));
+        assert!(has_env(&config, "LARP_DLSS_INT8_DIR"));
+        assert!(has_env(&config, "LARP_DLSS_INT8_FG_ENGINE"));
+    }
+
+    #[test]
     fn xemfg_configures_both_root_and_native_dirs_without_streamline() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("launcher");
@@ -4021,6 +4083,64 @@ mod tests {
     }
 
     #[test]
+    fn console_detail_reaches_native_play_alone_and_leaves_the_players_values() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("runtime");
+        shader_fixture(&root);
+        fs::create_dir_all(temp.path().join("game")).unwrap();
+        fs::write(temp.path().join("game").join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: temp.path().join("game"),
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let told = |config: &Config, kind: Kind| {
+            let child = prepare_command(config, &root, kind).unwrap();
+            CONSOLE_DETAIL.map(|(name, _)| {
+                let set = child.get_envs().find(|(k, _)| *k == std::ffi::OsStr::new(name));
+                set.and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+            })
+        };
+        let none = [const { None }; CONSOLE_DETAIL.len()];
+        config.launch.engine = "native".into();
+        assert_eq!(told(&config, Kind::Play), none, "off: the engine's own defaults");
+        config.launch.console_detail = true;
+        assert_eq!(told(&config, Kind::Play), CONSOLE_DETAIL.map(|(_, value)| Some(value.to_owned())));
+        assert_eq!(told(&config, Kind::Shaders), none, "prepared as without it");
+        // A line of the Debug tab counts for its own variable, and only for that one.
+        config.launch.debug_vars = "LARP_MODEL_DETAIL=1.5".into();
+        let mixed = told(&config, Kind::Play);
+        assert_eq!(mixed[0].as_deref(), Some("1.5"));
+        assert!(mixed[1..].iter().all(|value| value.as_deref() == Some("0")));
+        config.launch.engine = "classic".into();
+        config.launch.debug_vars.clear();
+        assert_eq!(told(&config, Kind::Play), none, "classic knows none of them");
+        // So the Debug tab may name them, and what the launcher was started with comes through.
+        assert!(CONSOLE_DETAIL.iter().all(|(name, _)| !is_managed_larp_env(name)));
+        let mut child = Command::new("x");
+        apply_console_detail(&mut child, |name| (name == "LARP_FADE_IN").then(|| "1".into()));
+        assert_eq!(child.get_envs().count(), CONSOLE_DETAIL.len() - 1);
+        assert!(child.get_envs().all(|(name, _)| name != "LARP_FADE_IN"));
+    }
+
+    /// Native has to read every one of them, or the switch does less than it says.
+    #[test]
+    fn console_detail_names_variables_native_reads() {
+        let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../native/crates/tequila-pc/src/engine");
+        let Ok(folder) = fs::read_dir(engine) else { return };
+        let sources: String =
+            folder.flatten().filter(|e| e.path().extension().is_some_and(|ext| ext == "rs")).map(|e| fs::read_to_string(e.path()).unwrap()).collect();
+        for (name, _) in CONSOLE_DETAIL {
+            assert!(sources.contains(&format!("\"{name}\"")), "{name}");
+        }
+    }
+
+    #[test]
     fn water_in_ray_reconstruction_is_asked_for() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("launcher");
@@ -4095,7 +4215,7 @@ mod tests {
             let child = prepare_command(config, &root, kind).unwrap();
             child.get_envs().find(|(key, _)| *key == "LARP_PC_RENDER_HAIR").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
         };
-        assert_eq!(config.launch.fine_hair, true);
+        assert_eq!(config.launch.fine_hair, false);
         for (engine, on, sent) in [
             (config::ENGINE_NATIVE, false, Some("0")),
             (config::ENGINE_NATIVE, true, None),
