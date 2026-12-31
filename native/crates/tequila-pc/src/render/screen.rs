@@ -126,6 +126,10 @@ pub(crate) trait Shots: Send {
         false
     }
     fn take(&self, frame: u64, shot: Shot);
+    /// Whether that frame is shown without our panels, so that the picture of it has none.
+    fn bare(&self, _frame: u64) -> bool {
+        false
+    }
 }
 
 /// What the window showed.
@@ -527,6 +531,7 @@ impl State {
             through.asked(dlss);
         }
         let panes = match (&mut chain.streamline, &self.sheets.growth) {
+            _ if self.shots.bare(frame) => Vec::new(),
             (Some(through), Some(growth)) => {
                 // A proxy always uses the engine queue. Only complete sets of panels are published.
                 match through.panels.ready(&mut self.sheets.all, growth, self.air.done(By::Engine), || (self.over)(size)) {
@@ -1473,7 +1478,12 @@ impl Out {
     /// Generated frames have their own pacing, but still honour explicit VSync.
     fn present(&self, paced: bool, generated: bool) -> Result<(), String> {
         hdr::refresh_metadata(&self.swap);
-        let even = !paced && refresh::wait(&self.swap, frames::drawn());
+        let even = if paced {
+            refresh::clear_holds();
+            false
+        } else {
+            refresh::wait(&self.swap, frames::drawn())
+        };
         let interval = if self.loose { 0 } else { refresh::interval() };
         let how = present_flags(interval, !even && !self.loose && self.past_refresh());
         // (With V-Sync a frame of a lower limit stays for a whole number of refreshes.)
@@ -1973,6 +1983,11 @@ impl Shots for Asked {
     fn take(&self, frame: u64, shot: Shot) {
         let bend = pictures::photo(frame);
         pictures::give(frame, move || Self::texels(&shot, bend));
+    }
+
+    /// (The game's Photo Mode hides its own interface, too. Our screenshot key keeps the panels.)
+    fn bare(&self, frame: u64) -> bool {
+        pictures::photo(frame)
     }
 }
 

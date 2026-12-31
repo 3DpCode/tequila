@@ -69,6 +69,7 @@ impl Hook {
 static HOOK: OnceLock<Hook> = OnceLock::new();
 static ENABLED: AtomicBool = AtomicBool::new(false);
 static BIAS: AtomicU32 = AtomicU32::new((MIP_STABLE as f32).to_bits());
+static TIGHT_HELD: AtomicBool = AtomicBool::new(false);
 static CLAMP_PENDING: AtomicBool = AtomicBool::new(false);
 static GLIDE: Mutex<Glide> = Mutex::new(Glide::new());
 
@@ -80,6 +81,7 @@ pub(crate) fn sharper(value: Option<f64>) {
         glide.cap = None;
         glide.episodes = 0;
         glide.tight = None;
+        TIGHT_HELD.store(false, Relaxed);
     }
     super::at_speed::sharper(value);
     super::finer::want(on);
@@ -139,6 +141,14 @@ fn thrift(dedicated: u64, (small, tight): (bool, bool)) -> f32 {
 
 pub(super) fn saving() -> f32 {
     thrift(crate::render::card_memory(), crate::render::card_memory_pressure())
+}
+
+/// Whether memory is tight for texture upgrades: drops on the first tight sample
+/// and stays true through [`CALM_BACKOFF`] (and until VRAM headroom returns) when
+/// [`levels`] is active, so driving upgrades do not flap alongside single-byte swings
+/// at the free-memory threshold.
+pub(super) fn tight() -> bool {
+    (HOOK.get().is_some() && TIGHT_HELD.load(Relaxed)) || saving() == 1.0
 }
 
 #[derive(Default)]
@@ -204,6 +214,14 @@ impl Glide {
         self.last = Some((level, now));
         level
     }
+
+    /// After [`Glide::step`]: the saving to report, if it, the target, or the cap changed.
+    /// Free memory near the threshold changes its answer from one frame to the next, while the
+    /// boost stays shed until the calm period ends, so report what is held rather than the latest sample.
+    fn changed(&mut self, target: f32, saved: f32, cap_bits: Option<u32>) -> Option<f32> {
+        let saved = if self.tight.is_some() { 1.0 } else { saved };
+        (self.requested.replace((target, saved, cap_bits)) != Some((target, saved, cap_bits))).then_some(saved)
+    }
 }
 
 /// Called once per frame. The engine does the exponentiation and stores both the
@@ -216,9 +234,10 @@ extern "system" fn levels() -> f32 {
     let headroom = crate::render::card_memory_headroom();
     let mut glide = GLIDE.lock().unwrap_or_else(PoisonError::into_inner);
     let level = glide.step(Instant::now(), target, saved, headroom);
+    TIGHT_HELD.store(glide.tight.is_some(), Relaxed);
     let cap_bits = glide.cap.map(f32::to_bits);
-    let allowed = (target * (1.0 - saved)).min(glide.cap.unwrap_or(2.0));
-    if glide.requested.replace((target, saved, cap_bits)) != Some((target, saved, cap_bits)) {
+    if let Some(saved) = glide.changed(target, saved, cap_bits) {
+        let allowed = (target * (1.0 - saved)).min(glide.cap.unwrap_or(2.0));
         drop(glide);
         tracing::info!(
             "texture streaming: {:?}, target {:.2}x, memory allowance {:.2}x, now {:.2}x",
@@ -357,6 +376,33 @@ mod tests {
         assert_eq!(at(45, normal, plenty), 1.0);
         assert_eq!(at(84, normal, plenty), 1.0);
         assert_eq!(at(86, normal, plenty), 1.0);
+    }
+
+    #[test]
+    fn pressure_flickering_at_the_threshold_neither_restores_the_boost_nor_repeats_the_report() {
+        // A 12 GB card around the threshold, and an 8 GB card flickering between short and small.
+        for (dedicated, calm) in [(12u64 << 30, 0.0), (8 << 30, 0.5)] {
+            let start = Instant::now();
+            let mut glide = Glide::default();
+            let plenty = Some(4 << 30);
+            let mut at = |ms, short| {
+                let saved = thrift(dedicated, (false, short));
+                let level = glide.step(start + Duration::from_millis(ms), 2.0, saved, plenty);
+                let cap_bits = glide.cap.map(f32::to_bits);
+                (level, glide.changed(2.0, saved, cap_bits))
+            };
+            assert_eq!(at(0, false).1, Some(calm));
+            // Real pressure sheds the boost on its first sample.
+            assert_eq!(at(40, true), (0.0, Some(1.0)));
+            for i in 2..=750 {
+                assert_eq!(at(i * 40, i % 2 == 1), (0.0, None), "frame {i}");
+            }
+            // The last short sample was at 29.96 s: one report once it has been calm for CALM_BACKOFF[0] (8 s).
+            assert_eq!(at(37_920, false), (0.0, None));
+            assert_eq!(at(37_960, false), (0.01, Some(calm)));
+            assert_eq!(at(38_000, false).1, None);
+            assert_eq!(at(38_040, true), (0.0, Some(1.0)));
+        }
     }
 
     #[test]
