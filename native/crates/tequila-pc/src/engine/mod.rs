@@ -140,6 +140,7 @@ mod vehcontacts;
 mod vehfree;
 mod vehlock;
 pub mod view_angle;
+pub(crate) mod view_log;
 mod view_guard;
 mod view_watch;
 mod visible;

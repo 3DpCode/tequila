@@ -741,7 +741,7 @@
     "look.share.export.about": "Escribe todos los ajustes de F10 en {0}, junto a settings.ini, y lo muestra en el Explorador para compartirlo. Carpetas, rutas y todo lo propio de este PC se dejan fuera.",
     "look.share.export.label": "Exportar ajustes",
     "look.share.export.value": "Exportar ahora",
-    "look.share.export_controls.about": "Guarda solo tus asignaciones de teclas, del mando y las macros en tequila-controls-export.ini junto a settings.ini y lo muestra en el Explorador para que puedas compartirlas.",
+    "look.share.export_controls.about": "Guarda solo tus asignaciones de teclas, del mando y las macros en tequila-controls-export-*.ini junto a settings.ini y lo muestra en el Explorador para que puedas compartirlas.",
     "look.share.export_controls.label": "Exportar controles",
     "look.share.export_controls.value": "Exportar ahora",
     "look.share.import.about": "Lee un .ini exportado, elegido en el diálogo de Windows, y lo aplica. Las claves desconocidas se ignoran; los valores no válidos, las carpetas y las rutas se omiten.",
