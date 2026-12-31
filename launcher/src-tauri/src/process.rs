@@ -3597,7 +3597,7 @@ mod tests {
         config.launch.dlss_int8_fg_engine = config::FG_ENGINE_XESS.into();
         config.launch.optiscaler_xefg = true;
         let has_env = |config: &Config, name: &str| {
-            let child = prepare_command_inner(config, &root, Kind::Play, true).unwrap();
+            let child = prepare_command(config, &root, Kind::Play).unwrap();
             child.get_envs().any(|(key, value)| key == name && value.is_some())
         };
         for key in ["LARP_DLSS_INT8", "LARP_DLSS_INT8_DIR", "LARP_DLSS_INT8_FG_ENGINE"] {
