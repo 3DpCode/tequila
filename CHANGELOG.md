@@ -11,6 +11,7 @@
 - **Photo Mode pictures are without Tequila's own panels (native version, #496, by ranyery).**
 - **Keyboard in the shooting range (#499, by ranyery):** with the automatic pad layout, keys keep their actions there.
 - **Launcher (by ranyery):** Total FPS Cap takes any whole number from 10 to 1000 (#495), PC Setup no longer takes MSI Afterburner alone for an overlay (#488), a notice says when SMT seems to be off on a Ryzen X3D (#503), and the Marketplace reads more lists of pages and offers a mod's archive as one download (#489, #501).
+- **A second mod source where the launcher is in Chinese:** 毛豆6中文网 is there beside Vre+ under Marketplace > Manage sources. It is put in once; switched off or removed it stays so, and one you added yourself is left alone. Its mods are on cloud drives, so they open their page. In other languages it is neither there nor asked.
 - **Texts:** the Ray Reconstruction preset "Auto" says D, which it has been since #121 (`Ememas07#122`, by albiiced), and the pause menu and trophies have better Turkish (#485, by ranyery).
 
 ## v1.0.1-rc2 (2026-12-31)

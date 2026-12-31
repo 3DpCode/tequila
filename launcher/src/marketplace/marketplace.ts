@@ -1,6 +1,6 @@
 // The Marketplace page: the player adds sources, looks through their mods,
 // installs them and keeps them up to date. There is no source here and none is
-// suggested, but for one the Rust side puts in once where the launcher is in
+// suggested, but for two the Rust side puts in once where the launcher is in
 // Chinese. The Rust side is src-tauri/src/marketplace.rs.
 //
 // All browsing goes through what the launcher keeps of the sources, so it asks

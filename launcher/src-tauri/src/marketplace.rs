@@ -551,7 +551,7 @@ impl Launcher {
         Sources {
             path: self.base.join("marketplace-sources.json"),
             cache: Cache::new(self.base.join("marketplace-cache")),
-            regional: sources::regional_source_url(),
+            regional: sources::regional_sources(),
             in_region: self.market_in_chinese.load(Relaxed),
         }
     }
@@ -591,7 +591,7 @@ fn open_in_browser(url: &str) -> Result<()> {
     open_in_explorer(source_url(url)?.as_str())
 }
 
-/// The regional source is for a launcher in Chinese.
+/// The regional sources are for a launcher in Chinese.
 fn in_chinese(language: &str) -> bool {
     matches!(language, "zh-CN" | "zh-TW")
 }
