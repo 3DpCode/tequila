@@ -109,6 +109,7 @@ export const nativeOnlyFields: string[] = [
   'memoryGovernor',
   'sharper_textures',
   'padMenu',
+  'dsPhoneCalls',
   'smoothTurns',
   'fgFillGaps',
   // Upscaling / DLSS / FSR / Neural Rendering (Native)
@@ -435,8 +436,14 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [
       ['off', 'All off'],
       ['police', 'Only police radio'],
-      ['all', 'All on (radio, phone calls, menu sounds)'],
+      ['all', 'All on (radio, menu sounds)'],
     ],
+  },
+  {
+    key: 'dsPhoneCalls',
+    label: 'Phone Calls on Controller',
+    description: 'Off by default: voices of phone calls play on your main output with the rest of the game. Turn it on to hear them from the controller\'s own speaker instead. Needs DualSense Speaker set to All on.',
+    control: 'toggle',
   },
   {
     key: 'dsPs5Feel',
@@ -514,7 +521,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'allowDevUpdates',
     label: 'Allow dev updates',
-    description: 'On by default. Also offers pre-release and release-candidate test builds from Ememas07/tequila, which can be less stable. Official releases from recompdev/tequila always come first.',
+    description: 'Off by default. Also offers pre-release and release-candidate test builds from Ememas07/tequila, which can be less stable. Official releases from recompdev/tequila always come first.',
     control: 'toggle',
   },
   {
@@ -589,9 +596,9 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'rrPreset',
     label: 'DLSS Ray Reconstruction Preset',
-    description: 'Applies when Ray Reconstruction is on. Auto keeps your in-game choice. With no override, DLSS uses E and requests F for Performance and Ultra Performance where supported.',
+    description: 'Applies when Ray Reconstruction is on. Auto keeps your in-game choice. With no override, DLSS uses preset D.',
     control: 'select',
-    choices: [['default', 'Auto (E · Perf: F)'], ...pairChoices('F', 'E', 'D')],
+    choices: [['default', 'Auto (D)'], ...pairChoices('F', 'E', 'D')],
   },
   {
     key: 'dlssInt8',
@@ -797,6 +804,7 @@ export const keybindGroups: KeybindGroupMeta[] = [
       { key: 'ToggleCursorLock', label: 'Release Mouse', pad: 'Hotkey', description: 'Releases the mouse from the game window and takes it back (F6 by default).' },
       { key: 'ToggleFirstPerson', label: 'First Person', pad: 'Hotkey', description: 'Changes between first and third person (F7 by default).' },
       { key: 'CycleAutoCenter', label: 'Vehicle Camera Auto-Center', pad: 'Hotkey', description: 'Goes through the auto-center modes (F8 by default).' },
+      { key: 'Screenshot', label: 'Screenshot', pad: 'Hotkey', description: 'Saves a screenshot as PNG (F12 by default). Remove the key to turn it off.' },
     ],
   },
   {
@@ -926,6 +934,7 @@ export const dualsenseFields: string[] = [
   'dsHaptics',
   'dsHapticsGainDb',
   'dsSpeaker',
+  'dsPhoneCalls',
   'dsSpeakerGainDb',
   'dsPs5Feel',
   'dsHapticsLog',
@@ -1138,7 +1147,7 @@ export const friendlyDescriptions: Record<string, string> = {
   upscaler: 'Render at a lower internal resolution and reconstruct cleanly with DLSS, FSR, or XeSS.',
   upscaler_mode: 'Higher quality renders more native pixels; Performance gives more FPS. Native / DLAA renders at full resolution for the best image (needs the most VRAM; Series S supports DLAA and Native renderer FSR Native AA at selected resolutions up to 2560×1440).',
   neural_rendering: 'Experimental DLSS 5 lighting and detail. Requires native Windows, a current driver and an active upscaler. Install the signed RTX 50 or unsigned openNR RTX 20/30/40 package in Runtimes. Force on skips VRAM pressure, over-budget, guardrail and backoff pauses; it can overfill the card\'s memory and cause stutter. Uses more VRAM and reduces FPS.',
-  nr_preset: 'Selects DLSS 5 model preset (0 to 3). Unavailable presets fall back to the DLL default; changing reloads the model.',
+  nr_preset: 'Selects DLSS 5 model preset (Auto, A, B or 3; B is the newer, faster model). Unavailable presets fall back to the DLL default; changing reloads the model.',
   nr_style: 'Selects DLSS 5 look (DLSSNR.Style): Standard (0), Natural (1), Cinematic (2) or Style 3 (3). Applies live.',
   frame_warp: 'Experimental camera correction just before display. Requires an RTX GPU, an upscaler and nvngx_latewarp.dll from Runtimes. Works with frame generation off or set to DLSS.',
   frame_warp_reach: 'Limits rotation per frame. Values above the default of 1.9° can smear the edges of the image.',
@@ -1168,7 +1177,7 @@ export const friendlyDescriptions: Record<string, string> = {
   aspect_ratio: 'Native renderer INI aspect ratio for 2560x1440 (e.g. 21:9 gives 3440x1440). Applies on next launch. The Aspect ratio selector above updates Resolution for both engines.',
   supersampling: 'Renders larger than Resolution and downsamples to fit. Up to 3840x2160 (2560x1440 on Series S). Requires Native; applies on next launch.',
   dlss_preset: 'Native INI override for the DLSS Super Resolution model (K/J/M/L). Changes apply immediately.',
-  rr_preset: 'Native INI override for the Ray Reconstruction model (D/E/F). Auto uses E, or F in Performance modes where supported.',
+  rr_preset: 'Native INI override for the Ray Reconstruction model (D/E/F). Auto uses preset D.',
   mip_bias: 'Native INI texture LOD bias. Below 0 sharpens textures (may shimmer). Stable tracks the upscaler render scale safely. Applies on next launch.',
   skip_intro: 'Native INI intro video setting. On skips videos before the menu; All skips the menu background movies too.',
   nr_passes: 'Runs DLSS 5 Neural Rendering on its own output up to 10 times. Each pass adds GPU time and VRAM usage; changing reloads the model.',
@@ -1235,9 +1244,9 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
     { value: 'force on', label: 'Force on' },
   ],
   nr_preset: [
-    { value: 'default', label: '0', matches: ['default', '0'] },
-    { value: '1', label: '1' },
-    { value: '2', label: '2' },
+    { value: 'default', label: 'Auto', matches: ['default', '0'] },
+    { value: '1', label: 'A' },
+    { value: '2', label: 'B' },
     { value: '3', label: '3' },
   ],
   nr_style: [
@@ -1406,7 +1415,7 @@ export const segmentedTitleControls: Record<string, SegmentedOption[]> = {
     { value: 'l', label: 'L' },
   ],
   rr_preset: [
-    { value: 'default', label: 'Auto' },
+    { value: 'default', label: 'Auto (D)' },
     { value: 'd', label: 'D' },
     { value: 'e', label: 'E' },
     { value: 'f', label: 'F' },

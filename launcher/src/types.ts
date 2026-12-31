@@ -107,6 +107,7 @@ export interface LaunchOptions {
   xboxTriggers: boolean
   dsHaptics: boolean
   dsSpeaker: 'off' | 'police' | 'all'
+  dsPhoneCalls: boolean
   dsPs5Feel: string
   dsHapticsGainDb: number | null
   dsSpeakerGainDb: number | null
@@ -126,7 +127,7 @@ export interface LaunchOptions {
   fgCamera: string
   /** The cap on all frames shown, generated ones too: `off`, `auto` (just below the screen's refresh) or a rate. */
   frameCap: string
-  /** Updates may also be the pre-release builds of Ememas07/tequila. On by default. */
+  /** Updates may also be the pre-release builds of Ememas07/tequila. Opt-in. */
   allowDevUpdates: boolean
 }
 

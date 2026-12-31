@@ -20,9 +20,9 @@ use zip::ZipArchive;
 
 use crate::{config::Config, process};
 
-/// Asked first, and the only one where the player turned off "Allow dev updates".
+/// Asked first, and the only one unless the player turned on "Allow dev updates".
 pub const OFFICIAL_REPO: &str = "recompdev/tequila";
-/// Dev and release-candidate builds, asked only with "Allow dev updates" on (the default).
+/// Dev and release-candidate builds. An update comes from here only with "Allow dev updates" on (opt-in).
 pub const DEV_REPO: &str = "Ememas07/tequila";
 
 /// A build made with `TEQUILA_UPDATE_REPO` knows that repository alone.
@@ -156,7 +156,7 @@ fn experimental_tag(tag: &str) -> bool {
 
 /// `TEQUILA_EXPERIMENTAL_UPDATES=1`: also offer the dev repository's experimental test builds. Without it they are
 /// left out, because `0.8.3-rc1.exp` sorts above `0.8.3-rc1` and would otherwise replace the release candidate on
-/// every launcher that allows dev updates (the default).
+/// every launcher that allows dev updates.
 fn experimental_updates_allowed() -> bool {
     std::env::var("TEQUILA_EXPERIMENTAL_UPDATES").is_ok_and(|v| v.trim() == "1")
 }

@@ -205,6 +205,9 @@ pub struct LaunchOptions {
     /// opt-in default. Missing in 0.6.0 files: checked once by [`review_ds_speaker`].
     #[serde(default)]
     pub ds_speaker_reviewed: bool,
+    /// Voices of phone calls on the DualSense's speaker too, with `ds_speaker` "all" (`LARP_DS_PHONE_CALLS=1`, native). Opt-in.
+    #[serde(default)]
+    pub ds_phone_calls: bool,
     pub ds_ps5_feel: String,
     pub ds_haptics_gain_db: Option<i32>,
     pub ds_speaker_gain_db: Option<i32>,
@@ -227,9 +230,12 @@ pub struct LaunchOptions {
     pub frame_cap: String,
     /// The Debug tab's text ([`crate::debug_vars`]), one variable to a line.
     pub debug_vars: String,
-    /// Updates may also be the dev and release-candidate builds of [`crate::updater::DEV_REPO`]. On by default,
-    /// also for files from before the option. Off: that repository is not asked at all.
+    /// Updates may also be the dev and release-candidate builds of [`crate::updater::DEV_REPO`]. Opt-in. Off: no
+    /// update is offered from that repository.
     pub allow_dev_updates: bool,
+    /// Missing in older files, which had it on by default: those are switched off once by [`review_dev_updates`].
+    #[serde(default)]
+    pub dev_updates_reviewed: bool,
 }
 
 fn deserialize_mip_bias<'de, D: serde::Deserializer<'de>>(input: D) -> Result<String, D::Error> {
@@ -381,6 +387,7 @@ impl Default for LaunchOptions {
             ds_haptics: true,
             ds_speaker: "off".into(),
             ds_speaker_reviewed: true,
+            ds_phone_calls: false,
             ds_ps5_feel: "auto".into(),
             ds_haptics_gain_db: None,
             ds_speaker_gain_db: None,
@@ -395,7 +402,8 @@ impl Default for LaunchOptions {
             fg_camera: FG_CAMERA_REAL.into(),
             frame_cap: FRAME_CAP_OFF.into(),
             debug_vars: String::new(),
-            allow_dev_updates: true,
+            allow_dev_updates: false,
+            dev_updates_reviewed: true,
         }
     }
 }
@@ -604,6 +612,15 @@ impl Config {
                         eprintln!(
                             "launcher: steady indirect light turned off: profiles before 0.8.1 saved it on by default; \
                              it is now opt-in and can be turned back on in Settings"
+                        );
+                    }
+                    dirty = true;
+                }
+                if !config.launch.dev_updates_reviewed {
+                    if review_dev_updates(&mut config.launch) {
+                        eprintln!(
+                            "launcher: dev updates turned off: older profiles saved them on by default; they are \
+                             now opt-in and can be turned back on in Settings"
                         );
                     }
                     dirty = true;
@@ -1273,6 +1290,15 @@ fn review_steady_light(launch: &mut LaunchOptions) -> bool {
     changed
 }
 
+/// Dev updates were on by default up to 1.0.1-rc2, and saved so for everybody. Switch them off once on upgrade;
+/// a later choice to turn them back on is kept.
+fn review_dev_updates(launch: &mut LaunchOptions) -> bool {
+    launch.dev_updates_reviewed = true;
+    let changed = launch.allow_dev_updates;
+    launch.allow_dev_updates = false;
+    changed
+}
+
 /// The console a new profile starts on: Series X from 12 GB cards, as larp-more-better does
 /// (it starts there on every card), Series S below, where its smaller texture pool fits.
 fn default_console() -> &'static str {
@@ -1724,6 +1750,18 @@ mod tests {
     }
 
     #[test]
+    fn phone_calls_on_the_controller_are_opt_in_for_saved_profiles_too() {
+        assert!(!LaunchOptions::default().ds_phone_calls);
+        // Everything on the speaker, saved before there was a switch for the calls.
+        let mut config: Config =
+            serde_json::from_str(r#"{"launch":{"dsSpeaker":"all","dsSpeakerReviewed":true}}"#).unwrap();
+        assert_eq!((config.launch.ds_speaker.as_str(), config.launch.ds_phone_calls), ("all", false));
+        config.launch.ds_phone_calls = true;
+        let reloaded: Config = serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+        assert!(reloaded.launch.ds_phone_calls);
+    }
+
+    #[test]
     fn the_two_switches_of_the_ds_speaker_become_one_choice() {
         for (saved, choice) in [
             (r#"{"dsSpeaker":false,"dsPoliceRadio":true}"#, "off"),
@@ -2002,8 +2040,8 @@ mod tests {
     }
 
     #[test]
-    fn dev_updates_default_on_and_round_trip() {
-        assert!(Config::default().launch.allow_dev_updates);
+    fn dev_updates_default_off_and_round_trip() {
+        assert!(!Config::default().launch.allow_dev_updates);
         // Files from before the option, and from the old fork, whose switch does not carry over.
         for old in [
             r#"{}"#,
@@ -2011,7 +2049,7 @@ mod tests {
             r#"{"launch":{"includeMarcUpdates":false}}"#,
             r#"{"includeMarcUpdates":false,"launch":{"vsync":true}}"#,
         ] {
-            assert!(Config::parse_saved(old.as_bytes()).unwrap().launch.allow_dev_updates, "{old}");
+            assert!(!Config::parse_saved(old.as_bytes()).unwrap().launch.allow_dev_updates, "{old}");
         }
         // Switched off stays off.
         let off = br#"{"launch":{"allowDevUpdates":false}}"#;
@@ -2023,6 +2061,28 @@ mod tests {
             assert!(json.contains(&format!(r#""allowDevUpdates":{allow}"#)), "{json}");
             assert_eq!(Config::parse_saved(json.as_bytes()).unwrap(), config);
         }
+    }
+
+    #[test]
+    fn dev_updates_reset_to_opt_in_once_and_keep_a_later_opt_in() {
+        let dir = tempfile::tempdir().unwrap();
+        // The old default, as every launcher saved it.
+        std::fs::write(dir.path().join("launcher-config.json"), r#"{"launch":{"allowDevUpdates":true}}"#).unwrap();
+        let mut config = Config::load(dir.path()).unwrap();
+        assert!(!config.launch.allow_dev_updates && config.launch.dev_updates_reviewed);
+        // Saved at once, for the updater reads the file.
+        let saved = Config::parse_saved(&std::fs::read(dir.path().join("launcher-config.json")).unwrap()).unwrap();
+        assert!(!saved.launch.allow_dev_updates && saved.launch.dev_updates_reviewed);
+        // Turned on by the player: it stays, start after start.
+        config.launch.allow_dev_updates = true;
+        config.save(dir.path()).unwrap();
+        for _ in 0..2 {
+            assert!(Config::load(dir.path()).unwrap().launch.allow_dev_updates);
+        }
+        // A file that had it off is only marked.
+        let mut off = Config::parse_saved(br#"{"launch":{"allowDevUpdates":false}}"#).unwrap();
+        assert!(!review_dev_updates(&mut off.launch));
+        assert!(!off.launch.allow_dev_updates && off.launch.dev_updates_reviewed);
     }
 
     #[test]
