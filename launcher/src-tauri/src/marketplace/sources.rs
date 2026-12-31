@@ -1,6 +1,6 @@
 //! The sources the player added, in `marketplace-sources.json` beside the
 //! launcher's settings. There are none until then: Tequila comes with no source
-//! and suggests none, but for two of communities that read Chinese. Each of them is
+//! and suggests none, but for one of a community that reads Chinese. That one is
 //! put in once ([`Sources::offer_regional`]) when the launcher is in Chinese, and
 //! in any other language it is as if it were not there: nothing asks it anything.
 
@@ -49,29 +49,20 @@ const DEFAULT_SOURCE_PRESETS: &[&[u8]] = &[
     ],
 ];
 
-/// The catalogs given where the launcher is in Chinese.
+/// The catalog given where the launcher is in Chinese.
 const REGIONAL_PRESET: &[u8] = &[
     0x32, 0xf3, 0xc0, 0x91, 0x7d, 0x01, 0x47, 0xba, 0xb4, 0x9d, 0x79, 0x26, 0x18, 0xc6, 0xfe,
     0x9e, 0x44, 0x78, 0xe5, 0xc1, 0xb7, 0x24, 0x4c, 0x00, 0xe3, 0xca, 0x85, 0x75, 0x27, 0x5c,
     0xcd, 0xa2, 0x9e, 0x54, 0x7a, 0xeb, 0xdd, 0xb4, 0x66,
 ];
 
-const SECOND_REGIONAL_PRESET: &[u8] = &[
-    0x32, 0xf3, 0xc0, 0x91, 0x7d, 0x01, 0x47, 0xba, 0xa5, 0x9b, 0x7d, 0x7f, 0x1b, 0xcc, 0xb4,
-    0xd3, 0x49, 0x34, 0xab, 0xdc, 0xb1, 0x6f, 0x4b, 0x4a, 0xf1, 0xde, 0x98, 0x78, 0x2a, 0x1c,
-    0xc7, 0xe3, 0x90, 0x54, 0x3b, 0xef,
-];
-
-/// What the first calls itself.
+/// What it calls itself.
 pub const REGIONAL_NAME: &str = "Vre+中文社区QQ群 978436895";
-
-/// What the second calls itself, without the game's name.
-pub const SECOND_REGIONAL_NAME: &str = "毛豆6中文网";
 
 /// Of the title between the two parts of its longer old name.
 const REGIONAL_TITLE: &str = "ea3b5e4dcab3c1d8";
 
-/// Whether `name` is one the first had by itself before: "Vre+", or that with the players' community it called itself.
+/// Whether `name` is one it had by itself before: "Vre+", or that with the players' community it called itself.
 fn was_regional_name(name: &str) -> bool {
     name == "Vre+"
         || name
@@ -80,31 +71,8 @@ fn was_regional_name(name: &str) -> bool {
             .is_some_and(|title| short_hash(title) == REGIONAL_TITLE)
 }
 
-/// A source for a launcher in Chinese.
-#[derive(Clone, Debug)]
-pub struct Regional {
-    pub url: String,
-    pub name: &'static str,
-}
-
-impl Regional {
-    /// Whether `source` reads this catalog, whoever added it.
-    fn is(&self, source: &SourceConfig) -> bool {
-        let key = normalized_url_key(&self.url);
-        [&source.url, &source.endpoint].into_iter().any(|url| normalized_url_key(url) == key)
-    }
-
-    fn mark(&self) -> String {
-        short_hash(&normalized_url_key(&self.url))
-    }
-}
-
-/// The first is the one there was alone before: [`Saved::regional_offered`] is about it.
-pub fn regional_sources() -> Vec<Regional> {
-    [(REGIONAL_PRESET, REGIONAL_NAME), (SECOND_REGIONAL_PRESET, SECOND_REGIONAL_NAME)]
-        .into_iter()
-        .filter_map(|(preset, name)| Some(Regional { url: decode_preset(preset)?, name }))
-        .collect()
+pub fn regional_source_url() -> String {
+    decode_preset(REGIONAL_PRESET).unwrap_or_default()
 }
 
 fn decode_preset(bytes: &[u8]) -> Option<String> {
@@ -131,36 +99,18 @@ fn normalized_url_key(url: &str) -> String {
 struct Saved {
     version: u32,
     sources: Vec<SourceConfig>,
-    /// The first regional source was given once, or the player had it: it is not given again.
+    /// The regional source was given once, or the player had it: it is not given again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     regional_offered: bool,
-    /// The same of those that came later, by [`Regional::mark`].
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    regional_also_offered: Vec<String>,
-}
-
-impl Saved {
-    /// Whether the regional source at `place` was given, and that it is from now on.
-    fn offered(&self, place: usize, regional: &Regional) -> bool {
-        if place == 0 { self.regional_offered } else { self.regional_also_offered.contains(&regional.mark()) }
-    }
-
-    fn set_offered(&mut self, place: usize, regional: &Regional) {
-        if place == 0 {
-            self.regional_offered = true;
-        } else if !self.offered(place, regional) {
-            self.regional_also_offered.push(regional.mark());
-        }
-    }
 }
 
 #[derive(Clone)]
 pub struct Sources {
     pub path: PathBuf,
     pub cache: Cache,
-    /// The regional sources.
-    pub regional: Vec<Regional>,
-    /// The launcher is in a language those are for.
+    /// The address of the regional source.
+    pub regional: String,
+    /// The launcher is in a language that source is for.
     pub in_region: bool,
 }
 
@@ -188,26 +138,29 @@ impl Sources {
         Ok(sources)
     }
 
-    /// Puts the regional sources in, each once and only in their language. This asks
-    /// them nothing: they are read as any other when the Marketplace is opened. One
+    /// Whether this is the regional source's catalog, whoever added it.
+    fn is_regional(&self, source: &SourceConfig) -> bool {
+        let key = normalized_url_key(&self.regional);
+        [&source.url, &source.endpoint].into_iter().any(|url| normalized_url_key(url) == key)
+    }
+
+    /// Puts the regional source in, once and only in its language. This asks the
+    /// source nothing: it is read as any other when the Marketplace is opened. One
     /// that the player has already, switched off or has removed is left at that.
     pub fn offer_regional(&self) -> Result<()> {
-        let missing = |saved: &Saved| -> Vec<(usize, &Regional)> {
-            self.regional.iter().enumerate().filter(|(place, own)| !saved.offered(*place, own)).collect()
-        };
-        if !self.in_region || missing(&read(&self.path)?).is_empty() {
+        if !self.in_region || read(&self.path)?.regional_offered {
             return Ok(());
         }
+        let url = source_url(&self.regional)?;
         self.change_saved(|saved| {
-            for (place, own) in missing(saved) {
-                let url = source_url(&own.url)?;
-                saved.set_offered(place, own);
-                if saved.sources.iter().any(|source| own.is(source)) {
-                    continue;
-                }
+            if saved.regional_offered {
+                return Ok(());
+            }
+            saved.regional_offered = true;
+            if !saved.sources.iter().any(|source| self.is_regional(source)) {
                 saved.sources.push(SourceConfig {
                     id: short_hash(&format!("{url} {}", now())),
-                    name: own.name.into(),
+                    name: REGIONAL_NAME.into(),
                     url: url.to_string(),
                     enabled: true,
                     format: Format::Catalog,
@@ -220,11 +173,9 @@ impl Sources {
         })
     }
 
-    /// The first regional source's old names give way to the new one, whoever added it; one the player chose stays. Whether there was one.
+    /// The regional source's old names give way to the new one, whoever added it; one the player chose stays. Whether there was one.
     pub fn rename_regional(&self) -> Result<bool> {
-        let old = |source: &SourceConfig| {
-            self.regional.first().is_some_and(|own| own.is(source)) && was_regional_name(&source.name)
-        };
+        let old = |source: &SourceConfig| self.is_regional(source) && was_regional_name(&source.name);
         if !read(&self.path)?.sources.iter().any(old) {
             return Ok(false);
         }
@@ -284,12 +235,12 @@ impl Sources {
     pub fn add(&self, http: &Http, wanted: &Wanted) -> Result<SourceView> {
         let url = source_url(&wanted.url)?;
         self.is_new(url.as_str(), None)?;
-        // (A regional one, out of its language: added by hand it is the player's own, and what was installed from it stays its own.)
-        let given: Vec<_> = read(&self.path)?.sources.into_iter().filter(|source| source.regional).collect();
-        let taken_over = given.iter().find(|source| source.url == url.as_str());
+        // (The regional one, out of its language: added by hand it is the player's own, and what was installed from it stays its own.)
+        let given = read(&self.path)?.sources.into_iter().find(|source| source.regional);
+        let taken_over = given.as_ref().filter(|source| source.url == url.as_str());
         let id = taken_over.map_or_else(|| short_hash(&format!("{url} {}", now())), |source| source.id.clone());
         let found = adapters::probe(http, &id, url.as_str(), wanted.format)?;
-        if let Some(there) = given.iter().find(|source| self.in_region && source.endpoint == found.endpoint) {
+        if let Some(there) = given.filter(|source| self.in_region && source.endpoint == found.endpoint) {
             bail!("This address is there already, as {}", there.name);
         }
         let config = SourceConfig {
@@ -402,11 +353,7 @@ impl Sources {
     /// Forgets a source and what it gave. What is installed stays.
     pub fn remove(&self, id: &str) -> Result<()> {
         self.change_saved(|saved| {
-            for (place, own) in self.regional.iter().enumerate() {
-                if saved.sources.iter().any(|source| source.id == id && own.is(source)) {
-                    saved.set_offered(place, own);
-                }
-            }
+            saved.regional_offered |= saved.sources.iter().any(|source| source.id == id && self.is_regional(source));
             saved.sources.retain(|source| source.id != id);
             Ok(())
         })?;
@@ -585,7 +532,7 @@ fn with_page_of(mut new: StoredMod, before: StoredMod) -> StoredMod {
 fn read(path: &Path) -> Result<Saved> {
     let bytes = match fs::read(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Ok(Saved { version: VERSION, sources: Vec::new(), regional_offered: false, regional_also_offered: Vec::new() });
+            return Ok(Saved { version: VERSION, sources: Vec::new(), regional_offered: false });
         }
         bytes => bytes.context("Reading marketplace-sources.json")?,
     };
