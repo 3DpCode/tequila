@@ -191,7 +191,7 @@ bool shadow_commits(ShadowViews views, float3 origin, float3 direction,
     if ((header.y & 32u) == 0u)
     {
         sun_leaf_candidate(rq.CandidatePrimitiveIndex(), rq.CandidateTriangleBarycentrics(), rq.CandidateTriangleFrontFace(), rq.CandidateTriangleRayT());
-        return sun_leaf_commits((header.x & 7u) == 3u, views.materials.x, record, _67);
+        return sun_leaf_commits((header.x & 7u) == 3u, views.materials.x, record, SUN_LEAF_SAMPLER(_67, _68));
     }
 
     uint instanceID = rq.CandidateInstanceID();

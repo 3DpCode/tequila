@@ -1,8 +1,7 @@
 //! `LARP_PRO_LEAF_SHADOWS=1` (off by default): the sun's ray-traced shadows of leaves as on the PS5 Pro (`Ememas07/tequila` #76 by 3DpCode, after
 //! AyyLMAO's reading of the console's programs, GPL-3.0-or-later).
 //!
-//! They run in the place of the pack's own twenty (`shaders/leaf-shadows`, made by its `build.py`), so the pack stays as it is and so do
-//! `shaders/replace` and `shaders/native-replace`. Only where the pack has ours for the title's, and what that one binds is the same.
+//! They run in the place of the pack's own twenty (`shaders/leaf-shadows`, made by its `build.py`), so the pack stays as it is. Only where the pack has ours for the title's, and what that one binds is the same.
 //! The raw shadows of Ray Reconstruction ([`super::super::raw_shadows`]) are other programs, and stay.
 use super::*;
 
@@ -32,6 +31,16 @@ static LEAVES: [(u64, &[u8]); 20] = [
     (0xffd9_788b_a9fe_c033, include_bytes!("../../../../../../shaders/leaf-shadows/native/ffd9788ba9fec033.compute.dxil")),
 ];
 
+/// Those with more rays of the sun ([`super::super::sun_rays`]). By hash, rising.
+static FINER: [(u64, &[u8]); 6] = [
+    (0x2219_25bf_9ed4_e06e, include_bytes!("../../../../../../shaders/leaf-shadows/native/finer/221925bf9ed4e06e.compute.dxil")),
+    (0x22f3_f0f7_4693_bff9, include_bytes!("../../../../../../shaders/leaf-shadows/native/finer/22f3f0f74693bff9.compute.dxil")),
+    (0x693d_1d78_7d4a_22eb, include_bytes!("../../../../../../shaders/leaf-shadows/native/finer/693d1d787d4a22eb.compute.dxil")),
+    (0x7ec1_22fc_9eed_f367, include_bytes!("../../../../../../shaders/leaf-shadows/native/finer/7ec122fc9eedf367.compute.dxil")),
+    (0xa41f_0b55_3a07_e79d, include_bytes!("../../../../../../shaders/leaf-shadows/native/finer/a41f0b553a07e79d.compute.dxil")),
+    (0xffd9_788b_a9fe_c033, include_bytes!("../../../../../../shaders/leaf-shadows/native/finer/ffd9788ba9fec033.compute.dxil")),
+];
+
 fn asked() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
     *ASKED.get_or_init(|| {
@@ -45,14 +54,19 @@ fn asked() -> bool {
 
 /// The program for `hash`, of which a pack has `code`. `ours`: that is Tequila's, and the title's stands beside it.
 pub(in super::super) fn of(hash: u64, stage: Stage, code: &[u8], ours: bool) -> Option<&'static [u8]> {
-    of_with(hash, stage, code, ours, asked())
+    of_with(&LEAVES, hash, stage, code, ours, asked())
 }
 
-fn of_with(hash: u64, stage: Stage, code: &[u8], ours: bool, asked: bool) -> Option<&'static [u8]> {
+/// The same for the pack's finer form of it, which is always ours.
+pub(in super::super) fn finer(hash: u64, stage: Stage, code: &[u8]) -> Option<&'static [u8]> {
+    of_with(&FINER, hash, stage, code, true, asked())
+}
+
+fn of_with(from: &[(u64, &'static [u8])], hash: u64, stage: Stage, code: &[u8], ours: bool, asked: bool) -> Option<&'static [u8]> {
     if !asked || !ours || stage != Stage::Compute {
         return None;
     }
-    let new = LEAVES[LEAVES.binary_search_by_key(&hash, |l| l.0).ok()?].1;
+    let new = from[from.binary_search_by_key(&hash, |l| l.0).ok()?].1;
     (traces(code) == traces(new) && declared(code)? == declared(new)?).then_some(new)
 }
 
@@ -66,7 +80,7 @@ fn named_with(base: super::super::compiled::Name, asked: bool) -> super::super::
     if !asked {
         return base;
     }
-    LEAVES.iter().fold(base, |of, (hash, code)| name(name(of, &hash.to_le_bytes()), blake3::hash(code).as_bytes()))
+    LEAVES.iter().chain(&FINER).fold(base, |of, (hash, code)| name(name(of, &hash.to_le_bytes()), blake3::hash(code).as_bytes()))
 }
 
 #[cfg(test)]
@@ -76,21 +90,21 @@ mod tests {
 
     #[test]
     fn only_ours_gives_way_and_only_when_asked() {
-        assert!(LEAVES.is_sorted_by(|a, b| a.0 < b.0));
-        for (hash, code) in LEAVES {
+        for (from, &(hash, code)) in [&LEAVES[..], &FINER[..]].into_iter().flat_map(|from| from.iter().map(move |l| (from, l))) {
+            assert!(from.is_sorted_by(|a, b| a.0 < b.0));
             assert!(code.starts_with(b"DXBC") && word(code, 24).unwrap() as usize == code.len(), "{hash:016x}");
             assert!(traces(code) && !declared(code).unwrap().is_empty(), "{hash:016x}");
-            assert_eq!(of_with(hash, Stage::Compute, code, true, true).unwrap().as_ptr(), code.as_ptr());
-            assert!(of_with(hash, Stage::Compute, code, true, false).is_none(), "off");
-            assert!(of_with(hash, Stage::Compute, code, false, true).is_none(), "the title's own");
-            assert!(of_with(hash, Stage::Pixel, code, true, true).is_none());
-            assert!(of_with(hash ^ 1, Stage::Compute, code, true, true).is_none());
-            assert!(of_with(hash, Stage::Compute, b"no container", true, true).is_none());
+            assert_eq!(of_with(from, hash, Stage::Compute, code, true, true).unwrap().as_ptr(), code.as_ptr());
+            assert!(of_with(from, hash, Stage::Compute, code, true, false).is_none(), "off");
+            assert!(of_with(from, hash, Stage::Compute, code, false, true).is_none(), "the title's own");
+            assert!(of_with(from, hash, Stage::Pixel, code, true, true).is_none());
+            assert!(of_with(from, hash ^ 1, Stage::Compute, code, true, true).is_none());
+            assert!(of_with(from, hash, Stage::Compute, b"no container", true, true).is_none());
             let mut other = code.to_vec();
             let psv = other.windows(4).position(|w| w == b"PSV0").unwrap() + 8;
             let list = psv + 4 + word(&other, psv).unwrap() as usize;
             other[list + 8 + 8] ^= 1;
-            assert!(of_with(hash, Stage::Compute, &other, true, true).is_none(), "another binding");
+            assert!(of_with(from, hash, Stage::Compute, &other, true, true).is_none(), "another binding");
         }
     }
 
@@ -109,8 +123,12 @@ mod tests {
             assert!(pack.second(hash, Stage::Compute, TITLES).is_some(), "{hash:016x}: the title's beside ours");
             let program = pack.program(hash, Stage::Compute).unwrap();
             assert_eq!(declared(&program.code), declared(new), "{hash:016x}");
-            assert!(of_with(hash, Stage::Compute, &program.code, true, true).is_some(), "{hash:016x}");
-            assert!(of_with(hash, Stage::Compute, &program.code, true, false).is_none(), "{hash:016x}");
+            assert!(of_with(&LEAVES, hash, Stage::Compute, &program.code, true, true).is_some(), "{hash:016x}");
+            assert!(of_with(&LEAVES, hash, Stage::Compute, &program.code, true, false).is_none(), "{hash:016x}");
+        }
+        for (hash, _) in FINER {
+            let program = pack.second(hash, Stage::Compute, super::super::super::pack::FINER).unwrap().unwrap();
+            assert!(of_with(&FINER, hash, Stage::Compute, &program.code, true, true).is_some(), "{hash:016x}: finer");
         }
     }
 }

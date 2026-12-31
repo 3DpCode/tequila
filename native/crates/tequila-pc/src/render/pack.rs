@@ -759,7 +759,11 @@ impl Pack {
             _ => return None,
         };
         let entry = self.entry((hash, stage, form))?;
-        Some(self.bindings(entry).map(|bindings| Program { code: self.code(entry), bindings }))
+        Some(self.bindings(entry).map(|bindings| {
+            let code = self.code(entry);
+            let leaves = if form == FINER && self.builtins.enabled { super::renewed::leaves::finer(hash, stage, &code) } else { None };
+            Program { code: leaves.map_or(code, |new| Code(Source::Renewed(new))), bindings }
+        }))
     }
 
     fn binding_bytes(&self, entry: &Entry) -> &[u8] {

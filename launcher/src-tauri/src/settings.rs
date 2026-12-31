@@ -216,7 +216,7 @@ fn native_upscaling() -> [FileSetting; 4] {
 }
 
 /// Ray tracing & fallback lighting rows that only the native version keeps.
-fn native_ray_tracing() -> [FileSetting; 13] {
+fn native_ray_tracing() -> [FileSetting; 14] {
     use title::Choice;
     const fn c(text: &'static str, value: f64) -> Choice {
         Choice { text, value }
@@ -320,6 +320,8 @@ fn native_ray_tracing() -> [FileSetting; 13] {
         ),
         // (Not shown: the launcher's own switch stands for it, `Config::follow_steady_light`.)
         native("steady_indirect_light", "", "", SWITCH, "off"),
+        // (Not shown: PS5 Pro RT turns it on, every other preset off, [`pro_leaf_shadows`].)
+        native(PRO_LEAF_SHADOWS, "", "", SWITCH, "off"),
     ]
 }
 
@@ -811,7 +813,11 @@ const PS5_PRO_RT: &[(&str, &str)] = &[
     ("directional_shadow_quality", "low"),
     ("local_shadow_quality", "low"),
     ("steady_indirect_light", "on"),
+    (PRO_LEAF_SHADOWS, "on"),
 ];
+
+/// Sun shadows of leaves as on the PS5 Pro (`LARP_PRO_LEAF_SHADOWS`).
+const PRO_LEAF_SHADOWS: &str = "pro_leaf_shadows";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -943,6 +949,20 @@ fn last_value(text: &str, name: &str) -> Option<String> {
 /// Steady Indirect Light as settings.ini has it, where the game's menu keeps it; none without a line that says so.
 pub fn steady_light(data_dir: &Path) -> Result<Option<bool>> {
     Ok(load(data_dir)?.get("steady_indirect_light").map(|value| value == "on"))
+}
+
+/// Whether the player's graphics came from PS5 Pro RT, whose leaves have the PS5 Pro's sun shadows: they keep them whatever is changed after it. A file
+/// from before the preset had a line for it counts while it has the preset's shadows.
+pub fn pro_leaf_shadows(data_dir: &Path) -> Result<bool> {
+    let values = load(data_dir)?;
+    Ok(match values.get(PRO_LEAF_SHADOWS) {
+        Some(value) => value == "on",
+        None => PS5_PRO_RT
+            .iter()
+            .filter(|(key, _)| key.ends_with("_shadows") || key.ends_with("_shadow_quality"))
+            .filter(|(key, _)| *key != PRO_LEAF_SHADOWS)
+            .all(|(key, value)| values.get(*key).is_some_and(|have| have == value)),
+    })
 }
 
 /// Writes that line; every other line stays.
@@ -1198,6 +1218,7 @@ const PICTURE_QUALITY: &[&str] = &[
     "scaling_mode",
     "taa",
     "steady_indirect_light",
+    PRO_LEAF_SHADOWS,
 ];
 
 /// Graphics options of the native version alone: they are in the player's file once chosen in
@@ -1311,6 +1332,7 @@ fn console_values(console: &str) -> Values {
     values.insert("sharper_textures".into(), "off".into());
     // PS5 Pro RT turns it on.
     values.insert("steady_indirect_light".into(), DEFAULT.into());
+    values.insert(PRO_LEAF_SHADOWS.into(), DEFAULT.into());
     if console == "series-x" {
         values.insert("upscaler_mode".into(), "quality".into());
         values.extend(SERIES_X_TEXTURES.iter().map(|&(key, value)| (key.into(), value.into())));
@@ -1348,7 +1370,10 @@ pub fn ps5_pro_preset_values() -> Result<Values> {
 
 /// The same of PS5 Pro RT.
 pub fn ps5_pro_rt_preset_values() -> Result<Values> {
-    as_read_back(ps5_pro_rt_values_for(detect_gpu()))
+    let mut values = as_read_back(ps5_pro_rt_values_for(detect_gpu()))?;
+    // (No line of an older file is missing for it.)
+    values.remove(PRO_LEAF_SHADOWS);
+    Ok(values)
 }
 
 fn as_read_back(mut values: Values) -> Result<Values> {
@@ -1666,6 +1691,32 @@ mod tests {
             );
         }
         assert_eq!(parse(&rewrite("", &changes).unwrap()), changes);
+    }
+
+    #[test]
+    fn leaves_have_the_pros_shadows_with_ps5_pro_rt_alone() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let on = || pro_leaf_shadows(dir).unwrap();
+        assert!(!on(), "no file");
+        apply_ps5_pro_rt_preset(dir).unwrap();
+        assert!(on());
+        // More rays, or anything else changed later, leave them.
+        save(dir, &Values::from([("rt_directional_shadows".into(), "ultra".into())])).unwrap();
+        assert!(on());
+        for other in [|dir: &Path| apply_ps5_pro_preset(dir), |dir: &Path| apply_console_preset(dir, "series-x"), |dir: &Path| reset(dir)] {
+            other(dir).unwrap();
+            assert!(!on());
+            apply_ps5_pro_rt_preset(dir).unwrap();
+        }
+        // A file from before the line.
+        let text = fs::read_to_string(path(dir)).unwrap();
+        let older: String = text.lines().filter(|l| !l.starts_with(PRO_LEAF_SHADOWS)).map(|l| format!("{l}\n")).collect();
+        assert_ne!(older.lines().count(), text.lines().count());
+        fs::write(path(dir), &older).unwrap();
+        assert!(on());
+        fs::write(path(dir), older.replace("rt_local_shadows = high", "rt_local_shadows = low")).unwrap();
+        assert!(!on());
     }
 
     #[test]

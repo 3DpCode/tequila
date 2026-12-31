@@ -731,7 +731,7 @@ pub fn debug_vars(text: &str) -> crate::debug_vars::Read {
 
 /// Variables with a row of their own that yield to the Debug tab ([`unless_given`]), so they are not among [`MANAGED_LARP_ENV_KEYS`]:
 /// a line a player has there already goes on to count.
-const YIELDING: &[&str] = &["LARP_PC_RENDER_HAIR", "LARP_RR_WATER", "LARP_PC_TURN_SMOOTH", "LARP_PC_FG_FILL_GAPS", "LARP_MEMORY_GOVERNOR"];
+const YIELDING: &[&str] = &["LARP_PC_RENDER_HAIR", "LARP_RR_WATER", "LARP_PC_TURN_SMOOTH", "LARP_PC_FG_FILL_GAPS", "LARP_MEMORY_GOVERNOR", "LARP_PRO_LEAF_SHADOWS"];
 
 /// Sets an option's variable, for preparation and play alike, unless the player gave it a value in the Debug tab or before the launcher's start.
 fn unless_given(child: &mut Command, debug: &[(String, String)], name: &str, value: &str) {
@@ -1043,6 +1043,10 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if paths.data_dir.is_absolute() {
         // Preparation reads the same settings.ini (including postfx_strips) as Play.
         child.env("LARP_DATA_DIR", &paths.data_dir);
+    }
+    // (Preparation has to hear of it as well: other programs are compiled then.)
+    if paths.data_dir.is_absolute() && crate::settings::pro_leaf_shadows(&paths.data_dir).unwrap_or_default() {
+        unless_given(&mut child, &debug, "LARP_PRO_LEAF_SHADOWS", "1");
     }
     if launch.rr_water {
         unless_given(&mut child, &debug, "LARP_RR_WATER", "1");
@@ -4271,6 +4275,42 @@ mod tests {
                 assert_eq!(value(&config, kind).as_deref(), Some("0"), "the Debug tab has the last word");
                 config.launch.debug_vars = "LARP_PC_RENDER_HAIR=1".into();
                 assert_eq!(value(&config, kind).as_deref(), Some("1"), "the Debug tab has the last word");
+            }
+        }
+    }
+
+    #[test]
+    fn ps5_pro_rt_brings_the_pros_leaf_shadows_to_play_and_preparation() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("launcher");
+        shader_fixture(&root);
+        let game = temp.path().join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(game.join(GAME_EXE), b"exe").unwrap();
+        let mut config = Config {
+            paths: config::Paths {
+                game_dir: game,
+                larp_exe: root.join("tequila.exe"),
+                data_dir: temp.path().join("data"),
+                cache_dir: temp.path().join("cache"),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        config.launch.engine = config::ENGINE_NATIVE.into();
+        let value = |config: &Config, kind| {
+            let child = prepare_command(config, &root, kind).unwrap();
+            child.get_envs().find(|(key, _)| *key == "LARP_PRO_LEAF_SHADOWS").and_then(|(_, value)| value.map(|v| v.to_string_lossy().into_owned()))
+        };
+        for (preset, sent) in [(false, None), (true, Some("1"))] {
+            if preset {
+                crate::settings::apply_ps5_pro_rt_preset(&config.paths.data_dir).unwrap();
+            }
+            for kind in [Kind::Play, Kind::Shaders] {
+                config.launch.debug_vars.clear();
+                assert_eq!(value(&config, kind).as_deref(), sent, "{kind:?}");
+                config.launch.debug_vars = "LARP_PRO_LEAF_SHADOWS=0".into();
+                assert_eq!(value(&config, kind).as_deref(), Some("0"), "the Debug tab has the last word");
             }
         }
     }
